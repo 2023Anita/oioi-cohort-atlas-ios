@@ -8,7 +8,7 @@ import CohortCore
 import CohortStore
 
 final class CohortAtlasTests: XCTestCase {
-    func testEveryLanguageBundleHasTheKeys() throws {
+    @MainActor func testEveryLanguageBundleHasTheKeys() throws {
         for code in AppLanguages.all {
             let path = try XCTUnwrap(Bundle.main.path(forResource: code, ofType: "lproj"), "missing \(code).lproj")
             let bundle = try XCTUnwrap(Bundle(path: path))
@@ -19,7 +19,7 @@ final class CohortAtlasTests: XCTestCase {
         }
     }
 
-    func testDemoPDFTextLayerFeedsTheRuleEngine() throws {
+    @MainActor func testDemoPDFTextLayerFeedsTheRuleEngine() throws {
         let report = DemoData.reports()[0]
         let data = DemoPDF.render(report)
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("demo-test.pdf")
@@ -33,7 +33,7 @@ final class CohortAtlasTests: XCTestCase {
         XCTAssertNotNil(cea.sourceBox, "text-layer lines carry their position for the review highlight")
     }
 
-    func testStorageIsExcludedFromBackup() throws {
+    @MainActor func testStorageIsExcludedFromBackup() throws {
         let root = try StorageLocation.root()
         let values = try root.resourceValues(forKeys: [.isExcludedFromBackupKey])
         XCTAssertEqual(values.isExcludedFromBackup, true)
