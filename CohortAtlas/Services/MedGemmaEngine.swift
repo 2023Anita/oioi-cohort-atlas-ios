@@ -35,8 +35,74 @@ actor MedGemmaEngine: OnDeviceModel {
     /// well inside the context together with the instructions and a 1 500-token answer.
     static let chunkChars = 4_500
     static let maxAnswerTokens = 1_500
-    /// Short, deterministic answers: no reasoning tokens (they would count against maxAnswerTokens).
-    static var noThinking: ThinkingConfig { ThinkingConfig(enableThinking: false, thinkingTokenBudget: 0) }
+
+    private let modelPath: String
+    private var engine: Engine?
+
+    init(modelPath: String) { self.modelPath = modelPath }
+
+    private func loaded() async throws -> Engine {
+        if let e = engine { return e }
+        let cache = FileManager.default.temporaryDirectory.appendingPathComponent("litertlm-cache").path
+        try? FileManager.default.createDirectory(atPath: cache, withIntermediateDirectories: true)
+        let config = try EngineConfig(modelPath: modelPath, backend: .gpu, maxNumTokens: Self.maxTokens, cacheDir: cache)
+        let e = Engine(engineConfig: config)
+        try await e.initialize()
+        engine = e
+        return e
+    }
+
+    /// Drop the engine (memory warning / model deleted).
+    func unload() { engine = nil }
+
+    private func ask(system: String, user: String, schema: [String: Any]?) async throws -> String {
+        let e = try await loaded()
+        let schemaJSON = schema.flatMap { try? JSONSerialization.data(withJSONObject: $0) }.flatMap { String(data: $0, encoding: .utf8) }
+        return try await Self.run(e, system: system, user: user, schemaJSON: schemaJSON, maxTokens: Self.maxAnswerTokens)
+    }
+
+    /// Builds every LiteRT-LM value (config, sampler, response format, messages) inside one nonisolated call, so
+    /// nothing non-Sendable crosses from this actor to the engine (Swift 6 strict concurrency).
+    /// Constrained JSON decoding first; if the runtime / model refuses the schema, ask without it (the answer is
+    /// validated by ModelFacts / LLMExtraction either way).
+    private nonisolated static func run(_ e: Engine, system: String, user: String, schemaJSON: String?, maxTokens: Int) async throws -> String {
+        if let schemaJSON {
+            do {
+                let config = ConversationConfig(systemMessage: Message(system),
+                                                samplerConfig: try SamplerConfig(topK: 1, topP: 1.0, temperature: 0.0),
+                                                thinkingConfig: ThinkingConfig(enableThinking: false, thinkingTokenBudget: 0),
+                                                enableResponseFormat: true)
+                let conv = try await e.createConversation(with: config)
+                let format = try ResponseFormat.json(schema: schemaJSON)
+                let r = try await conv.sendMessage(Message(user), maxOutputTokens: maxTokens, responseFormat: format)
+                return r.toString
+            } catch {
+                // fall through to the unconstrained request
+            }
+        }
+        let config = ConversationConfig(systemMessage: Message(system),
+                                        samplerConfig: try SamplerConfig(topK: 1, topP: 1.0, temperature: 0.0),
+                                        thinkingConfig: ThinkingConfig(enableThinking: false, thinkingTokenBudget: 0))
+        let conv = try await e.createConversation(with: config)
+        let r = try await conv.sendMessage(Message(user), maxOutputTokens: maxTokens)
+        return r.toString
+    }
+
+    func extractFacts(_ input: ExtractionInput, ruleOutput: ExtractionOutput, projectId: String,
+                      dictionary: LabDictionary) async throws -> ExtractionOutput
+}
+
+#if COHORT_MEDGEMMA
+import LiteRTLM
+
+actor MedGemmaEngine: OnDeviceModel {
+    nonisolated let versionTag = "medgemma2-e4b-it/litertlm-0.20.1"
+    /// KV cache (prompt + answer). The model's context is 8192; 8192 fits a 12 GB device (Google's E4B guidance).
+    static let maxTokens = 8192
+    /// Document characters per prompt. CJK text is about one token per character, so a page chunk stays
+    /// well inside the context together with the instructions and a 1 500-token answer.
+    static let chunkChars = 4_500
+    static let maxAnswerTokens = 1_500
 
     private let modelPath: String
     private var engine: Engine?

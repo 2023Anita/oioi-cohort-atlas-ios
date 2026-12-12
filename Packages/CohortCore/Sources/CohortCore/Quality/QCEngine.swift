@@ -29,6 +29,9 @@ public struct QCIssue: Sendable, Hashable, Identifiable {
     public var factId: String?
     /// Machine-readable detail ("value=812;max=200") — the app renders a localised sentence from kind + detail.
     public var detail: String
+    public init(kind: QCKind, severity: QCSeverity, patientId: String, fieldKey: String? = nil, factId: String? = nil, detail: String) {
+        self.kind = kind; self.severity = severity; self.patientId = patientId; self.fieldKey = fieldKey; self.factId = factId; self.detail = detail
+    }
 }
 
 public struct LogicRule: Codable, Sendable, Hashable {

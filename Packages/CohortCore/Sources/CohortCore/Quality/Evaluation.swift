@@ -30,6 +30,16 @@ public struct EvalItem: Codable, Sendable, Hashable {
     }
     public var normalized: String { EvalItem.normalize(value) }
 
+    /// Same value: normalised text equal, or the same number with a unit missing on one side (the unit is then
+    /// implied by the item; a different unit still counts as a difference).
+    public func sameValue(as o: EvalItem) -> Bool {
+        let a = normalized, b = o.normalized
+        if a == b { return true }
+        let pa = a.split(separator: " ", maxSplits: 1), pb = b.split(separator: " ", maxSplits: 1)
+        guard let fa = pa.first, let fb = pb.first, fa == fb, Num.parse(String(fa.drop { "<>≤≥".contains($0) })) != nil else { return false }
+        return pa.count == 1 || pb.count == 1
+    }
+
     /// Numbers compare by value ("12.30" = "12.3"), text by TextNorm key; unit text is normalised too.
     public static func normalize(_ s: String) -> String {
         let parts = s.split(separator: " ", maxSplits: 1).map(String.init)
@@ -77,6 +87,7 @@ public enum ExtractionEvaluator {
     /// skipped (not reviewed / not in the gold set) unless `includeUnreferenced`.
     public static func compare(extracted: [EvalItem], reference: [EvalItem], documents: Set<String>? = nil) -> [EvalRow] {
         let docs = documents ?? Set(reference.map(\.documentId))
+        let extracted = alignUnmapped(extracted, to: reference)
         var rows: [EvalRow] = []
         let exByKey = Dictionary(grouping: extracted.filter { docs.contains($0.documentId) }) { "\($0.documentId)\u{1}\($0.key)" }
         let refByKey = Dictionary(grouping: reference.filter { docs.contains($0.documentId) }) { "\($0.documentId)\u{1}\($0.key)" }
@@ -88,7 +99,7 @@ public enum ExtractionEvaluator {
             // 1. equal values
             var i = 0
             while i < ex.count {
-                if let j = ref.firstIndex(where: { $0.normalized == ex[i].normalized }) {
+                if let j = ref.firstIndex(where: { $0.sameValue(as: ex[i]) }) {
                     rows.append(EvalRow(documentId: doc, key: key, outcome: .exact, extracted: ex[i].value, reference: ref[j].value, engine: ex[i].engine))
                     ex.remove(at: i); ref.remove(at: j)
                 } else { i += 1 }
@@ -102,6 +113,26 @@ public enum ExtractionEvaluator {
             for b in ref { rows.append(EvalRow(documentId: doc, key: key, outcome: .missed, extracted: nil, reference: b.value, engine: "")) }
         }
         return rows
+    }
+
+    /// Items outside the dictionary are keyed by their printed name ("lab:?丙氨酸氨基转移酶alt"). An engine name that
+    /// contains the reference name of the same document (or the other way round) is the same item: take the
+    /// reference key, so "丙氨酸氨基转移酶 ALT" and "丙氨酸氨基转移酶" are compared, not counted as missed + added.
+    static func alignUnmapped(_ extracted: [EvalItem], to reference: [EvalItem]) -> [EvalItem] {
+        let refUnmapped = Dictionary(grouping: reference.filter { $0.key.contains(":?") }, by: \.documentId)
+            .mapValues { Array(Set($0.map(\.key))).sorted { $0.count > $1.count } }
+        return extracted.map { e in
+            guard let r = e.key.range(of: ":?"), let keys = refUnmapped[e.documentId] else { return e }
+            let fam = e.key[..<r.lowerBound], name = e.key[r.upperBound...]
+            guard name.count >= 2 else { return e }
+            for k in keys where k.hasPrefix(fam + ":?") {
+                let other = k.dropFirst(fam.count + 2)
+                if other.count >= 2, name.contains(other) || other.contains(name) {
+                    var c = e; c.key = k; return c
+                }
+            }
+            return e
+        }
     }
 
     /// Per field key (sorted by key), plus an overall row with key "*".
@@ -343,6 +374,12 @@ public struct GoldStandard: Sendable, Hashable {
         return GoldStandard(name: str(obj["name"]) ?? "", documents: docs)
     }
 
+    /// Specimen as printed ("血清", "胸水") → type, for item matching (nil when not recognised).
+    static func specimen(zh s: String) -> SpecimenType? {
+        let t = SpecimenType.parse(s)
+        return t == .other || t == .unknown ? nil : t
+    }
+
     /// Several gold files (one per document, or sets) imported together.
     public static func merge(_ parts: [GoldStandard]) -> GoldStandard {
         var seen = Set<String>(), docs: [Doc] = []
@@ -376,14 +413,13 @@ public struct GoldStandard: Sendable, Hashable {
         var matched = Set<String>()
         var unmatched: [String] = []
         for g in self.documents {
-            let doc = documents.first { d in
-                if let h = g.sha256, !h.isEmpty { return d.sha256.lowercased() == h.lowercased() }
-                return d.fileName.lowercased() == g.file.lowercased()
-            }
+            // SHA-256 first (a renamed copy still matches), then the file name.
+            let doc = documents.first { d in g.sha256.map { !$0.isEmpty && d.sha256.lowercased() == $0.lowercased() } ?? false }
+                ?? documents.first { $0.fileName.lowercased() == g.file.lowercased() }
             guard let d = doc else { unmatched.append(g.file); continue }
             matched.insert(d.id)
             for l in g.labs {
-                let hint = l.specimen.flatMap(SpecimenType.init(rawValue:))
+                let hint = l.specimen.flatMap { SpecimenType(rawValue: $0) ?? Self.specimen(zh: $0) }
                 let itemId = Int(l.item) ?? dictionary.match(l.item, specimenHint: hint)?.item.id
                 let key = itemId.map { "lab:\($0)" } ?? "lab:?\(TextNorm.key(l.item))"
                 items.append(EvalItem(documentId: d.id, key: key, value: l.value + (l.unit.isEmpty ? "" : " " + l.unit)))

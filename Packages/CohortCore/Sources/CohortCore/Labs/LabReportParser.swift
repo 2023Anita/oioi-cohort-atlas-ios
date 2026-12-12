@@ -69,6 +69,8 @@ public struct LabReportParser: Sendable {
             for line in page.lines {
                 let text = TextNorm.halfWidth(line.text).trimmingCharacters(in: .whitespaces)
                 guard !text.isEmpty else { continue }
+                // Page footers ("第 1 页 / 共 2 页", "Page 1 of 2") are not result rows.
+                if text.range(of: #"第\s*\d+\s*页|共\s*\d+\s*页|第\s*\d+\s*頁|[Pp]age\s*\d+\s*(of|/)\s*\d+"#, options: .regularExpression) != nil { continue }
                 if absorbMetadata(text, into: &report) { continue }
                 if let row = parseRow(text, line: line, specimenHint: report.specimen) { report.rows.append(row) }
             }

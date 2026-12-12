@@ -107,7 +107,7 @@ public struct RuleEngine: ExtractionEngine {
                                    confidence: r.confidence, reviewStatus: .pending, extractedAt: now)
             }
         }
-        out.events += Self.diagnoses(input, fullText: fullText)
+        out.events += Self.diagnoses(input, fullText: fullText, isLabReport: kind == .labReport)
         out.events += Self.procedures(input)
         out.events += Self.cytology(input)
         return out
@@ -125,13 +125,17 @@ public struct RuleEngine: ExtractionEngine {
     }
 
     /// "出院诊断：1. 右侧胸腔积液 2. 肺腺癌" → one diagnosis event per numbered item.
-    static func diagnoses(_ input: ExtractionInput, fullText: String) -> [ClinicalEvent] {
+    /// On a lab report "临床诊断" is the ordering diagnosis printed in the header (not a documented diagnosis): skipped.
+    /// A diagnosis ends at the next "label:" on the same line ("… 送检医生: …").
+    static func diagnoses(_ input: ExtractionInput, fullText: String, isLabReport: Bool = false) -> [ClinicalEvent] {
         var out: [ClinicalEvent] = []
         for page in input.pages {
             let lines = page.lines.map { TextNorm.halfWidth($0.text) }
             for (i, line) in lines.enumerated() {
                 guard let r = line.range(of: #"(出院诊断|入院诊断|初步诊断|诊断|診斷|Diagnos[ie]s)\s*[:：]"#, options: .regularExpression) else { continue }
+                if isLabReport, line[..<r.upperBound].contains("临床诊断") || line[..<r.upperBound].contains("臨床診斷") { continue }
                 var body = String(line[r.upperBound...])
+                if let next = body.range(of: #"\s[\p{Han}A-Za-z]{2,8}\s*[:：]"#, options: .regularExpression) { body = String(body[..<next.lowerBound]) }
                 // Continuation lines that start with a number ("2. 肺腺癌").
                 var j = i + 1
                 while j < lines.count, lines[j].range(of: #"^\s*\d+[.、)]"#, options: .regularExpression) != nil { body += " " + lines[j]; j += 1 }
