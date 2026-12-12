@@ -1,11 +1,14 @@
 # STATUS — OiOi Cohort Atlas v1 (P0) · 2026-12-13
 
-**TestFlight 1.0.0 (2): VALID, internal group "Internal" (tester 524607986@qq.com), IN_BETA_TESTING** — uploaded 2026-12-13 05:55 CST
-(tag ios-v1.0.0-b2 on 4a7eb41: date-only placement rule + thousands-separator, language-switch and iPad review-page fixes).
-1.0.0 (1) from 2026-12-12 ~21:00 CST is also still VALID in the group.
-Public repo https://github.com/2023Anita/oioi-cohort-atlas-ios; CI green. No App Review submission, no external testing.
+**b3 build: TestFlight 1.0.0 (3): VALID, internal group "Internal" (tester 524607986@qq.com), IN_BETA_TESTING** — uploaded
+2026-12-13 07:06 CST (tag ios-v1.0.0-b3 on c8f7f1a, run 49036130668). **MedGemma (LiteRT-LM 0.20.1) is compiled in**
+(COHORT_MEDGEMMA=YES; CLiteRTLM.framework signed and embedded); the model itself is downloaded / imported by the user.
+CI on c8f7f1a green (run 49034036221): strings, core-linux 89 tests (1 skipped: env-gated synthetic harness),
+ios hosted tests 6/6 + iPad build, ios-medgemma device build.
+1.0.0 (2) (tag ios-v1.0.0-b2 on 4a7eb41) and 1.0.0 (1) are also still VALID in the group.
+Public repo https://github.com/2023Anita/oioi-cohort-atlas-ios. No App Review submission, no external testing, no release.
 
-## b3 (P0 finish, 2026-12-13) — see "b3 build" line above for TestFlight state
+## b3 (P0 finish, 2026-12-13) — TestFlight 1.0.0 (3), see top
 
 - **MedGemma 2 E4B on device (LiteRT-LM v0.20.1 Swift package, product LiteRTLM, prebuilt CLiteRTLM.xcframework
   ios-arm64 + ios-arm64-simulator).** Compiled into TestFlight builds (`COHORT_MEDGEMMA=YES xcodegen generate` includes
