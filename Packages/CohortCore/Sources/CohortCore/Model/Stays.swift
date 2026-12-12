@@ -205,6 +205,49 @@ public struct StayResolver: Sendable {
 
     public func hasStays(patientId: String) -> Bool { encounters(patientId: patientId).contains { !$0.stays.isEmpty } }
 
+    /// Place a fact time. `precision` is the fact's time precision: `.day` (a date recorded without a clock time,
+    /// stored at 00:00) is placed by **calendar day** (see `resolveDay`); every other precision is compared by
+    /// timestamp as before.
+    public func resolve(patientId: String, at t: Date, precision: TimePrecision?) -> Resolution {
+        precision == .day ? resolveDay(patientId: patientId, at: t) : resolve(patientId: patientId, at: t)
+    }
+
+    /// Date-only rule (rule key `stay.dateOnly`, v1). A date-only fact (height / weight / score written as a date)
+    /// belongs to an admission when its UTC calendar day falls on any day of the admission, admit day through
+    /// discharge day inclusive (an admission at 00:40 no longer excludes a weight dated that day); within the
+    /// admission it goes to the ward stay whose days include it.
+    /// Tie-break when the day is shared — discharge day = next admit day, or a transfer day — the admission / stay
+    /// that **begins latest** (i.e. the one starting that day) wins: date-only entries on such a day are typically
+    /// admission or transfer-in assessments (入院 / 转入 height, weight, scores), and the same rule already resolves
+    /// overlapping stays to the most recent transfer. Equal starts fall back to the id (deterministic).
+    /// An open admission / stay covers every day from its start. When no admission covers the day, a stay that does
+    /// (a stay outside its admission — QC reports it) is used with its admission.
+    public func resolveDay(patientId: String, at t: Date) -> Resolution {
+        let cal = DayMath.utc
+        let day = cal.startOfDay(for: t)
+        func covers(_ start: Date?, _ end: Date?) -> Bool {
+            guard let s = start, cal.startOfDay(for: s) <= day else { return false }
+            return end.map { day <= cal.startOfDay(for: $0) } ?? true
+        }
+        func later(_ a: (Date, String), _ b: (Date, String)) -> Bool { a > b }   // true when a starts later
+        func pickStay(_ stays: [StayInterval]) -> StayInterval? {
+            stays.filter { covers($0.span.start, $0.span.end) }
+                .max { later(($1.span.start, $1.id), ($0.span.start, $0.id)) }
+        }
+        let encs = encounters(patientId: patientId)
+        if let e = encs.filter({ covers($0.start, $0.end) })
+            .max(by: { later((($1.start ?? .distantPast), $1.id), (($0.start ?? .distantPast), $0.id)) }) {
+            return Resolution(encounterId: e.encounter.id, transferId: pickStay(e.stays)?.transfer.id)
+        }
+        var best: (StayInterval, EncounterInterval)?
+        for e in encs {
+            if let s = pickStay(e.stays), best.map({ later((s.span.start, s.id), ($0.0.span.start, $0.0.id)) }) ?? true { best = (s, e) }
+        }
+        if let (s, e) = best { return Resolution(encounterId: e.encounter.id, transferId: s.transfer.id) }
+        return Resolution(encounterId: nil, transferId: nil)
+    }
+
+    /// Timestamp rule: half-open stays, admissions closed at discharge.
     public func resolve(patientId: String, at t: Date) -> Resolution {
         let encs = encounters(patientId: patientId)
         // Ward stay first (half-open; the last stay of an admission is closed at discharge). Overlapping stays
@@ -284,14 +327,15 @@ public enum StayAssignment {
     ///  • undated facts and patients without a dated admission are left as they are;
     ///  • a hand-entered fact (method manual) that already names an admission keeps it; when its time points to
     ///    another admission it is reported as `conflict`;
-    ///  • everything else takes the admission and stay its time resolves to — nil when outside (unassigned).
+    ///  • everything else takes the admission and stay its time resolves to — nil when outside (unassigned);
+    ///  • date-only facts (precision `.day`) resolve by calendar day (`StayResolver.resolveDay`), all others by timestamp.
     public static func assign(labs: [LabResult], events: [ClinicalEvent], documents: [Document], observations: [ClinicalObservation] = [],
                               resolver: StayResolver) -> StayAssignmentResult {
         var result = StayAssignmentResult(labs: labs, events: events, documents: documents, observations: observations, assignments: [],
                                           changedLabIds: [], changedEventIds: [], changedDocumentIds: [], changedObservationIds: [])
 
-        func place(kind: TimelineFactKind, id: String, patientId: String?, at: Date?, encounterId: inout String?,
-                   transferId: inout String?, manual: Bool) -> Bool {
+        func place(kind: TimelineFactKind, id: String, patientId: String?, at: Date?, precision: TimePrecision?,
+                   encounterId: inout String?, transferId: inout String?, manual: Bool) -> Bool {
             guard let pid = patientId else { return false }
             guard let t = at else {
                 result.assignments.append(FactAssignment(kind: kind, factId: id, patientId: pid, at: nil, encounterId: encounterId,
@@ -303,7 +347,7 @@ public enum StayAssignment {
                                                          transferId: transferId, status: .unresolvable))
                 return false
             }
-            let r = resolver.resolve(patientId: pid, at: t)
+            let r = resolver.resolve(patientId: pid, at: t, precision: precision)
             if manual, let stored = encounterId, stored != r.encounterId {
                 result.assignments.append(FactAssignment(kind: kind, factId: id, patientId: pid, at: t, encounterId: stored,
                                                          transferId: transferId, status: .conflict))
@@ -320,28 +364,28 @@ public enum StayAssignment {
 
         for i in result.labs.indices {
             var l = result.labs[i]
-            if place(kind: .lab, id: l.id, patientId: l.patientId, at: l.timelineAt, encounterId: &l.encounterId,
+            if place(kind: .lab, id: l.id, patientId: l.patientId, at: l.timelineAt, precision: l.timelinePrecision, encounterId: &l.encounterId,
                      transferId: &l.transferId, manual: l.method == .manual) {
                 result.labs[i] = l; result.changedLabIds.insert(l.id)
             }
         }
         for i in result.events.indices {
             var e = result.events[i]
-            if place(kind: .event, id: e.id, patientId: e.patientId, at: e.startAt, encounterId: &e.encounterId,
+            if place(kind: .event, id: e.id, patientId: e.patientId, at: e.startAt, precision: e.startPrecision, encounterId: &e.encounterId,
                      transferId: &e.transferId, manual: e.method == .manual) {
                 result.events[i] = e; result.changedEventIds.insert(e.id)
             }
         }
         for i in result.observations.indices {
             var o = result.observations[i]
-            if place(kind: .observation, id: o.id, patientId: o.patientId, at: o.observedAt, encounterId: &o.encounterId,
+            if place(kind: .observation, id: o.id, patientId: o.patientId, at: o.observedAt, precision: o.timePrecision, encounterId: &o.encounterId,
                      transferId: &o.transferId, manual: o.method == .manual) {
                 result.observations[i] = o; result.changedObservationIds.insert(o.id)
             }
         }
         for i in result.documents.indices {
             var d = result.documents[i]
-            if place(kind: .document, id: d.id, patientId: d.patientId, at: d.documentDate, encounterId: &d.encounterId,
+            if place(kind: .document, id: d.id, patientId: d.patientId, at: d.documentDate, precision: d.documentDatePrecision, encounterId: &d.encounterId,
                      transferId: &d.transferId, manual: false) {
                 result.documents[i] = d; result.changedDocumentIds.insert(d.id)
             }

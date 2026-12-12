@@ -206,7 +206,7 @@ public enum Exporter {
             else if let e = ctx.encounters.first(where: { $0.id == fid }) { enc = e.id }
         }
         if enc == nil, stay == nil, let t = v.factTime {
-            let r = ctx.stays.resolve(patientId: v.patientId, at: t)
+            let r = ctx.stays.resolve(patientId: v.patientId, at: t, precision: v.timePrecision)
             enc = r.encounterId; stay = r.transferId
         }
         let s = stay.flatMap { ctx.stays.stay(id: $0) }
@@ -359,6 +359,7 @@ public enum Exporter {
         - Fields with a derivation rule are evaluated inside each row's interval (admission or stay): the rule's anchor window is dropped, "nearest" becomes "first in the interval", the stay scope (ICU / department) still applies. ICU variables count ICU stays that start in the interval.
         - Other fields are patient-level and repeat on every row of the patient.
         - Facts outside every stay are not in any stay row; the app's QC lists them.
+        - Placement (rule `stay.dateOnly` v1): facts with a clock time are placed by timestamp. Date-only facts (`time_precision` = day, e.g. a height or weight recorded as a date) belong to an admission when their date is any day from the admit day to the discharge day inclusive, so an admission at 00:40 still takes a weight dated that day. On a day shared by two admissions (discharge day = next admit day) or two stays (transfer day), the admission / stay that begins that day wins.
         """ : ""
 
         let cutoffNote: String = recipe.predictionCutoff.map { c in
