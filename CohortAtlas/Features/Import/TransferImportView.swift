@@ -73,11 +73,11 @@ struct TransferImportView: View {
         guard let data = try? Data(contentsOf: url) else { error = L("import.unreadable"); return }
         fileName = url.lastPathComponent
         do {
-            let tables: [Table]
+            let tables: [CohortCore.Table]
             if ["csv", "txt"].contains(url.pathExtension.lowercased()) {
-                tables = [Table.fromGrid(CSV.parse(String(decoding: data, as: UTF8.self)), name: url.deletingPathExtension().lastPathComponent)]
+                tables = [CohortCore.Table.fromGrid(CSV.parse(String(decoding: data, as: UTF8.self)), name: url.deletingPathExtension().lastPathComponent)]
             } else {
-                tables = try XLSX.read(data).filter { !$0.grid.isEmpty }.map { Table.fromGrid($0.grid, name: $0.name) }
+                tables = try XLSX.read(data).filter { !$0.grid.isEmpty }.map { CohortCore.Table.fromGrid($0.grid, name: $0.name) }
             }
             plan = tables.lazy.compactMap { TransferImporter.plan($0) }.first
             error = plan == nil ? L("transferImport.noColumns") : nil

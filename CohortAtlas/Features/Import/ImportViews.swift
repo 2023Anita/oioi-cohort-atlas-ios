@@ -57,7 +57,7 @@ struct TableImportView: View {
                     Picker(L("import.sheet"), selection: $sheetIndex) {
                         ForEach(sheets.indices, id: \.self) { i in Text(sheets[i].name).tag(i) }
                     }
-                    .onChange(of: sheetIndex) { _, i in self.plan = TableImporter.plan(Table.fromGrid(sheets[i].grid, name: sheets[i].name), fields: fields) }
+                    .onChange(of: sheetIndex) { _, i in self.plan = TableImporter.plan(CohortCore.Table.fromGrid(sheets[i].grid, name: sheets[i].name), fields: fields) }
                 }
                 KeyValueRow(key: L("import.rows"), value: "\(plan.table.rows.count)", mono: true)
                 if templateData != nil {
@@ -117,19 +117,19 @@ struct TableImportView: View {
         do {
             if url.pathExtension.lowercased() == "csv" || url.pathExtension.lowercased() == "txt" {
                 let text = String(decoding: data, as: UTF8.self)
-                let t = Table.fromGrid(CSV.parse(text), name: url.deletingPathExtension().lastPathComponent)
+                let t = CohortCore.Table.fromGrid(CSV.parse(text), name: url.deletingPathExtension().lastPathComponent)
                 sheets = []
                 plan = TableImporter.plan(t, fields: fields)
             } else {
                 sheets = try XLSX.read(data).filter { !$0.grid.isEmpty }
                 // Start on the sheet whose header matches the most fields.
                 let scored = sheets.enumerated().map { i, s in
-                    (i, TableImporter.plan(Table.fromGrid(s.grid, name: s.name), fields: fields).mappings.filter { $0.fieldKey != nil }.count)
+                    (i, TableImporter.plan(CohortCore.Table.fromGrid(s.grid, name: s.name), fields: fields).mappings.filter { $0.fieldKey != nil }.count)
                 }
                 sheetIndex = scored.max { $0.1 < $1.1 }?.0 ?? 0
                 templateData = data
                 keepAsTemplate = model.snapshot?.project.templateKey == "pleural_supplement_v1"
-                plan = TableImporter.plan(Table.fromGrid(sheets[sheetIndex].grid, name: sheets[sheetIndex].name), fields: fields)
+                plan = TableImporter.plan(CohortCore.Table.fromGrid(sheets[sheetIndex].grid, name: sheets[sheetIndex].name), fields: fields)
             }
             error = nil
         } catch XLSXError.legacyXLS {
