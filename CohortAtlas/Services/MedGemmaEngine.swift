@@ -89,62 +89,6 @@ actor MedGemmaEngine: OnDeviceModel {
     }
 
     func extractFacts(_ input: ExtractionInput, ruleOutput: ExtractionOutput, projectId: String,
-                      dictionary: LabDictionary) async throws -> ExtractionOutput
-}
-
-#if COHORT_MEDGEMMA
-import LiteRTLM
-
-actor MedGemmaEngine: OnDeviceModel {
-    nonisolated let versionTag = "medgemma2-e4b-it/litertlm-0.20.1"
-    /// KV cache (prompt + answer). The model's context is 8192; 8192 fits a 12 GB device (Google's E4B guidance).
-    static let maxTokens = 8192
-    /// Document characters per prompt. CJK text is about one token per character, so a page chunk stays
-    /// well inside the context together with the instructions and a 1 500-token answer.
-    static let chunkChars = 4_500
-    static let maxAnswerTokens = 1_500
-
-    private let modelPath: String
-    private var engine: Engine?
-
-    init(modelPath: String) { self.modelPath = modelPath }
-
-    private func loaded() async throws -> Engine {
-        if let e = engine { return e }
-        let cache = FileManager.default.temporaryDirectory.appendingPathComponent("litertlm-cache").path
-        try? FileManager.default.createDirectory(atPath: cache, withIntermediateDirectories: true)
-        let config = try EngineConfig(modelPath: modelPath, backend: .gpu, maxNumTokens: Self.maxTokens, cacheDir: cache)
-        let e = Engine(engineConfig: config)
-        try await e.initialize()
-        engine = e
-        return e
-    }
-
-    /// Drop the engine (memory warning / model deleted).
-    func unload() { engine = nil }
-
-    private func ask(system: String, user: String, schema: [String: Any]?) async throws -> String {
-        let e = try await loaded()
-        let sampler = try SamplerConfig(topK: 1, topP: 1.0, temperature: 0.0)
-        // Constrained JSON decoding first; if this runtime / model refuses the schema, ask without it (the answer is
-        // validated either way).
-        if let schema {
-            do {
-                let conv = try await e.createConversation(with: ConversationConfig(systemMessage: Message(system), samplerConfig: sampler,
-                                                                                   thinkingConfig: Self.noThinking, enableResponseFormat: true))
-                let r = try await conv.sendMessage(Message(user), maxOutputTokens: Self.maxAnswerTokens,
-                                                   responseFormat: try ResponseFormat.json(schema: schema))
-                return r.toString
-            } catch {
-                // fall through
-            }
-        }
-        let conv = try await e.createConversation(with: ConversationConfig(systemMessage: Message(system), samplerConfig: sampler,
-                                                                           thinkingConfig: Self.noThinking))
-        return try await conv.sendMessage(Message(user), maxOutputTokens: Self.maxAnswerTokens).toString
-    }
-
-    func extractFacts(_ input: ExtractionInput, ruleOutput: ExtractionOutput, projectId: String,
                       dictionary: LabDictionary) async throws -> ExtractionOutput {
         var out = ruleOutput
         let version = versionTag
