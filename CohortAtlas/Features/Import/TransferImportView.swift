@@ -92,7 +92,8 @@ struct TransferImportView: View {
         guard let plan, let s = model.snapshot else { return }
         let prefix = s.project.centerCode.isEmpty ? "P" : s.project.centerCode
         let result = TransferImporter.run(plan, projectId: s.project.id, patients: s.patients, encounters: s.encounters,
-                                          transfers: s.transfers, studyCodePrefix: prefix, actor: model.reviewer)
+                                          transfers: s.transfers, studyCodePrefix: prefix, actor: model.reviewer,
+                                          shiftPolicy: s.project.dateShiftPolicy)
         model.perform({ try $0.importTransfers(result, projectId: s.project.id, source: fileName, actor: model.reviewer) },
                       toast: LF("transferImport.done", result.transfers.count, result.newEncounters.count, result.issues.count))
         dismiss()

@@ -42,6 +42,8 @@ def main():
                 lf_keys |= set(LF_CALL.findall(open(os.path.join(d, f), encoding="utf-8").read()))
     # Dynamic LF families (qc.kind.* are formatted with a count).
     lf_keys |= {k for k in used if k.startswith("qc.kind.")}
+    # qc.msg.* are formatted with LFA() when they have placeholders, read with L() otherwise.
+    lf_keys |= {k for k in used if k.startswith("qc.msg.") and k in table and placeholders(table[k][0])}
     for k in sorted(used - set(table)):
         problems.append(f"missing key: {k}")
     for k, row in table.items():

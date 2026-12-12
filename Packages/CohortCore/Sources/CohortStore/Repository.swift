@@ -183,8 +183,17 @@ public final class CohortRepository: Sendable {
 
     // MARK: import
 
+    /// Values of date / datetime fields are moved by each patient's shift when the project's policy is
+    /// `applyOnImport` (DateShift).
     public func importTable(_ result: ImportResult, projectId: String, source: String, actor: String) throws {
         try writer.write { db in
+            var result = result
+            if let p = try Project.fetchOne(db, key: projectId), p.dateShiftPolicy == .applyOnImport {
+                let fields = try FieldDefinition.filter(Column("projectId") == projectId).fetchAll(db)
+                let shifts = Dictionary(try Patient.filter(Column("projectId") == projectId).fetchAll(db).map { ($0.id, $0.dateShiftDays) },
+                                        uniquingKeysWith: { a, _ in a })
+                DateShift.apply(to: &result, fields: fields, shiftOf: { shifts[$0] })
+            }
             for p in result.newPatients { try p.insert(db) }
             for v in result.values { try upsert(v, db: db, actor: actor, audit: false) }
             try AuditEntry(projectId: projectId, actor: actor, action: .importData, entity: "table", entityId: source,
@@ -264,8 +273,16 @@ public final class CohortRepository: Sendable {
     /// de-identified report number, or same patient / specimen / sample time / item / literal) is not duplicated: its
     /// rows join the existing specimen.
     @discardableResult
-    public func saveExtraction(_ out: ExtractionOutput, document: Document, actor: String) throws -> ExtractionSaveSummary {
+    public func saveExtraction(_ out: ExtractionOutput, document: Document, actor: String, run: ExtractionRun? = nil) throws -> ExtractionSaveSummary {
         try writer.write { db in
+            // Date shift on import: the document's dates move by its patient's shift (project policy).
+            var out = out
+            if let p = try Project.fetchOne(db, key: document.projectId), p.dateShiftPolicy == .applyOnImport,
+               let pid = document.patientId, let patient = try Patient.fetchOne(db, key: pid), patient.dateShiftDays != 0 {
+                let fields = try FieldDefinition.filter(Column("projectId") == document.projectId).fetchAll(db)
+                DateShift.apply(patient.dateShiftDays, to: &out, fields: fields)
+            }
+            if let run { try run.insert(db) }
             try LabResult.filter(Column("sourceDocumentId") == document.id && Column("reviewStatus") == ReviewStatus.pending.rawValue).deleteAll(db)
             try ClinicalEvent.filter(Column("sourceDocumentId") == document.id && Column("reviewStatus") == ReviewStatus.pending.rawValue).deleteAll(db)
             try ClinicalObservation.filter(Column("sourceDocumentId") == document.id && Column("reviewStatus") == ReviewStatus.pending.rawValue).deleteAll(db)
@@ -743,6 +760,49 @@ public final class CohortRepository: Sendable {
             try reassign(patientIds: Set(r.transfers.map(\.patientId)), db: db)
             try AuditEntry(projectId: projectId, actor: actor, action: .importData, entity: "transfers", entityId: source,
                            note: "rows \(r.rowsRead), stays \(r.transfers.count), new admissions \(r.newEncounters.count), new patients \(r.newPatients.count), issues \(r.issues.count)").insert(db)
+        }
+    }
+
+    // MARK: evaluation
+
+    public func extractionRuns(projectId: String) throws -> [ExtractionRun] {
+        try writer.read { try ExtractionRun.filter(Column("projectId") == projectId).order(Column("startedAt")).fetchAll($0) }
+    }
+
+    public func saveExtractionRun(_ r: ExtractionRun) throws { try writer.write { try r.save($0) } }
+
+    /// Store (or clear, with nil) the project's gold standard. Validated before it is stored.
+    public func setGoldStandard(projectId: String, data: Data?, name: String?) throws {
+        if let d = data { _ = try GoldStandard.parse(d) }
+        try writer.write { db in
+            var s = try ProjectSettings.fetchOne(db, key: projectId) ?? ProjectSettings(projectId: projectId)
+            s.goldStandard = data; s.goldStandardName = data == nil ? nil : name
+            try s.save(db)
+            try AuditEntry(projectId: projectId, actor: "", action: .importData, entity: "goldStandard", entityId: name ?? "",
+                           note: data == nil ? "removed" : "\(data!.count) bytes").insert(db)
+        }
+    }
+
+    /// Accuracy + latency of extraction for a project against the review or the imported gold standard.
+    public func evaluation(projectId: String, useGold: Bool, dictionary: LabDictionary = .builtIn) throws -> EvaluationReport {
+        let s = try snapshot(projectId: projectId)
+        let runs = try extractionRuns(projectId: projectId)
+        var reference = EvalReference.confirmed
+        if useGold, let d = s.settings.goldStandard { reference = .gold(try GoldStandard.parse(d)) }
+        return ExtractionEvaluator.evaluate(runs: runs, documents: s.documents, labs: s.labs, events: s.events,
+                                            observations: s.observations, values: s.values, reference: reference, dictionary: dictionary)
+    }
+
+    /// A fact the extraction missed, added by the reviewer for a document (counts as "missed" in the evaluation).
+    public func addMissedLab(_ l: LabResult, projectId: String, actor: String) throws {
+        try writer.write { db in
+            var l = l
+            l.method = .manual; l.reviewStatus = .accepted
+            l.verifiedBy = try reviewerId(actor, db: db); l.verifiedAt = Date()
+            try l.insert(db)
+            try reassign(patientIds: [l.patientId], db: db)
+            try AuditEntry(projectId: projectId, actor: actor, action: .create, entity: "labResult", entityId: l.id,
+                           field: l.rawName, newValue: l.displayValue + " " + l.unit, note: "missed by extraction").insert(db)
         }
     }
 

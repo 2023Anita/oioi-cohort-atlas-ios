@@ -50,8 +50,8 @@ jobs:
           curl -fsSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip \
             && unzip -q -o /tmp/xcodegen.zip -d /tmp/xg && sudo cp -R /tmp/xg/xcodegen/* /usr/local/ \
             && xcodegen --version || brew install xcodegen
-      - name: Generate project
-        run: xcodegen generate
+      - name: Generate project (simulator tests without MedGemma — no x86_64 simulator slice in CLiteRTLM)
+        run: COHORT_MEDGEMMA=NO xcodegen generate
       - name: Resolve Swift packages (retry; runner SwiftPM cache is flaky)
         run: |
           for i in 1 2 3; do
@@ -91,3 +91,47 @@ jobs:
             build/logs/
             build/DerivedData/Logs/
           if-no-files-found: ignore
+
+  # Device build with MedGemma (LiteRT-LM) compiled in — the configuration TestFlight ships. Unsigned, arm64.
+  ios-medgemma:
+    needs: [strings]
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    timeout-minutes: 60
+    env:
+      GIT_LFS_SKIP_SMUDGE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Install XcodeGen (release zip)
+        run: |
+          curl -fsSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip \
+            && unzip -q -o /tmp/xcodegen.zip -d /tmp/xg && sudo cp -R /tmp/xg/xcodegen/* /usr/local/ \
+            && xcodegen --version || brew install xcodegen
+      - name: Generate project with MedGemma
+        run: |
+          COHORT_MEDGEMMA=YES xcodegen generate
+          grep -q "LiteRT-LM" CohortAtlas.xcodeproj/project.pbxproj && echo "LiteRTLM package in project"
+      - name: Resolve Swift packages (retry)
+        run: |
+          for i in 1 2 3; do
+            rm -rf ~/Library/Caches/org.swift.swiftpm/repositories
+            xcodebuild -resolvePackageDependencies -project CohortAtlas.xcodeproj -scheme CohortAtlas \
+              -clonedSourcePackagesDirPath build/SourcePackages -scmProvider system && exit 0
+            echo "resolve attempt $i failed"; rm -rf build/SourcePackages; sleep 15
+          done
+          exit 1
+      - name: Device build (Release, arm64, unsigned) with COHORT_MEDGEMMA
+        run: |
+          set -o pipefail
+          mkdir -p build/logs
+          xcodebuild build -project CohortAtlas.xcodeproj -scheme CohortAtlas -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build/DerivedData \
+            -clonedSourcePackagesDirPath build/SourcePackages \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO 2>&1 | tee build/logs/xcodebuild-medgemma.log | tail -n 30
+          grep -q "COHORT_MEDGEMMA" build/logs/xcodebuild-medgemma.log && echo "compiled with COHORT_MEDGEMMA"
+          ls build/DerivedData/Build/Products/Release-iphoneos/CohortAtlas.app/Frameworks || true
+      - name: Show compiler errors
+        if: failure()
+        run: grep -E "error:" build/logs/xcodebuild-medgemma.log | head -n 120 || true

@@ -1,26 +1,43 @@
-// OiOi Cohort Atlas · MedGemma 2 E4B adapter (LiteRT-LM Swift API).
-// Verified 2026-12-12: Google publishes an official Swift package at github.com/google-ai-edge/LiteRT-LM
-// (product "LiteRTLM", prebuilt CLiteRTLM xcframework, v0.20.1; README marks Swift "Early Preview"), and a
-// pre-converted MedGemma 2 E4B .litertlm on Hugging Face (litert-community/medgemma-2-e4b-it-litert-lm, gated).
+// OiOi Cohort Atlas · MedGemma 2 E4B on device (Google LiteRT-LM Swift API).
 //
-// Compiled only with the COHORT_MEDGEMMA flag (Config/App.xcconfig) and the LiteRTLM package (project.yml),
-// so the default build and CI never depend on the binary framework.
+// Integration path (verified 2026-12-13 against google-ai-edge/LiteRT-LM v0.20.1, swift/ sources + Package.swift):
+//   SwiftPM package https://github.com/google-ai-edge/LiteRT-LM, product "LiteRTLM" (Swift wrapper over the prebuilt
+//   CLiteRTLM.xcframework: ios-arm64 + ios-arm64-simulator, min iOS 15; Swift API marked "Early Preview").
+//   Engine(EngineConfig(modelPath:backend:.gpu,maxNumTokens:cacheDir:)) → initialize() → createConversation(with:
+//   ConversationConfig(systemMessage:samplerConfig:enableResponseFormat:)) → sendMessage(_:maxOutputTokens:
+//   responseFormat: .json(schema:)) → Message.toString.
+// Model: litert-community/medgemma-2-e4b-it-litert-lm (gated, HAI-DEF terms, ≈ 4.69 GB, context 8192) — downloaded
+// by the user with their own Hugging Face token (ModelManager), never bundled.
 //
-// TODO(medgemma): before enabling —
-//   1. build with the package on a real ≥12 GB device; check the API below against the pinned version
-//      (EngineConfig / Engine / ConversationConfig / SamplerConfig / Message signatures from the Swift guide);
-//   2. measure load time, peak memory and tokens/s; keep maxNumTokens within memory;
-//   3. evaluate field-level accuracy on the 20–30 de-identified reports (proposal W1) before turning it on by default;
-//   4. consider ThinkingConfig(enableThinking: false) to keep answers short.
+// Compiled only with COHORT_MEDGEMMA (set by project-medgemma.yml when xcodegen runs with COHORT_MEDGEMMA=YES).
+// The prompt, the JSON schema and every check on the answer live in CohortCore (ModelFacts, LLMExtraction) and
+// are unit-tested on Linux; this file only runs the model.
 
-#if COHORT_MEDGEMMA
 import Foundation
-import LiteRTLM
 import CohortCore
 
-actor MedGemmaEngine: ExtractionEngine {
-    nonisolated let engineId = "medgemma2-e4b"
-    nonisolated let version = "litertlm-0.20.1"
+/// What the app needs from an on-device model.
+protocol OnDeviceModel: Sendable {
+    var versionTag: String { get }
+    /// Rule output in, rule output + model facts / corrections / field values out (all pending review).
+    func extractFacts(_ input: ExtractionInput, ruleOutput: ExtractionOutput, projectId: String,
+                      dictionary: LabDictionary) async throws -> ExtractionOutput
+}
+
+#if COHORT_MEDGEMMA
+import LiteRTLM
+
+actor MedGemmaEngine: OnDeviceModel {
+    nonisolated let versionTag = "medgemma2-e4b-it/litertlm-0.20.1"
+    /// KV cache (prompt + answer). The model's context is 8192; 8192 fits a 12 GB device (Google's E4B guidance).
+    static let maxTokens = 8192
+    /// Document characters per prompt. CJK text is about one token per character, so a page chunk stays
+    /// well inside the context together with the instructions and a 1 500-token answer.
+    static let chunkChars = 4_500
+    static let maxAnswerTokens = 1_500
+    /// Short, deterministic answers: no reasoning tokens (they would count against maxAnswerTokens).
+    static var noThinking: ThinkingConfig { ThinkingConfig(enableThinking: false, thinkingTokenBudget: 0) }
+
     private let modelPath: String
     private var engine: Engine?
 
@@ -30,28 +47,76 @@ actor MedGemmaEngine: ExtractionEngine {
         if let e = engine { return e }
         let cache = FileManager.default.temporaryDirectory.appendingPathComponent("litertlm-cache").path
         try? FileManager.default.createDirectory(atPath: cache, withIntermediateDirectories: true)
-        let config = try EngineConfig(modelPath: modelPath, backend: .gpu, maxNumTokens: 8192, cacheDir: cache)
+        let config = try EngineConfig(modelPath: modelPath, backend: .gpu, maxNumTokens: Self.maxTokens, cacheDir: cache)
         let e = Engine(engineConfig: config)
         try await e.initialize()
         engine = e
         return e
     }
 
-    func extract(_ input: ExtractionInput, projectId: String) async throws -> ExtractionOutput {
-        guard !input.fields.isEmpty else { return ExtractionOutput(engine: "\(engineId)-\(version)") }
+    /// Drop the engine (memory warning / model deleted).
+    func unload() { engine = nil }
+
+    private func ask(system: String, user: String, schema: [String: Any]?) async throws -> String {
         let e = try await loaded()
-        let prompt = LLMExtraction.prompt(fields: input.fields, pages: input.pages)
         let sampler = try SamplerConfig(topK: 1, topP: 1.0, temperature: 0.0)
-        let conversation = try await e.createConversation(with: ConversationConfig(systemMessage: Message(prompt.system), samplerConfig: sampler))
-        let response = try await conversation.sendMessage(Message(prompt.user))
-        let source = input.pages.map(\.text).joined(separator: "\n")
-        let candidates = LLMExtraction.parse(response.toString, fields: input.fields, sourceText: source)
-        let values = candidates.map { c in
-            FieldValue(projectId: projectId, patientId: input.patientId, fieldKey: c.fieldKey, value: c.value, missing: c.missing,
-                       origin: .extracted, sourceDocumentId: input.documentId, confidence: c.confidence,
-                       reviewStatus: .pending, updatedBy: "\(engineId)-\(version)")
+        // Constrained JSON decoding first; if this runtime / model refuses the schema, ask without it (the answer is
+        // validated either way).
+        if let schema {
+            do {
+                let conv = try await e.createConversation(with: ConversationConfig(systemMessage: Message(system), samplerConfig: sampler,
+                                                                                   thinkingConfig: Self.noThinking, enableResponseFormat: true))
+                let r = try await conv.sendMessage(Message(user), maxOutputTokens: Self.maxAnswerTokens,
+                                                   responseFormat: try ResponseFormat.json(schema: schema))
+                return r.toString
+            } catch {
+                // fall through
+            }
         }
-        return ExtractionOutput(fieldValues: values, engine: "\(engineId)-\(version)")
+        let conv = try await e.createConversation(with: ConversationConfig(systemMessage: Message(system), samplerConfig: sampler,
+                                                                           thinkingConfig: Self.noThinking))
+        return try await conv.sendMessage(Message(user), maxOutputTokens: Self.maxAnswerTokens).toString
+    }
+
+    func extractFacts(_ input: ExtractionInput, ruleOutput: ExtractionOutput, projectId: String,
+                      dictionary: LabDictionary) async throws -> ExtractionOutput {
+        var out = ruleOutput
+        let version = versionTag
+        // 1. Facts + lab corrections, page chunk by page chunk.
+        for chunk in Self.chunks(input.pages, maxChars: Self.chunkChars) {
+            let pagesInChunk = Set(chunk.map(\.page))
+            let labs = out.labs.filter { pagesInChunk.contains($0.sourcePage ?? 1) && $0.reviewStatus == .pending }
+            let p = ModelFacts.prompt(pages: chunk, labs: labs, maxChars: Self.chunkChars + 200)
+            let answer = try await ask(system: p.system, user: p.user, schema: ModelFacts.jsonSchema)
+            let r = ModelFacts.parse(answer, pages: chunk, labs: labs, ruleEvents: out.events, patientId: input.patientId,
+                                     documentId: input.documentId, modelVersion: version, dictionary: dictionary)
+            ModelFacts.merge(r, into: &out)
+        }
+        // 2. Research fields from the project dictionary (whole document, truncated to one chunk).
+        if !input.fields.isEmpty {
+            let p = LLMExtraction.prompt(fields: input.fields, pages: input.pages, maxChars: Self.chunkChars)
+            let answer = try await ask(system: p.system, user: p.user, schema: nil)
+            let source = input.pages.map(\.text).joined(separator: "\n")
+            for c in LLMExtraction.parse(answer, fields: input.fields, sourceText: source) {
+                out.fieldValues.append(FieldValue(projectId: projectId, patientId: input.patientId, fieldKey: c.fieldKey, value: c.value,
+                                                  missing: c.missing, origin: .extracted, sourceDocumentId: input.documentId,
+                                                  confidence: c.confidence, reviewStatus: .pending, updatedBy: version))
+            }
+        }
+        out.engine = "\(ruleOutput.engine)+\(version)"
+        return out
+    }
+
+    /// Consecutive pages up to `maxChars` (a longer single page is its own chunk; the prompt truncates it).
+    static func chunks(_ pages: [PageText], maxChars: Int) -> [[PageText]] {
+        var out: [[PageText]] = [], cur: [PageText] = [], n = 0
+        for p in pages {
+            let c = p.text.count
+            if !cur.isEmpty, n + c > maxChars { out.append(cur); cur = []; n = 0 }
+            cur.append(p); n += c
+        }
+        if !cur.isEmpty { out.append(cur) }
+        return out
     }
 }
 #endif

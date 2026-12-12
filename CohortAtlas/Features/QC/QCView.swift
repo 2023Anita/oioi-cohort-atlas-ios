@@ -48,11 +48,24 @@ struct QCView: View {
                     MonoText(text: model.patient(i.patientId)?.studyCode ?? "—", style: .caption, weight: .medium)
                     if let k = i.fieldKey, let f = model.field(k) { Text("\(f.displayId) \(f.displayLabel)").font(Theme.caption).foregroundStyle(Theme.textSecondary).lineLimit(1) }
                 }
-                Text(i.detail.replacingOccurrences(of: ";", with: " · ")).font(Theme.mono(.caption)).foregroundStyle(Theme.textPrimary).lineLimit(3)
+                Text(message(i)).font(Theme.caption).foregroundStyle(Theme.textPrimary).lineLimit(3)
             }
             Spacer()
         }
         .contentShape(Rectangle())
+    }
+
+    /// Readable sentence in the in-app language (QCExplain → qc.msg.* keys), with field and code labels.
+    private func message(_ i: QCIssue) -> String {
+        let m = QCExplain.message(i,
+                                  fieldLabel: { key in model.field(key).map { "\($0.displayId) \($0.displayLabel)" } ?? key },
+                                  codeLabel: { key, code in
+                                      guard let c = model.field(key)?.codingTable?.codes.first(where: { $0.code == code }) else { return code }
+                                      return AppLanguage.shared.code.hasPrefix("zh") || c.labelEn.isEmpty ? c.label : c.labelEn
+                                  },
+                                  factKind: { L("qc.fact.\($0)") },
+                                  fieldType: { model.field($0)?.type })
+        return m.args.isEmpty ? L(m.key) : LFA(m.key, m.args)
     }
 
     private func color(_ s: QCSeverity) -> Color {

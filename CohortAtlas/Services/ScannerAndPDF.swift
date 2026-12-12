@@ -32,41 +32,81 @@ struct DocumentScanner: UIViewControllerRepresentable {
     }
 }
 
-/// Original page on the left of the review screen; highlights the box a value was read from.
+/// Original page of the review screen; highlights the box a value was read from.
+/// The page always fits the view's width (also in a sheet, whose size is only known after layout), and with a
+/// highlight it zooms in (narrow cells more) and scrolls so the highlighted line sits in the middle of the view.
 struct PDFPageView: UIViewRepresentable {
     let url: URL
     var page: Int
     var highlight: SourceBox?
 
-    func makeUIView(context: Context) -> PDFView {
-        let v = PDFView()
-        v.autoScales = true
+    func makeUIView(context: Context) -> FittingPDFView {
+        let v = FittingPDFView()
+        v.autoScales = false
         v.displayMode = .singlePageContinuous
         v.displayDirection = .vertical
+        v.displaysPageBreaks = true
         v.backgroundColor = .secondarySystemBackground
         v.document = PDFDocument(url: url)
         return v
     }
 
-    func updateUIView(_ v: PDFView, context: Context) {
+    func updateUIView(_ v: FittingPDFView, context: Context) {
         if v.document?.documentURL != url { v.document = PDFDocument(url: url) }
-        guard let doc = v.document, let p = doc.page(at: max(0, page - 1)) else { return }
-        // Remove earlier highlight.
-        for d in doc.pageCount > 0 ? (0..<doc.pageCount).compactMap({ doc.page(at: $0) }) : [] {
+        v.target = (page, highlight)
+        v.applyTarget()
+    }
+}
+
+final class FittingPDFView: PDFView {
+    var target: (page: Int, box: SourceBox?) = (1, nil)
+    private var lastWidth: CGFloat = 0
+    private var lastTargetKey = ""
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if abs(bounds.width - lastWidth) > 1 { lastWidth = bounds.width; lastTargetKey = ""; applyTarget() }
+    }
+
+    /// Zoom for a highlight: a full-width line stays at fit width, a narrow cell is enlarged up to 2.2×.
+    static func zoom(for box: SourceBox?) -> CGFloat {
+        guard let b = box else { return 1 }
+        return min(2.2, max(1.15, 0.55 / max(CGFloat(b.width), 0.08)))
+    }
+
+    func applyTarget() {
+        guard bounds.width > 10, let doc = document, let p = doc.page(at: max(0, min(doc.pageCount - 1, target.page - 1))) else { return }
+        let key = "\(target.page)|\(target.box?.text ?? "-")|\(Int(bounds.width))"
+        guard key != lastTargetKey else { return }
+        lastTargetKey = key
+        for i in 0..<doc.pageCount {
+            guard let d = doc.page(at: i) else { continue }
             for a in d.annotations where a.userName == "cohort-highlight" { d.removeAnnotation(a) }
         }
-        if let b = highlight {
-            let bounds = p.bounds(for: .mediaBox)
-            let r = CGRect(x: bounds.minX + b.x * bounds.width - 4, y: bounds.minY + (1 - b.y - b.height) * bounds.height - 3,
-                           width: b.width * bounds.width + 8, height: b.height * bounds.height + 6)
-            let a = PDFAnnotation(bounds: r, forType: .highlight, withProperties: nil)
-            a.color = UIColor(Theme.accent).withAlphaComponent(0.28)
-            a.userName = "cohort-highlight"
-            p.addAnnotation(a)
-            v.go(to: r, on: p)
-        } else {
-            v.go(to: p)
-        }
+        let pageBounds = p.bounds(for: .mediaBox)
+        let fit = (bounds.width - 16) / max(pageBounds.width, 1)
+        minScaleFactor = fit * 0.5
+        maxScaleFactor = fit * 6
+        scaleFactor = fit * Self.zoom(for: target.box)
+        guard let b = target.box else { go(to: p); return }
+        let r = CGRect(x: pageBounds.minX + b.x * pageBounds.width - 4, y: pageBounds.minY + (1 - b.y - b.height) * pageBounds.height - 3,
+                       width: b.width * pageBounds.width + 8, height: b.height * pageBounds.height + 6)
+        let fill = PDFAnnotation(bounds: r, forType: .highlight, withProperties: nil)
+        fill.color = UIColor(Theme.accent).withAlphaComponent(0.38)
+        fill.userName = "cohort-highlight"
+        p.addAnnotation(fill)
+        let frame = PDFAnnotation(bounds: r.insetBy(dx: -2, dy: -2), forType: .square, withProperties: nil)
+        frame.color = UIColor(Theme.accent)
+        let border = PDFBorder(); border.lineWidth = 2
+        frame.border = border
+        frame.userName = "cohort-highlight"
+        p.addAnnotation(frame)
+        // Centre the line: ask for a rectangle as tall as the visible area around it, as wide as the zoomed view.
+        let visibleHeight = bounds.height / max(scaleFactor, 0.01)
+        let visibleWidth = bounds.width / max(scaleFactor, 0.01)
+        let centred = CGRect(x: max(pageBounds.minX, min(r.midX - visibleWidth / 2, pageBounds.maxX - visibleWidth)),
+                             y: r.midY + visibleHeight / 2, width: 1, height: 1)
+        go(to: centred, on: p)
     }
 }
 

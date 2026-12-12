@@ -34,7 +34,7 @@ public enum DemoData {
         var rng = SeededRNG(seed: seed)
         let project = Project(name: "演示 · 胸腔积液 Wang 评分（合成数据）", summary: "Synthetic demo cohort — no real patients.",
                               ethicsApprovalRef: "DEMO", centerCode: "DEMO", templateKey: StudyTemplates.pleuralWangKey,
-                              createdAt: now, isDemo: true)
+                              createdAt: now, isDemo: true, dateShiftPolicy: .alreadyShifted)
         let stayVars = StudyTemplates.stayVariables(projectId: project.id)
         let fields = StudyTemplates.pleuralWang(projectId: project.id) + stayVars.fields
         let rules = StudyTemplates.pleuralWangRules(projectId: project.id) + stayVars.rules

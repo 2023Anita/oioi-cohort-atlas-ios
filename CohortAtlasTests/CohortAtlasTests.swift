@@ -38,4 +38,32 @@ final class CohortAtlasTests: XCTestCase {
         let values = try root.resourceValues(forKeys: [.isExcludedFromBackupKey])
         XCTAssertEqual(values.isExcludedFromBackup, true)
     }
+
+    /// Every readable QC sentence formats in every language with its arguments filled in (b3).
+    @MainActor func testQCMessagesFormatInEveryLanguage() throws {
+        let before = AppLanguage.shared.selection
+        defer { AppLanguage.shared.select(before) }
+        for code in AppLanguages.all {
+            AppLanguage.shared.select(code)
+            for key in QCExplain.keys {
+                let raw = L(key)
+                XCTAssertNotEqual(raw, key, "\(code): \(key) missing")
+                let text = LFA(key, ["A1", "B2", "C3", "D4"])
+                XCTAssertFalse(text.contains("%@") || text.contains("$@"), "\(code): \(key) → \(text)")
+            }
+            let m = QCExplain.message(QCIssue(kind: .logic, severity: .error, patientId: "p", fieldKey: "b",
+                                              detail: "if=final_label;equals=malignant;expect=present"))
+            XCTAssertTrue(LFA(m.key, m.args).contains("malignant"))
+            XCTAssertNotEqual(L("section.evaluation"), "section.evaluation")
+            XCTAssertNotEqual(L("event.allergy"), "event.allergy")
+        }
+    }
+
+    /// The original-PDF view zooms narrow highlights more than full-width lines (b3).
+    @MainActor func testHighlightZoom() {
+        XCTAssertEqual(FittingPDFView.zoom(for: nil), 1)
+        XCTAssertGreaterThan(FittingPDFView.zoom(for: SourceBox(x: 0.5, y: 0.5, width: 0.1, height: 0.02)),
+                             FittingPDFView.zoom(for: SourceBox(x: 0.1, y: 0.5, width: 0.8, height: 0.02)))
+        XCTAssertLessThanOrEqual(FittingPDFView.zoom(for: SourceBox(x: 0.5, y: 0.5, width: 0.01, height: 0.02)), 2.2)
+    }
 }

@@ -293,11 +293,38 @@ public final class AppDatabase: Sendable {
         // dictionary + observation table, outcomes, item ids moved out of MIMIC's range, versioned derivation rules,
         // release metadata, unified provenance columns on every fact table, reviewer table.
         m.registerMigration("v3_mimic_alignment") { db in try Self.migrateV3(db) }
+        // v4 · evaluation + date shift (b3): extraction runs (timings + the engine output frozen before review),
+        // gold standard per project, per-project date-shift policy (existing projects keep their stored dates).
+        m.registerMigration("v4_evaluation") { db in
+            try db.alter(table: "project") { t in
+                t.add(column: "dateShiftPolicy", .text).notNull().defaults(to: DateShiftPolicy.alreadyShifted.rawValue)
+            }
+            try db.create(table: "extractionRun") { t in
+                t.primaryKey("id", .text)
+                t.column("projectId", .text).notNull().indexed().references("project", onDelete: .cascade)
+                t.column("documentId", .text).notNull().indexed().references("document", onDelete: .cascade)
+                t.column("startedAt", .datetime).notNull()
+                t.column("engine", .text).notNull()
+                t.column("pageCount", .integer).notNull()
+                t.column("textSource", .text).notNull()
+                t.column("characterCount", .integer).notNull()
+                t.column("readSeconds", .double).notNull()
+                t.column("ruleSeconds", .double).notNull()
+                t.column("modelSeconds", .double)
+                t.column("totalSeconds", .double).notNull()
+                t.column("modelStatus", .text).notNull()
+                t.column("items", .jsonText).notNull()
+            }
+            try db.alter(table: "projectSettings") { t in
+                t.add(column: "goldStandard", .blob)
+                t.add(column: "goldStandardName", .text)
+            }
+        }
         return m
     }
 
     /// Name of the newest migration (recorded in frozen releases).
-    public static let schemaVersion = "v3_mimic_alignment"
+    public static let schemaVersion = "v4_evaluation"
 
     static func columns(_ db: Database, _ table: String) throws -> Set<String> { Set(try db.columns(in: table).map(\.name)) }
 
@@ -585,6 +612,7 @@ extension DatasetVersion: FetchableRecord, PersistableRecord { public static let
 extension ExportRecipe: FetchableRecord, PersistableRecord { public static let databaseTableName = "exportRecipe" }
 extension ClinicalObservation: FetchableRecord, PersistableRecord { public static let databaseTableName = "observation" }
 extension Reviewer: FetchableRecord, PersistableRecord { public static let databaseTableName = "reviewer" }
+extension ExtractionRun: FetchableRecord, PersistableRecord { public static let databaseTableName = "extractionRun" }
 
 /// Per-project settings that are not part of the data (QC rules, the original Excel template for refill).
 public struct ProjectSettings: Codable, Sendable, FetchableRecord, PersistableRecord {
@@ -593,7 +621,12 @@ public struct ProjectSettings: Codable, Sendable, FetchableRecord, PersistableRe
     public var qc: QCConfig
     public var templateFile: Data?
     public var templateFileName: String?
-    public init(projectId: String, qc: QCConfig = QCConfig(), templateFile: Data? = nil, templateFileName: String? = nil) {
+    /// Imported gold-standard JSON (GoldStandard) for evaluation, kept as imported.
+    public var goldStandard: Data?
+    public var goldStandardName: String?
+    public init(projectId: String, qc: QCConfig = QCConfig(), templateFile: Data? = nil, templateFileName: String? = nil,
+                goldStandard: Data? = nil, goldStandardName: String? = nil) {
         self.projectId = projectId; self.qc = qc; self.templateFile = templateFile; self.templateFileName = templateFileName
+        self.goldStandard = goldStandard; self.goldStandardName = goldStandardName
     }
 }

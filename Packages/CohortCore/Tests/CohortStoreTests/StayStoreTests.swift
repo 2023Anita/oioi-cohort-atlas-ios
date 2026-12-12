@@ -13,7 +13,7 @@ final class StayStoreTests: XCTestCase {
         let project = Project(name: "old")
         let patient = Patient(projectId: project.id, studyCode: "P1")
         try queue.write { db in
-            try project.insert(db)
+            try db.execute(sql: "INSERT INTO project (id, name, createdAt, isDemo) VALUES (?, 'old', ?, 0)", arguments: [project.id, Date()])
             try db.execute(sql: "INSERT INTO patient (id, projectId, studyCode, sex, dateShiftDays, sourceRecordId, createdAt) VALUES (?, ?, 'P1', 'unknown', 0, '', ?)",
                            arguments: [patient.id, project.id, Date()])
             try db.execute(sql: """

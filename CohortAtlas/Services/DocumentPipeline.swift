@@ -150,25 +150,60 @@ enum OCRService {
     }
 }
 
-/// Runs the engines on a stored document and returns what to save (pending review).
+/// Runs the engines on a stored document and returns what to save (pending review) plus the run record
+/// (per-stage timings and the output frozen before review, for the evaluation page).
 enum ExtractionRunner {
-    static func run(document: Document, project: ProjectSnapshot, dictionary: LabDictionary, useModel: Bool) async throws -> ExtractionOutput {
+    struct Result: Sendable {
+        var output: ExtractionOutput
+        var run: ExtractionRun
+    }
+
+    static func run(document: Document, project: ProjectSnapshot, dictionary: LabDictionary, useModel: Bool) async throws -> Result {
         guard let url = DocumentPipeline.fileURL(document) else { throw DocumentPipelineError.unreadable }
+        let clock = ContinuousClock()
+        let t0 = clock.now
         let (pages, _) = try DocumentPipeline.readPages(pdfURL: url)
+        let tRead = clock.now
         let patientId = document.patientId ?? ""
         let input = ExtractionInput(documentId: document.id, patientId: patientId, kind: document.kind, pages: pages,
                                     fields: project.fields.filter { $0.collection != .derived })
         var out = RuleEngine(dictionary: dictionary).extractSync(input, projectId: project.project.id)
-        if useModel, let engine = await ModelManager.shared.engine() {
-            // Only ask the model for fields this patient does not have yet.
-            let have = Set(project.values.filter { $0.patientId == patientId && ($0.isPresent || $0.missing != nil) }.map(\.fieldKey))
-            var llmInput = input
-            llmInput.fields = input.fields.filter { !have.contains($0.key) && $0.type != .text }
-            if !llmInput.fields.isEmpty {
-                let m = try await engine.extract(llmInput, projectId: project.project.id)
-                out.fieldValues += m.fieldValues
+        let tRules = clock.now
+        var modelSeconds: Double?
+        var modelStatus = ""
+        var engine = out.engine
+        if useModel {
+            if let model = await ModelManager.shared.engine() {
+                let tm = clock.now
+                do {
+                    // Research fields the patient does not have yet + facts (diagnoses, procedures, medications,
+                    // allergies) + corrections of the rule-read lab rows. Everything stays pending review.
+                    let have = Set(project.values.filter { $0.patientId == patientId && ($0.isPresent || $0.missing != nil) }.map(\.fieldKey))
+                    var llmInput = input
+                    llmInput.fields = input.fields.filter { !have.contains($0.key) && $0.type != .text }
+                    let m = try await model.extractFacts(llmInput, ruleOutput: out, projectId: project.project.id, dictionary: dictionary)
+                    out = m
+                    modelStatus = "ok"
+                    engine = out.engine
+                } catch {
+                    modelStatus = "error: \(error.localizedDescription)"
+                }
+                modelSeconds = (clock.now - tm).seconds
+            } else {
+                let reason = await ModelManager.shared.unavailableReason
+                modelStatus = "skipped: \(reason)"
             }
         }
-        return out
+        let total = (clock.now - t0).seconds
+        let source: String = pages.allSatisfy { $0.source == .pdfText } ? "pdfText" : pages.allSatisfy { $0.source == .ocr } ? "ocr" : "mixed"
+        let run = ExtractionRun(projectId: project.project.id, documentId: document.id, engine: engine, pageCount: pages.count,
+                                textSource: source, characterCount: pages.reduce(0) { $0 + $1.text.count },
+                                readSeconds: (tRead - t0).seconds, ruleSeconds: (tRules - tRead).seconds, modelSeconds: modelSeconds,
+                                totalSeconds: total, modelStatus: modelStatus, items: EvalItems.from(out, documentId: document.id))
+        return Result(output: out, run: run)
     }
+}
+
+extension Duration {
+    var seconds: Double { Double(components.seconds) + Double(components.attoseconds) / 1e18 }
 }

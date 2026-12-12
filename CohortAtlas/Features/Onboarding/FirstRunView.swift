@@ -8,7 +8,6 @@ struct FirstRunView: View {
     @Environment(AppModel.self) private var model
     @Environment(AppLanguage.self) private var language
     var onDone: () -> Void
-    @State private var acknowledged = false
 
     var body: some View {
         NavigationStack {
@@ -36,7 +35,7 @@ struct FirstRunView: View {
                     .foregroundStyle(Theme.textPrimary)
                     .card()
 
-                    Toggle(isOn: $acknowledged) {
+                    Toggle(isOn: Binding(get: { model.introAcknowledged }, set: { model.introAcknowledged = $0 })) {
                         Text(L("intro.acknowledge")).font(Theme.body)
                     }
                     .tint(Theme.accent)
@@ -51,7 +50,7 @@ struct FirstRunView: View {
                         Button(L("intro.startEmpty")) { finish() }
                             .buttonStyle(.primary)
                     }
-                    .disabled(!acknowledged)
+                    .disabled(!model.introAcknowledged)
 
                     LanguageMenu()
                 }

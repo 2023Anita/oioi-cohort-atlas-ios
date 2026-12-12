@@ -24,6 +24,15 @@ struct CohortAtlasApp: App {
                         .tint(Theme.accent)
                         .dynamicTypeSize(.xSmall ... .xxLarge)
                 }
+                .sheet(isPresented: $model.showIntro) {
+                    FirstRunView { model.showIntro = false }
+                        .environment(model)
+                        .environment(language)
+                        .appLanguage()
+                        .tint(Theme.accent)
+                        .dynamicTypeSize(.xSmall ... .xxLarge)
+                        .interactiveDismissDisabled()
+                }
                 .tint(Theme.accent)
                 .dynamicTypeSize(.xSmall ... .xxLarge)  // restrained type, still accessible
         }

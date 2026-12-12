@@ -164,9 +164,9 @@ struct DocumentListView: View {
             for d in docs {
                 guard d.patientId != nil else { model.errorMessage = L("documents.needsPatient"); continue }
                 do {
-                    let out = try await ExtractionRunner.run(document: d, project: s, dictionary: dictionary, useModel: useModel)
+                    let result = try await ExtractionRunner.run(document: d, project: s, dictionary: dictionary, useModel: useModel)
                     model.perform({ repo in
-                        let summary = try repo.saveExtraction(out, document: d, actor: model.reviewer)
+                        let summary = try repo.saveExtraction(result.output, document: d, actor: model.reviewer, run: result.run)
                         duplicates += summary.duplicatesSkipped
                         _ = try repo.runDerivations(projectId: s.project.id, actor: "rule")
                     })

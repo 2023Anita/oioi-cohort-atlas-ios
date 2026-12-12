@@ -1,5 +1,6 @@
 // OiOi Cohort Atlas build configuration.
-// COHORT_MEDGEMMA: compile the MedGemma 2 (LiteRT-LM) adapter. Requires the LiteRTLM package in project.yml.
+// COHORT_MEDGEMMA: compile the MedGemma 2 (LiteRT-LM) adapter. Default NO; `COHORT_MEDGEMMA=YES xcodegen generate`
+// includes project-medgemma.yml, which adds the LiteRTLM package and sets YES on the app target.
 COHORT_MEDGEMMA = NO
 COHORT_FLAGS_YES = COHORT_MEDGEMMA
 COHORT_FLAGS_NO =

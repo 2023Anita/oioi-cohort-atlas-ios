@@ -100,7 +100,7 @@ public enum TransferImporter {
 
     public static func run(_ plan: TransferImportPlan, projectId: String, patients: [Patient], encounters: [Encounter],
                            transfers: [Transfer], studyCodePrefix: String, actor: String,
-                           shiftSeed: (() -> UInt64)? = nil) -> TransferImportResult {
+                           shiftSeed: (() -> UInt64)? = nil, shiftPolicy: DateShiftPolicy = .alreadyShifted) -> TransferImportResult {
         var byRecord: [String: Patient] = [:]
         for p in patients {
             if !p.studyCode.isEmpty { byRecord[p.studyCode] = p }
@@ -124,9 +124,9 @@ public enum TransferImporter {
             let dept = cell(row, plan.departmentColumn)
             guard !dept.isEmpty else { issues.append(.init(row: r + 1, kind: .emptyDepartment, raw: "")); continue }
             let inRaw = cell(row, plan.inColumn)
-            guard let inP = DayMath.parseWithPrecision(inRaw) else { issues.append(.init(row: r + 1, kind: .notADate, raw: inRaw)); continue }
+            guard var inP = DayMath.parseWithPrecision(inRaw) else { issues.append(.init(row: r + 1, kind: .notADate, raw: inRaw)); continue }
             let outRaw = cell(row, plan.outColumn)
-            let outP = outRaw.isEmpty ? nil : DayMath.parseWithPrecision(outRaw)
+            var outP = outRaw.isEmpty ? nil : DayMath.parseWithPrecision(outRaw)
             if !outRaw.isEmpty, outP == nil { issues.append(.init(row: r + 1, kind: .notADate, raw: outRaw)); continue }
             if let o = outP, o.date < inP.date { issues.append(.init(row: r + 1, kind: .outBeforeIn, raw: "\(inRaw) → \(outRaw)")); continue }
 
@@ -139,6 +139,10 @@ public enum TransferImporter {
                 newPatients.append(p)
                 patient = p
             }
+            // Date shift on import (DateShift): every time of this row moves by the patient's private shift.
+            let shiftDays = shiftPolicy == .applyOnImport ? patient.dateShiftDays : 0
+            inP.date = DateShift.shift(inP.date, shiftDays)
+            if let o = outP { outP = (DateShift.shift(o.date, shiftDays), o.precision) }
             let key = "\(patient.id)|\(DerivationEngine.departmentKey(dept))|\(Int(inP.date.timeIntervalSince1970 / 60))"
             if seenKeys.contains(key) { issues.append(.init(row: r + 1, kind: .duplicate, raw: "\(dept) \(inRaw)")); continue }
             seenKeys.insert(key)
@@ -149,8 +153,10 @@ public enum TransferImporter {
                              inPrecision: inP.precision, outPrecision: outP?.precision, reviewStatus: .accepted, extractedAt: Date())
 
             // Admission: sequence column, else admission times, else the existing admission containing the in time.
-            let admitP = DayMath.parseWithPrecision(cell(row, plan.admitColumn))
-            let dischP = DayMath.parseWithPrecision(cell(row, plan.dischargeColumn))
+            var admitP = DayMath.parseWithPrecision(cell(row, plan.admitColumn))
+            var dischP = DayMath.parseWithPrecision(cell(row, plan.dischargeColumn))
+            if let a = admitP { admitP = (DateShift.shift(a.date, shiftDays), a.precision) }
+            if let x = dischP { dischP = (DateShift.shift(x.date, shiftDays), x.precision) }
             let seq = cell(row, plan.admissionSeqColumn)
             func sameDayAdmission() -> Encounter? {
                 guard let a = admitP else { return nil }

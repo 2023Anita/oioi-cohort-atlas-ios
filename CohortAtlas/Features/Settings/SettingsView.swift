@@ -96,6 +96,7 @@ struct SettingsView: View {
             switch models.state {
             case .unsupported:
                 Text(LF("model.unsupported", Double(ModelManager.physicalMemory) / 1_073_741_824)).font(Theme.body).foregroundStyle(Theme.textSecondary)
+                Text(L("model.unsupported.rules")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
             case .notInstalled, .failed:
                 if case .failed(let m) = models.state {
                     Text(m == "auth" ? L("model.authFailed") : LF("model.failed", m)).font(Theme.caption).foregroundStyle(Theme.critical)
@@ -105,21 +106,39 @@ struct SettingsView: View {
                 }
                 Text(L("model.explain")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                 Link(L("model.terms"), destination: ModelManager.termsURL)
-                SecureField(L("model.token"), text: $token).textInputAutocapitalization(.never).autocorrectionDisabled()
-                Button(L("model.download")) { models.saveToken(token); token = ""; models.download() }
-                    .disabled(token.isEmpty && !models.hasToken)
-                Button(L("model.importFile")) { importingModel = true }
+                Toggle(isOn: Binding(get: { models.termsAccepted }, set: { models.termsAccepted = $0 })) {
+                    Text(L("model.acceptTerms")).font(Theme.caption)
+                }
+                .tint(Theme.accent)
+                if models.hasToken {
+                    HStack {
+                        Label(L("model.tokenSaved"), systemImage: "key").font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                        Spacer()
+                        Button(L("model.tokenDelete"), role: .destructive) { models.deleteToken(); token = "" }.font(Theme.caption).buttonStyle(.borderless)
+                    }
+                }
+                SecureField(models.hasToken ? L("model.tokenReplace") : L("model.token"), text: $token)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                Button(models.canResume ? L("model.resume") : L("model.download")) { models.saveToken(token); token = ""; models.download() }
+                    .disabled(!models.termsAccepted || (token.isEmpty && !models.hasToken))
+                Text(L("model.downloadNote")).font(Theme.caption).foregroundStyle(Theme.textTertiary)
+                Button(L("model.importFile")) { importingModel = true }.disabled(!models.termsAccepted)
             case .downloading(let p):
                 VStack(alignment: .leading, spacing: 8) {
                     Text(LF("model.downloading", Int((p * 100).rounded()))).font(Theme.body)
                     Meter(fraction: p)
+                    Text(LF("model.downloadSize", ByteCountFormatter.string(fromByteCount: Int64(p * Double(ModelManager.expectedBytes)), countStyle: .file),
+                            ByteCountFormatter.string(fromByteCount: ModelManager.expectedBytes, countStyle: .file)))
+                        .font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary)
                 }
+                Button(L("model.pause")) { models.pause() }
                 Button(L("common.cancel"), role: .destructive) { models.cancel() }
             case .installed(let size):
                 KeyValueRow(key: L("model.installed"), value: ByteCountFormatter.string(fromByteCount: size, countStyle: .file), mono: true)
                 Toggle(L("model.use"), isOn: Binding(get: { models.enabled }, set: { models.enabled = $0 }))
                     .disabled(!ModelManager.runtimeAvailable)
                 if !ModelManager.runtimeAvailable { Text(L("model.runtimeMissing")).font(Theme.caption).foregroundStyle(Theme.caution) }
+                Text(L("model.useNote")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                 Button(L("model.delete"), role: .destructive) { models.delete() }
             }
         } header: {

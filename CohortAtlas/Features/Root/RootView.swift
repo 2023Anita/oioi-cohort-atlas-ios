@@ -16,7 +16,6 @@ struct RootView: View {
     @State private var detail: DetailSelection?
     @State private var columns: NavigationSplitViewVisibility = .all
     @State private var showNewProject = false
-    @State private var showIntro = false
 
     /// Kept in the model and presented from CohortAtlasApp, outside the `.id(language.code)` rebuild, so a
     /// language switch does not close Settings while the user is choosing a language.
@@ -24,23 +23,39 @@ struct RootView: View {
         Binding(get: { model.showSettings }, set: { model.showSettings = $0 })
     }
 
+    @Environment(\.horizontalSizeClass) private var hSize
+
     var body: some View {
-        NavigationSplitView(columnVisibility: $columns) {
-            Sidebar(showSettings: settingsShown, showNewProject: $showNewProject)
-                .navigationSplitViewColumnWidth(min: 240, ideal: 270, max: 320)
-        } content: {
-            SectionContent(detail: $detail, columns: $columns)
-                .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 520)
-        } detail: {
-            NavigationStack {
-                DetailRouter(selection: detail)
+        Group {
+            if hSize == .regular {
+                // iPad / Mac: sidebar + one wide area. Pages (overview, versions, export, evaluation) use the whole
+                // area; list sections show their list beside the detail. (A fixed 3-column split squeezed the pages
+                // into the middle column next to an empty "Nothing selected" column.)
+                NavigationSplitView(columnVisibility: $columns) {
+                    Sidebar(showSettings: settingsShown, showNewProject: $showNewProject)
+                        .navigationSplitViewColumnWidth(min: 240, ideal: 270, max: 320)
+                } detail: {
+                    RegularSectionArea(detail: $detail, columns: $columns)
+                }
+                .navigationSplitViewStyle(.balanced)
+            } else {
+                NavigationSplitView(columnVisibility: $columns) {
+                    Sidebar(showSettings: settingsShown, showNewProject: $showNewProject)
+                        .navigationSplitViewColumnWidth(min: 240, ideal: 270, max: 320)
+                } content: {
+                    SectionContent(detail: $detail, columns: $columns)
+                        .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 520)
+                } detail: {
+                    NavigationStack {
+                        DetailRouter(selection: detail)
+                    }
+                }
+                .navigationSplitViewStyle(.balanced)
             }
         }
-        .navigationSplitViewStyle(.balanced)
         .onChange(of: model.section) { _, _ in detail = nil }
         .onChange(of: model.selectedProjectId) { _, _ in detail = nil }
         .sheet(isPresented: $showNewProject) { NewProjectSheet().appLanguage() }
-        .sheet(isPresented: $showIntro) { FirstRunView { showIntro = false }.appLanguage().interactiveDismissDisabled() }
         .alert(L("common.error"), isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button(L("common.ok"), role: .cancel) { model.errorMessage = nil }
         } message: {
@@ -48,7 +63,42 @@ struct RootView: View {
         }
         .overlay(alignment: .bottom) { ToastView() }
         .overlay { if let busy = model.busy { BusyOverlay(text: busy) } }
-        .onAppear { if !model.hasSeenIntro { showIntro = true } }
+        .onAppear { if !model.hasSeenIntro { model.showIntro = true } }
+    }
+}
+
+/// Regular width: a page section fills the area (readable width, centred); a list section shows list | detail.
+struct RegularSectionArea: View {
+    @Environment(AppModel.self) private var model
+    @Binding var detail: DetailSelection?
+    @Binding var columns: NavigationSplitViewVisibility
+
+    var body: some View {
+        let section = model.section ?? .overview
+        if model.snapshot == nil || section.isPage {
+            NavigationStack {
+                SectionContent(detail: $detail, columns: $columns)
+                    .frame(maxWidth: section == .evaluation || section == .export ? 980 : 860)
+                    .frame(maxWidth: .infinity)
+                    .background(Theme.canvas.ignoresSafeArea())
+            }
+        } else {
+            // Review focus mode hides the list too once a document is open.
+            let hideList = section == .review && columns == .detailOnly && detail != nil
+            HStack(spacing: 0) {
+                if !hideList {
+                    NavigationStack {
+                        SectionContent(detail: $detail, columns: $columns)
+                    }
+                    .frame(width: 380)
+                    Divider()
+                }
+                NavigationStack {
+                    DetailRouter(selection: detail)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
     }
 }
 
@@ -153,6 +203,7 @@ struct SectionContent: View {
                 case .qc: QCView(detail: $detail)
                 case .versions: VersionsView()
                 case .export: ExportView()
+                case .evaluation: EvaluationView()
                 }
             }
         }

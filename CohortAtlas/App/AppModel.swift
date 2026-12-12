@@ -9,8 +9,10 @@ import CohortCore
 import CohortStore
 
 enum ProjectSection: String, CaseIterable, Identifiable, Hashable {
-    case overview, patients, fields, missing, documents, review, qc, versions, export
+    case overview, patients, fields, missing, documents, review, qc, versions, export, evaluation
     var id: String { rawValue }
+    /// Sections that are one page (no list → detail).
+    var isPage: Bool { self == .overview || self == .versions || self == .export || self == .evaluation }
     var symbol: String {
         switch self {
         case .overview: "square.grid.2x2"
@@ -22,6 +24,7 @@ enum ProjectSection: String, CaseIterable, Identifiable, Hashable {
         case .qc: "exclamationmark.shield"
         case .versions: "clock.arrow.circlepath"
         case .export: "square.and.arrow.up"
+        case .evaluation: "gauge.with.dots.needle.33percent"
         }
     }
     @MainActor var title: String { L("section.\(rawValue)") }
@@ -44,6 +47,10 @@ final class AppModel {
     var toast: String?
     /// Settings sheet; lives here so it survives the RootView rebuild on a language switch.
     var showSettings = false
+    /// First-run notice: presented from CohortAtlasApp outside the language-keyed rebuild, and its "I understand"
+    /// toggle lives here, so switching the language on that screen neither resets the toggle nor re-presents it.
+    var showIntro = false
+    var introAcknowledged = false
     var errorMessage: String?
 
     /// Who reviews (stored locally; written into the audit log). Defaults to the device owner placeholder.

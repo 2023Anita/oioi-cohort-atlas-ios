@@ -8,7 +8,7 @@ SRC = os.path.join(ROOT, "CohortAtlas")
 PAT = re.compile(r'\bLF?\(\s*"([a-zA-Z0-9_.]+)"')
 
 ENUMS = {
-    "section": ["overview", "patients", "fields", "missing", "documents", "review", "qc", "versions", "export"],
+    "section": ["overview", "patients", "fields", "missing", "documents", "review", "qc", "versions", "export", "evaluation"],
     "missing": ["ND", "NR", "NA", "UV"],
     "sex": ["male", "female", "other", "unknown"],
     "origin": ["imported", "manual", "extracted", "derived"],
@@ -17,7 +17,7 @@ ENUMS = {
     "requirement": ["required", "conditional", "recommended", "optional"],
     "selection": ["nearest", "first", "last", "max", "min", "mean", "all"],
     "censored": ["keep", "limit", "halfLimit"],
-    "event": ["diagnosis", "medication", "procedure", "pathology", "followUp"],
+    "event": ["diagnosis", "medication", "procedure", "pathology", "followUp", "allergy"],
     "docKind": ["labReport", "admissionNote", "progressNote", "dischargeSummary", "operativeNote", "pathologyReport", "imagingReport", "other"],
     "specimen": ["serum", "plasma", "wholeBlood", "pleuralFluid", "ascites", "csf", "urine", "tissue", "bodyTemperature", "other", "unknown"],
     "identifier": ["name", "nationalId", "phone", "medicalRecordNumber", "address", "other"],
@@ -42,10 +42,21 @@ ENUMS = {
     "missingStyle": ["code", "numeric", "blank"],
     "review.status": ["pending", "accepted", "edited", "rejected"],
     "project.template": ["empty", "wang", "supplement"],
+    "eval.outcome": ["exact", "corrected", "missed", "added"],
+    "dateShift": ["applyOnImport", "alreadyShifted"],
+    "qc.fact": ["lab", "event", "document", "observation"],
 }
 DYNAMIC = [f"{p}.{v}" for p, vs in ENUMS.items() for v in vs]
 DYNAMIC += [f"shape.{s}.help" for s in ENUMS["shape"]]
 DYNAMIC += [f"project.template.{t}.footer" for t in ENUMS["project.template"]]
+DYNAMIC += [f"dateShift.{t}.footer" for t in ENUMS["dateShift"]]
+# QC sentences (CohortCore QCExplain.keys), read at run time with L() or LFA().
+QC_MSG = ["aboveMax", "belowMin", "labAboveMax", "labBelowMin", "notNumber", "notDate", "notInCoding", "lowConfidence", "logicPresent",
+          "logicPresentAny", "logicAbsent", "logicAbsentAny", "temporal", "sampledAfterReport", "duplicate", "unit", "outsideAdmission",
+          "outsideStayGap", "stayConflict", "outBeforeIn", "otherPatient", "inBeforeAdmit", "outAfterDischarge", "overlap",
+          "deathBeforeAdmission", "deathAfterDischarge", "diedWithoutTime", "patientDeathMissing", "admissionAfterDeath",
+          "deathBeforeDischarge", "aliveAfterDeath", "other"]
+DYNAMIC += [f"qc.msg.{m}" for m in QC_MSG]
 
 
 def collect():

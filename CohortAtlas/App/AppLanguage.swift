@@ -91,6 +91,11 @@ final class AppLanguage {
     String(format: AppLanguage.shared.string(key), locale: AppLanguage.shared.locale, arguments: args)
 }
 
+/// Localised format string with string arguments built at run time (all placeholders %@ / %n$@).
+@MainActor func LFA(_ key: String, _ args: [String]) -> String {
+    String(format: AppLanguage.shared.string(key), locale: AppLanguage.shared.locale, arguments: args.map { NSString(string: $0) as CVarArg })
+}
+
 extension View {
     /// Locale of the in-app language. Applied at the root and again on each sheet (sheets are hosted separately).
     @MainActor func appLanguage() -> some View {

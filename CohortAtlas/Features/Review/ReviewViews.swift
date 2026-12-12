@@ -81,6 +81,8 @@ struct ReviewWorkspace: View {
     @State private var showOriginal = false
     @State private var datingDocument: Document?
     @State private var narrowSide = false
+    @State private var addingLab: LabResult?
+    @State private var addingEvent = false
     static let sideBySideWidth: CGFloat = 760
 
     enum Focus: Hashable { case lab(String), event(String), value(String) }
@@ -97,12 +99,15 @@ struct ReviewWorkspace: View {
             let observations = (model.snapshot?.observations ?? []).filter { $0.sourceDocumentId == doc.id }
             let specimens = (model.snapshot?.specimens ?? []).filter { $0.sourceDocumentId == doc.id }
             let focusLab = labs.first { if case .lab(let id) = focused { $0.id == id } else { false } }
+            let focusEvent = events.first { if case .event(let id) = focused { $0.id == id } else { false } }
+            let focusPage = focusLab?.sourcePage ?? focusEvent?.sourcePage ?? 1
+            let focusBox = focusLab?.sourceBox ?? focusEvent?.sourceBox
             // Side by side only when the column is wide enough for a readable page next to the 400 pt list
             // (iPad landscape with all three columns leaves ~550 pt: the page shrank to a thumbnail).
             GeometryReader { geo in
                 if hSize == .regular && geo.size.width >= Self.sideBySideWidth {
                     HStack(spacing: 0) {
-                        PDFPageView(url: url, page: focusLab?.sourcePage ?? 1, highlight: focusLab?.sourceBox)
+                        PDFPageView(url: url, page: focusPage, highlight: focusBox)
                             .frame(maxWidth: .infinity)
                         Divider()
                         facts(doc: doc, specimens: specimens, labs: labs, observations: observations, events: events, values: values).frame(width: 400)
@@ -110,8 +115,11 @@ struct ReviewWorkspace: View {
                 } else {
                     facts(doc: doc, specimens: specimens, labs: labs, observations: observations, events: events, values: values)
                         .sheet(isPresented: $showOriginal) {
-                            PDFPageView(url: url, page: focusLab?.sourcePage ?? 1, highlight: focusLab?.sourceBox).ignoresSafeArea(edges: .bottom)
-                                .presentationDetents([.medium, .large])
+                            PDFPageView(url: url, page: focusPage, highlight: focusBox)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .ignoresSafeArea(edges: .bottom)
+                                .presentationDetents([.large, .medium])
+                                .presentationDragIndicator(.visible)
                         }
                 }
             }
@@ -125,11 +133,24 @@ struct ReviewWorkspace: View {
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button(L("review.addMissedLab"), systemImage: "testtube.2") {
+                            addingLab = LabResult(patientId: doc.patientId ?? "", specimenId: specimens.first?.id, rawName: "",
+                                                  sampledAt: specimens.first?.collectedAt, reportedAt: specimens.first?.reportedAt,
+                                                  sourceDocumentId: doc.id, sourcePage: focusPage, method: .manual, reviewStatus: .accepted)
+                        }
+                        Button(L("review.addMissedEvent"), systemImage: "text.badge.plus") { addingEvent = true }
+                    } label: { Label(L("review.addMissed"), systemImage: "plus.circle") }
+                        .disabled(doc.patientId == nil)
+                }
+                ToolbarItem(placement: .primaryAction) {
                     Button(L("review.acceptAllHigh")) { acceptAllHigh(labs) }
                         .disabled(!labs.contains { $0.reviewStatus == .pending && $0.confidence >= (model.snapshot?.settings.qc.lowConfidence ?? 0.8) })
                 }
             }
             .sheet(item: $editingLab) { l in LabEditor(lab: l).appLanguage().presentationDetents([.medium, .large]) }
+            .sheet(item: $addingLab) { l in LabEditor(lab: l, isNew: true).appLanguage().presentationDetents([.large]) }
+            .sheet(isPresented: $addingEvent) { MissedEventEditor(document: doc).appLanguage().presentationDetents([.medium, .large]) }
             .sheet(item: $datingDocument) { d in DocumentDateEditor(document: d).appLanguage().presentationDetents([.medium]) }
         } else {
             EmptyStateView(symbol: "doc", title: L("detail.empty.title"), message: "")
@@ -145,6 +166,9 @@ struct ReviewWorkspace: View {
                                 value: doc.documentDate.map { DayMath.iso($0, precision: doc.documentDatePrecision) } ?? L("documents.clinicalDate.none"), mono: true)
                 }
                 .buttonStyle(.plain)
+                if model.project?.dateShiftPolicy == .applyOnImport, let p = doc.patientId.flatMap({ model.patient($0) }), p.dateShiftDays != 0 {
+                    KeyValueRow(key: L("review.dateShift"), value: LF("review.dateShift.value", p.dateShiftDays), mono: true)
+                }
                 ForEach(specimens) { sp in
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 6) {
@@ -206,6 +230,7 @@ struct ReviewWorkspace: View {
                         Text(LF("lab.literal", l.valueRaw)).font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary).lineLimit(1)
                     }
                     HStack(spacing: 6) {
+                        if l.method == .model { Pill(text: L("review.modelCorrected"), tint: Theme.accent) }
                         if l.valueKind != .numeric { Pill(text: L("valueKind.\(l.valueKind.rawValue)"), tint: Theme.accent) }
                         if let f = l.flag, f != .normal { Pill(text: f.rawValue, tint: Theme.caution) }
                         if !l.refText.isEmpty { Text(l.refText).font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary) }
@@ -303,7 +328,17 @@ struct ReviewWorkspace: View {
                 Pill(text: L("event.\(e.kind.rawValue)"), tint: Theme.accent)
                 Text(e.name).font(Theme.body).lineLimit(3)
                 Spacer()
-                if let d = e.startAt { Text(DayMath.iso(d)).font(Theme.mono(.caption)).foregroundStyle(Theme.textSecondary) }
+                if let d = e.startAt { Text(DayMath.iso(d, precision: e.startPrecision)).font(Theme.mono(.caption)).foregroundStyle(Theme.textSecondary) }
+            }
+            if e.method == .model {
+                let extra = [e.detail["dose"], e.detail["route"], e.detail["frequency"]].compactMap { $0 }.joined(separator: " · ")
+                HStack(spacing: 6) {
+                    Pill(text: L("review.model"), tint: Theme.accent)
+                    if !extra.isEmpty { Text(extra).font(Theme.caption).foregroundStyle(Theme.textSecondary) }
+                }
+                if let ev = e.detail["evidence"] {
+                    Text(LF("review.evidence", ev)).font(Theme.caption).foregroundStyle(Theme.textTertiary).lineLimit(2)
+                }
             }
             if e.reviewStatus == .pending {
                 HStack(spacing: 8) {
@@ -329,6 +364,9 @@ struct ReviewWorkspace: View {
             }
         }
         .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .onTapGesture { focused = .event(e.id); if usesSheet && e.sourceBox != nil { showOriginal = true } }
+        .listRowBackground(focused == .event(e.id) ? Theme.accentSoft : Theme.surface)
     }
 
     private func decide(_ l: LabResult, _ d: CohortRepository.ReviewDecision) {
@@ -355,6 +393,8 @@ struct LabEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State var lab: LabResult
+    /// A row the extraction missed, added by the reviewer (counts as "missed" in the evaluation).
+    var isNew = false
     @State private var valueText = ""
     @State private var learnSynonym = true
     @State private var hasTime = false
@@ -363,7 +403,11 @@ struct LabEditor: View {
         NavigationStack {
             Form {
                 Section(L("lab.item")) {
-                    Text(lab.rawName).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                    if isNew {
+                        TextField(L("lab.rawName"), text: $lab.rawName)
+                    } else {
+                        Text(lab.rawName).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                    }
                     Picker(L("lab.mapTo"), selection: Binding(get: { lab.itemId ?? -1 }, set: { lab.itemId = $0 < 0 ? nil : $0 })) {
                         Text(L("lab.unmapped")).tag(-1)
                         ForEach(model.labDictionary.labItems, id: \.id) { it in Text("\(it.abbreviation) · \(it.nameZh) (\(L("specimen.\(it.specimen.rawValue)")))").tag(it.id) }
@@ -394,16 +438,18 @@ struct LabEditor: View {
                 } header: {
                     Text(L("lab.result"))
                 } footer: {
-                    Text(L("lab.dateShiftNote")).font(Theme.caption)
+                    Text(shiftNote).font(Theme.caption)
                 }
             }
             .canvas()
-            .navigationTitle(L("review.edit"))
+            .navigationTitle(isNew ? L("review.addMissedLab") : L("review.edit"))
             .navigationBarTitleDisplayMode(.inline)
             .onAppear { valueText = lab.value.map(Num.text) ?? lab.valueText; hasTime = lab.sampledAt != nil }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L("common.cancel")) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button(L("common.save")) { save() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L("common.save")) { save() }.disabled(isNew && (lab.rawName.trimmingCharacters(in: .whitespaces).isEmpty && lab.itemId == nil))
+                }
             }
         }
     }
@@ -418,6 +464,20 @@ struct LabEditor: View {
         }
         if let item = lab.itemId.flatMap({ model.labDictionary.item(id: $0) }) { lab.specimen = item.specimen }
         guard let pid = model.project?.id else { return }
+        if isNew {
+            if lab.rawName.trimmingCharacters(in: .whitespaces).isEmpty, let item = lab.itemId.flatMap({ model.labDictionary.item(id: $0) }) {
+                lab.rawName = item.nameZh
+            }
+            lab.valueKind = ResultValueParser.kind(comparator: lab.comparator, value: lab.value, valueText: lab.valueText)
+            lab.valueRaw = ResultValueParser.literal(comparator: lab.comparator, value: lab.value, valueText: lab.valueText, kind: lab.valueKind)
+            let added = lab
+            model.perform({ repo in
+                try repo.addMissedLab(added, projectId: pid, actor: model.reviewer)
+                try repo.runDerivations(projectId: pid, actor: "rule")
+            }, toast: L("review.missedAdded"))
+            dismiss()
+            return
+        }
         let edited = lab
         model.perform({ repo in
             try repo.review(labId: edited.id, decision: .edit(edited), actor: model.reviewer, projectId: pid)
@@ -425,5 +485,57 @@ struct LabEditor: View {
             try repo.runDerivations(projectId: pid, actor: "rule")
         })
         dismiss()
+    }
+}
+
+extension LabEditor {
+    /// Footer: which dates the editor shows (shifted, when the project shifts dates on import).
+    var shiftNote: String {
+        if model.project?.dateShiftPolicy == .applyOnImport, let p = model.patient(lab.patientId), p.dateShiftDays != 0 {
+            return LF("lab.dateShiftNote.applied", p.dateShiftDays)
+        }
+        return L("lab.dateShiftNote")
+    }
+}
+
+/// A diagnosis / procedure / medication / allergy the extraction missed, added by the reviewer for this document.
+struct MissedEventEditor: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let document: Document
+    @State private var kind: ClinicalEventKind = .diagnosis
+    @State private var name = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker(L("review.eventKind"), selection: $kind) {
+                        ForEach([ClinicalEventKind.diagnosis, .procedure, .medication, .allergy, .pathology], id: \.self) { k in
+                            Text(L("event.\(k.rawValue)")).tag(k)
+                        }
+                    }
+                    TextField(L("review.eventName"), text: $name)
+                } footer: {
+                    Text(L("review.addMissed.footer")).font(Theme.caption)
+                }
+            }
+            .canvas()
+            .navigationTitle(L("review.addMissedEvent"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(L("common.cancel")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L("common.save")) {
+                        guard let pid = model.project?.id, let patient = document.patientId else { return }
+                        let e = ClinicalEvent(patientId: patient, kind: kind, rawText: name.trimmingCharacters(in: .whitespaces),
+                                              sourceDocumentId: document.id, method: .manual, reviewStatus: .accepted, extractedAt: Date())
+                        model.perform({ try $0.addEvent(e, projectId: pid, actor: model.reviewer) }, toast: L("review.missedAdded"))
+                        dismiss()
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespaces).count < 2)
+                }
+            }
+        }
     }
 }

@@ -1,0 +1,19 @@
+# MedGemma 2 E4B on device — Google LiteRT-LM Swift package (product LiteRTLM, prebuilt CLiteRTLM.xcframework with
+# ios-arm64 + ios-arm64-simulator slices; Swift API "Early Preview"). Included by project.yml only when xcodegen runs
+# with COHORT_MEDGEMMA=YES (TestFlight + the device build job in CI). The Intel CI host builds the simulator tests
+# without it, because the xcframework has no x86_64 simulator slice.
+# Resolve with GIT_LFS_SKIP_SMUDGE=1 (the LiteRT-LM repository uses Git LFS for files the package does not need).
+packages:
+  LiteRTLM:
+    url: https://github.com/google-ai-edge/LiteRT-LM
+    exactVersion: 0.20.1
+
+targets:
+  CohortAtlas:
+    dependencies:
+      - package: LiteRTLM
+        product: LiteRTLM
+    settings:
+      base:
+        COHORT_MEDGEMMA: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) COHORT_MEDGEMMA

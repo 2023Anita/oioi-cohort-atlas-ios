@@ -12,6 +12,7 @@ struct NewProjectSheet: View {
     @State private var center = ""
     @State private var ethics = ""
     @State private var template: Template = .wang
+    @State private var shiftPolicy: DateShiftPolicy = .applyOnImport
 
     enum Template: String, CaseIterable, Identifiable {
         case empty, wang, supplement
@@ -41,6 +42,17 @@ struct NewProjectSheet: View {
                 } footer: {
                     Text(L("project.template.\(template.rawValue).footer")).font(Theme.caption)
                 }
+                Section {
+                    Picker(L("project.dateShift"), selection: $shiftPolicy) {
+                        ForEach(DateShiftPolicy.allCases, id: \.self) { p in Text(L("dateShift.\(p.rawValue)")).tag(p) }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                } header: {
+                    Text(L("project.dateShift"))
+                } footer: {
+                    Text(L("dateShift.\(shiftPolicy.rawValue).footer")).font(Theme.caption)
+                }
             }
             .canvas()
             .navigationTitle(L("projects.new"))
@@ -57,7 +69,8 @@ struct NewProjectSheet: View {
     private func create() {
         let p = Project(name: name.trimmingCharacters(in: .whitespaces), ethicsApprovalRef: ethics,
                         centerCode: center.trimmingCharacters(in: .whitespaces).uppercased(),
-                        templateKey: template == .wang ? StudyTemplates.pleuralWangKey : template == .supplement ? "pleural_supplement_v1" : nil)
+                        templateKey: template == .wang ? StudyTemplates.pleuralWangKey : template == .supplement ? "pleural_supplement_v1" : nil,
+                        dateShiftPolicy: shiftPolicy)
         var fields: [FieldDefinition] = []
         var rules: [DerivationRule] = []
         var qc = QCConfig()

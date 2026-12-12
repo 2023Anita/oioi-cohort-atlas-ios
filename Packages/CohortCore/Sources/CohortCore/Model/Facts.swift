@@ -119,11 +119,16 @@ public struct Project: Codable, Sendable, Identifiable, Hashable {
     public var templateKey: String?
     public var createdAt: Date
     public var isDemo: Bool
+    /// Whether imported dates are moved by each patient's shift (DateShift). Projects created before b3 were
+    /// migrated as `alreadyShifted` (their data was stored as read).
+    public var dateShiftPolicy: DateShiftPolicy
 
     public init(id: String = NewID.make(), name: String, summary: String = "", ethicsApprovalRef: String = "",
-                centerCode: String = "", templateKey: String? = nil, createdAt: Date = Date(), isDemo: Bool = false) {
+                centerCode: String = "", templateKey: String? = nil, createdAt: Date = Date(), isDemo: Bool = false,
+                dateShiftPolicy: DateShiftPolicy = .applyOnImport) {
         self.id = id; self.name = name; self.summary = summary; self.ethicsApprovalRef = ethicsApprovalRef
         self.centerCode = centerCode; self.templateKey = templateKey; self.createdAt = createdAt; self.isDemo = isDemo
+        self.dateShiftPolicy = dateShiftPolicy
     }
 }
 
@@ -474,6 +479,8 @@ public struct LabResult: Codable, Sendable, Identifiable, Hashable, Provenanced 
 /// Common shape of the clinical-event facts that are mostly free text plus a code and a date.
 public enum ClinicalEventKind: String, Codable, Sendable, CaseIterable {
     case diagnosis, medication, procedure, pathology, followUp
+    /// Drug / food / other allergy as documented ("青霉素过敏"); added 2026-12-13 for model extraction.
+    case allergy
 }
 
 public struct ClinicalEvent: Codable, Sendable, Identifiable, Hashable, Provenanced {
