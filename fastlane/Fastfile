@@ -1,0 +1,74 @@
+# OiOi Cohort Atlas · 队列图谱 — fastlane (runs in GitHub Actions; DRAFT, not yet used).
+# Same flow as the user's other OiOi apps: App Store Connect API key + the existing "Apple Distribution: Lixin Yin"
+# certificate from repository secrets → App Store profile → manual signing → archive → TestFlight (internal only).
+# Secrets: ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_P8 / IOS_DIST_P12_A+B (joined into DIST_P12_PATH) / IOS_DIST_P12_PASSWORD.
+default_platform(:ios)
+
+PROJECT = "CohortAtlas.xcodeproj"
+SCHEME = "CohortAtlas"
+TEAM_ID = "Q363G77A3C"
+APP_ID = "com.oioiacademy.cohortatlas"
+KEYCHAIN = "fastlane_tmp_keychain"
+CERT_ID = "J6DKR537D6"   # same distribution certificate as Sleep Magic / Data Cosmos / ConfMap / Earth Watch
+PROFILE_NAME = "OiOi CohortAtlas AppStore #{APP_ID}"
+
+platform :ios do
+  desc "Ensure the App ID exists with the capabilities the entitlements use: Data Protection (complete) and Increased Memory Limit. No iCloud, no push, no App Group."
+  private_lane :ensure_app_id do |options|
+    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(hash: options[:api_key])
+    caps = Spaceship::ConnectAPI::BundleIdCapability::Type
+    begin
+      bundle_id = Spaceship::ConnectAPI::BundleId.find(APP_ID)
+      if bundle_id.nil?
+        UI.message("Registering App ID #{APP_ID}")
+        bundle_id = Spaceship::ConnectAPI::BundleId.create(name: "OiOi Cohort Atlas", platform: Spaceship::ConnectAPI::BundleIdPlatform::IOS, identifier: APP_ID)
+      end
+      existing = bundle_id.get_capabilities.map(&:capability_type)
+      [caps::DATA_PROTECTION, caps::INCREASED_MEMORY_LIMIT].each do |cap|
+        next if existing.include?(cap)
+        UI.message("Enabling #{cap} on #{APP_ID}")
+        if cap == caps::DATA_PROTECTION
+          bundle_id.create_capability(cap, settings: [{ key: "DATA_PROTECTION_PERMISSION_LEVEL", options: [{ key: "COMPLETE_PROTECTION" }] }])
+        else
+          bundle_id.create_capability(cap)
+        end
+      end
+    rescue => e
+      UI.important("Could not verify App ID #{APP_ID}: #{e.message} — enable Data Protection (Complete) and Increased Memory Limit in the developer portal.")
+    end
+  end
+
+  desc "Unit tests on the simulator (no signing)"
+  lane :test do
+    run_tests(project: PROJECT, scheme: SCHEME, devices: ["iPhone 17 Pro"], code_coverage: false,
+              xcargs: "CODE_SIGNING_ALLOWED=NO")
+  end
+
+  desc "Sign, archive and upload to TestFlight (internal testing only; never submits for review)"
+  lane :beta do
+    setup_ci if ENV["CI"]
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_content: ENV.fetch("ASC_KEY_P8"),
+      is_key_content_base64: !ENV["ASC_KEY_P8"].to_s.include?("BEGIN PRIVATE KEY"),
+      in_house: false
+    )
+    ensure_app_id(api_key: api_key)
+    import_certificate(certificate_path: ENV.fetch("DIST_P12_PATH"), certificate_password: ENV.fetch("IOS_DIST_P12_PASSWORD"),
+                       keychain_name: KEYCHAIN, keychain_password: "")
+    get_provisioning_profile(api_key: api_key, app_identifier: APP_ID, team_id: TEAM_ID, cert_id: CERT_ID,
+                             provisioning_name: PROFILE_NAME, ignore_profiles_with_different_name: true,
+                             force: ENV["SIGH_FORCE"] == "true", output_path: "build/profiles", filename: "#{APP_ID}.mobileprovision")
+    update_code_signing_settings(use_automatic_signing: false, path: PROJECT, targets: ["CohortAtlas"], team_id: TEAM_ID,
+                                 bundle_identifier: APP_ID, profile_name: PROFILE_NAME, code_sign_identity: "Apple Distribution")
+    build_app(
+      project: PROJECT, scheme: SCHEME, configuration: "Release", clean: true,
+      output_directory: "build/export", buildlog_path: "build/logs", export_method: "app-store",
+      xcargs: "CURRENT_PROJECT_VERSION=#{ENV.fetch('GITHUB_RUN_NUMBER', '1')} DEVELOPMENT_TEAM=#{TEAM_ID}",
+      export_options: { method: "app-store", signingStyle: "manual", teamID: TEAM_ID,
+                        provisioningProfiles: { APP_ID => PROFILE_NAME }, uploadSymbols: true }
+    )
+    upload_to_testflight(api_key: api_key, skip_waiting_for_build_processing: true)
+  end
+end

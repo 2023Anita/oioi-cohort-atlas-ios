@@ -1,0 +1,166 @@
+// OiOi Cohort Atlas · app state. One repository (GRDB, on the device only), the selected project and its
+// snapshot. Every mutation goes through the repository (audited) and then reloads the snapshot; at P0 scale
+// (hundreds of patients, tens of thousands of values) a full reload is a few milliseconds.
+
+import Foundation
+import Observation
+import SwiftUI
+import CohortCore
+import CohortStore
+
+enum ProjectSection: String, CaseIterable, Identifiable, Hashable {
+    case overview, patients, fields, missing, documents, review, qc, versions, export
+    var id: String { rawValue }
+    var symbol: String {
+        switch self {
+        case .overview: "square.grid.2x2"
+        case .patients: "person.2"
+        case .fields: "list.bullet.rectangle"
+        case .missing: "chart.bar.xaxis"
+        case .documents: "doc.text"
+        case .review: "checkmark.rectangle.stack"
+        case .qc: "exclamationmark.shield"
+        case .versions: "clock.arrow.circlepath"
+        case .export: "square.and.arrow.up"
+        }
+    }
+    @MainActor var title: String { L("section.\(rawValue)") }
+}
+
+@MainActor
+@Observable
+final class AppModel {
+    let repository: CohortRepository?
+    let startupError: String?
+
+    var projects: [Project] = []
+    var selectedProjectId: String?
+    var section: ProjectSection? = .overview
+    var snapshot: ProjectSnapshot?
+    var qcIssues: [QCIssue] = []
+    var missingStats: [FieldMissingStat] = []
+    var labDictionary: LabDictionary = .builtIn
+    var busy: String?
+    var toast: String?
+    var errorMessage: String?
+
+    /// Who reviews (stored locally; written into the audit log). Defaults to the device owner placeholder.
+    var reviewer: String {
+        get { UserDefaults.standard.string(forKey: "ca.reviewer") ?? L("reviewer.default") }
+        set { UserDefaults.standard.set(newValue, forKey: "ca.reviewer") }
+    }
+
+    var hasSeenIntro: Bool {
+        get { UserDefaults.standard.bool(forKey: "ca.introSeen") }
+        set { UserDefaults.standard.set(newValue, forKey: "ca.introSeen") }
+    }
+
+    init() {
+        do {
+            let url = try StorageLocation.databaseURL()
+            repository = CohortRepository(try AppDatabase.open(at: url))
+            StorageLocation.protect(url)
+            startupError = nil
+        } catch {
+            repository = nil
+            startupError = String(describing: error)
+        }
+        reloadProjects()
+        if let first = projects.first { select(first.id) }
+    }
+
+    /// In-memory model for previews and UI tests.
+    init(preview: Bool) {
+        repository = try? CohortRepository(AppDatabase.inMemory())
+        startupError = nil
+        if preview { _ = try? repository?.installDemo(actor: "preview") }
+        reloadProjects()
+        if let first = projects.first { select(first.id) }
+    }
+
+    var project: Project? { snapshot?.project }
+
+    func reloadProjects() {
+        projects = (try? repository?.projects()) ?? []
+    }
+
+    func select(_ projectId: String?) {
+        selectedProjectId = projectId
+        reload()
+    }
+
+    func reload() {
+        guard let repo = repository, let id = selectedProjectId else { snapshot = nil; return }
+        do {
+            let s = try repo.snapshot(projectId: id)
+            snapshot = s
+            labDictionary = (try? repo.labDictionary()) ?? .builtIn
+            let unextracted = Set(s.documents.filter { $0.extractedAt == nil }.compactMap(\.patientId))
+            var factHints: [String: Set<String>] = [:]
+            for f in s.fields { if let item = f.labItemId { factHints[f.key] = Set(s.labs.filter { $0.itemId == item }.map(\.patientId)) } }
+            missingStats = MissingAnalysis.analyze(fields: s.fields, patients: s.patients, values: s.values,
+                                                   fillableHints: unextracted, factHints: factHints)
+            qcIssues = QCEngine.run(fields: s.fields, values: s.values, labs: s.labs, config: s.settings.qc, dictionary: labDictionary,
+                                    events: s.events, documents: s.documents, encounters: s.encounters, transfers: s.transfers,
+                                    observations: s.observations, patients: s.patients)
+        } catch {
+            snapshot = nil
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    /// Run a repository action, then reload. Errors surface as an alert.
+    func perform(_ action: (CohortRepository) throws -> Void, toast: String? = nil) {
+        guard let repo = repository else { return }
+        do {
+            try action(repo)
+            reload()
+            reloadProjects()
+            if let t = toast { self.toast = t }
+        } catch {
+            errorMessage = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+        }
+    }
+
+    // MARK: convenience lookups
+
+    func patient(_ id: String) -> Patient? { snapshot?.patients.first { $0.id == id } }
+    func field(_ key: String) -> FieldDefinition? { snapshot?.fields.first { $0.key == key } }
+    func document(_ id: String?) -> Document? { id.flatMap { i in snapshot?.documents.first { $0.id == i } } }
+    func values(patientId: String) -> [FieldValue] { snapshot?.values.filter { $0.patientId == patientId } ?? [] }
+
+    /// Admissions → ward stays → facts for one patient, from the loaded snapshot.
+    func timeline(patientId: String) -> PatientTimeline? {
+        guard let s = snapshot else { return nil }
+        return PatientTimeline.build(patientId: patientId, encounters: s.encounters, transfers: s.transfers, labs: s.labs,
+                                     events: s.events, documents: s.documents, observations: s.observations)
+    }
+
+    /// App version recorded on frozen versions and exports.
+    var appVersion: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
+
+    /// Display name of a reviewer id ("rv-…"), falling back to the stored text for older rows.
+    func reviewerName(_ id: String?) -> String? { snapshot?.reviewerName(id) ?? id }
+
+    /// Item name (lab or observation) in the in-app language.
+    func itemName(_ id: Int?) -> String {
+        guard let id, let item = labDictionary.item(id: id) else { return id.map { "#\($0)" } ?? "—" }
+        return AppLanguage.shared.code.hasPrefix("zh") ? item.nameZh : item.name
+    }
+
+    var pendingLabs: [LabResult] {
+        (snapshot?.labs ?? []).filter { $0.reviewStatus == .pending }.sorted { $0.confidence < $1.confidence }
+    }
+
+    var pendingEvents: [ClinicalEvent] {
+        (snapshot?.events ?? []).filter { $0.reviewStatus == .pending }.sorted { $0.confidence < $1.confidence }
+    }
+
+    /// Completeness over required + conditional fields (baseline).
+    var completeness: Double {
+        let stats = missingStats.filter { $0.requirement == .required || $0.requirement == .conditional }
+        let total = stats.reduce(0) { $0 + $1.patients }
+        guard total > 0 else { return 0 }
+        return Double(stats.reduce(0) { $0 + $1.present + $1.coded.values.reduce(0, +) }) / Double(total)
+    }
+}

@@ -1,0 +1,774 @@
+// OiOi Cohort Atlas · repository: every write that changes research data goes through here and leaves an
+// audit entry (who, when, old → new). Views read with GRDB ValueObservation in the app.
+
+import Foundation
+import GRDB
+import CohortCore
+
+public struct ProjectSnapshot: Sendable {
+    public var project: Project
+    public var fields: [FieldDefinition]
+    public var patients: [Patient]
+    public var values: [FieldValue]
+    public var labs: [LabResult]
+    public var events: [ClinicalEvent]
+    public var encounters: [Encounter]
+    /// Ward stays of the project's patients (MIMIC `transfers`).
+    public var transfers: [Transfer]
+    public var documents: [Document]
+    public var rules: [DerivationRule]
+    public var versions: [DatasetVersion]
+    public var settings: ProjectSettings
+    /// Vitals, measurements, scores, drainage (MIMIC chartevents / omr).
+    public var observations: [Observation] = []
+    /// One per lab report (MIMIC specimen_id grouping).
+    public var specimens: [Specimen] = []
+    /// Reviewers on this device (verifiedBy holds their ids).
+    public var reviewers: [Reviewer] = []
+
+    public func reviewerName(_ id: String?) -> String? {
+        guard let id else { return nil }
+        return reviewers.first { $0.id == id }?.displayName ?? id
+    }
+
+    /// Derivation context over the whole fact layer.
+    public func derivationContext(dictionary: LabDictionary = .builtIn, cutoff: PredictionCutoff? = nil) -> DerivationContext {
+        DerivationContext(patients: patients, labs: labs, events: events, encounters: encounters, values: values,
+                          dictionary: dictionary, transfers: transfers, observations: observations, cutoff: cutoff)
+    }
+}
+
+/// Outcome of saving an extraction run.
+public struct ExtractionSaveSummary: Sendable, Hashable {
+    public var labsInserted: Int
+    public var observationsInserted: Int
+    /// Rows skipped because the same report (same de-identified report number, or same patient + specimen + sample
+    /// time + item + literal) was already stored from another document.
+    public var duplicatesSkipped: Int
+    /// Id of the specimen the report was merged into when it had been imported before.
+    public var mergedIntoSpecimenId: String?
+}
+
+public enum RepositoryError: Error, Equatable {
+    case projectNotFound
+    case duplicateDocument
+    case frozenFieldRename
+    case encounterNotFound
+    /// The stay's encounter belongs to another patient.
+    case transferEncounterMismatch
+    /// A stay ends before it starts.
+    case invalidStayTimes
+    case patientNotFound
+    case documentNotFound
+}
+
+/// Counts after placing facts in admissions and ward stays.
+public struct StayAssignmentSummary: Sendable, Hashable {
+    public var inStay: Int
+    public var encounterOnly: Int
+    public var unassigned: Int
+    public var undated: Int
+    public var conflicts: Int
+    /// Facts whose admission / stay link changed in this run.
+    public var changed: Int
+}
+
+public final class CohortRepository: Sendable {
+    public let db: AppDatabase
+    public init(_ db: AppDatabase) { self.db = db }
+
+    var writer: any DatabaseWriter { db.writer }
+
+    // MARK: projects
+
+    public func projects() throws -> [Project] {
+        try writer.read { try Project.order(Column("createdAt").desc).fetchAll($0) }
+    }
+
+    @discardableResult
+    public func createProject(_ p: Project, fields: [FieldDefinition] = [], rules: [DerivationRule] = [], qc: QCConfig = QCConfig(), actor: String) throws -> Project {
+        try writer.write { db in
+            try p.insert(db)
+            for f in fields { var f = f; f.projectId = p.id; try f.insert(db) }
+            for r in rules { var r = r; r.projectId = p.id; try r.insert(db) }
+            try ProjectSettings(projectId: p.id, qc: qc).insert(db)
+            try AuditEntry(projectId: p.id, actor: actor, action: .create, entity: "project", entityId: p.id, newValue: p.name).insert(db)
+        }
+        return p
+    }
+
+    public func updateProject(_ p: Project, actor: String) throws {
+        try writer.write { db in
+            let old = try Project.fetchOne(db, key: p.id)
+            try p.update(db)
+            try AuditEntry(projectId: p.id, actor: actor, action: .update, entity: "project", entityId: p.id,
+                           oldValue: old?.name ?? "", newValue: p.name).insert(db)
+        }
+    }
+
+    public func deleteProject(id: String) throws {
+        _ = try writer.write { try Project.deleteOne($0, key: id) }
+    }
+
+    public func snapshot(projectId: String) throws -> ProjectSnapshot {
+        try writer.read { db in
+            guard let p = try Project.fetchOne(db, key: projectId) else { throw RepositoryError.projectNotFound }
+            let patients = try Patient.filter(Column("projectId") == projectId).order(Column("studyCode")).fetchAll(db)
+            let ids = patients.map(\.id)
+            return ProjectSnapshot(
+                project: p,
+                fields: try FieldDefinition.filter(Column("projectId") == projectId).order(Column("sortOrder"), Column("fieldNumber")).fetchAll(db),
+                patients: patients,
+                values: try FieldValue.filter(Column("projectId") == projectId).fetchAll(db),
+                labs: try LabResult.filter(ids.contains(Column("patientId"))).fetchAll(db),
+                events: try ClinicalEvent.filter(ids.contains(Column("patientId"))).fetchAll(db),
+                encounters: try Encounter.filter(ids.contains(Column("patientId"))).fetchAll(db),
+                transfers: try Transfer.filter(ids.contains(Column("patientId"))).order(Column("inAt")).fetchAll(db),
+                documents: try Document.filter(Column("projectId") == projectId).order(Column("importedAt").desc).fetchAll(db),
+                rules: try DerivationRule.filter(Column("projectId") == projectId).fetchAll(db),
+                versions: try DatasetVersion.filter(Column("projectId") == projectId).order(Column("frozenAt").desc).fetchAll(db),
+                settings: try ProjectSettings.fetchOne(db, key: projectId) ?? ProjectSettings(projectId: projectId),
+                observations: try Observation.filter(ids.contains(Column("patientId"))).fetchAll(db),
+                specimens: try Specimen.filter(ids.contains(Column("patientId"))).fetchAll(db),
+                reviewers: try Reviewer.order(Column("displayName")).fetchAll(db))
+        }
+    }
+
+    // MARK: field catalog
+
+    /// Merge a dictionary into the project: new keys are added, existing keys keep their Field ID and get the
+    /// new label / codes (audit-logged). Keys are never deleted here.
+    public func applyDictionary(_ dict: FieldDictionary, projectId: String, actor: String) throws -> (added: Int, updated: Int) {
+        try writer.write { db in
+            var added = 0, updated = 0
+            let existing = try FieldDefinition.filter(Column("projectId") == projectId).fetchAll(db)
+            var nextNumber = (existing.map(\.fieldNumber).max() ?? 1000) + 1
+            var nextOrder = (existing.map(\.sortOrder).max() ?? 0) + 1
+            for var f in dict.fields {
+                f.projectId = projectId
+                if var old = existing.first(where: { $0.key == f.key }) {
+                    let before = "\(old.label)|\(old.type.rawValue)|\(old.codingTable?.codes.map(\.code) ?? [])"
+                    old.label = f.label; old.type = f.type; old.unit = f.unit; old.codingTable = f.codingTable
+                    old.requirement = f.requirement; old.condition = f.condition; old.group = f.group
+                    try old.update(db)
+                    try AuditEntry(projectId: projectId, actor: actor, action: .update, entity: "field", entityId: old.key,
+                                   oldValue: before, newValue: "\(f.label)|\(f.type.rawValue)|\(f.codingTable?.codes.map(\.code) ?? [])").insert(db)
+                    updated += 1
+                } else {
+                    if existing.contains(where: { $0.fieldNumber == f.fieldNumber }) { f.fieldNumber = nextNumber; nextNumber += 1 }
+                    else { nextNumber = max(nextNumber, f.fieldNumber + 1) }
+                    f.sortOrder = nextOrder; nextOrder += 1
+                    try f.insert(db)
+                    added += 1
+                }
+            }
+            try AuditEntry(projectId: projectId, actor: actor, action: .importData, entity: "fieldDictionary", entityId: dict.source,
+                           note: "added \(added), updated \(updated)").insert(db)
+            return (added, updated)
+        }
+    }
+
+    public func saveField(_ f: FieldDefinition, actor: String) throws {
+        try writer.write { db in
+            let old = try FieldDefinition.fetchOne(db, key: f.id)
+            if let o = old, o.key != f.key,
+               try DatasetVersion.filter(Column("projectId") == f.projectId).fetchCount(db) > 0 {
+                throw RepositoryError.frozenFieldRename
+            }
+            try f.save(db)
+            try AuditEntry(projectId: f.projectId, actor: actor, action: old == nil ? .create : .update, entity: "field",
+                           entityId: f.key, oldValue: old?.label ?? "", newValue: f.label).insert(db)
+        }
+    }
+
+    // MARK: import
+
+    public func importTable(_ result: ImportResult, projectId: String, source: String, actor: String) throws {
+        try writer.write { db in
+            for p in result.newPatients { try p.insert(db) }
+            for v in result.values { try upsert(v, db: db, actor: actor, audit: false) }
+            try AuditEntry(projectId: projectId, actor: actor, action: .importData, entity: "table", entityId: source,
+                           note: "rows \(result.rowsRead), new patients \(result.newPatients.count), values \(result.values.count), issues \(result.issues.count)").insert(db)
+        }
+    }
+
+    // MARK: values
+
+    /// Insert or replace the value at (patient, field, instance, slot). Manual and reviewed values are never
+    /// overwritten by derived / extracted ones.
+    @discardableResult
+    func upsert(_ v: FieldValue, db: Database, actor: String, audit: Bool) throws -> Bool {
+        let existing = try FieldValue
+            .filter(Column("patientId") == v.patientId && Column("fieldKey") == v.fieldKey
+                    && Column("instance") == v.instance && Column("arrayIndex") == v.arrayIndex)
+            .fetchOne(db)
+        if let e = existing {
+            let protected = (e.origin == .manual || e.reviewStatus == .edited) && (v.origin == .derived || v.origin == .extracted)
+            if protected { return false }
+            if e.value == v.value && e.missing == v.missing && e.reviewStatus == v.reviewStatus
+                && e.derivedByRuleKey == v.derivedByRuleKey && e.derivedByRuleVersion == v.derivedByRuleVersion
+                && e.factTime == v.factTime && e.timeBasis == v.timeBasis && e.timePrecision == v.timePrecision { return false }
+            var n = v; n.id = e.id
+            try n.update(db)
+            if audit {
+                try AuditEntry(projectId: v.projectId, actor: actor, action: v.origin == .derived ? .derive : .update, entity: "fieldValue",
+                               entityId: e.id, field: v.fieldKey, oldValue: e.value ?? e.missing?.rawValue ?? "",
+                               newValue: v.value ?? v.missing?.rawValue ?? "").insert(db)
+            }
+        } else {
+            try v.insert(db)
+            if audit {
+                try AuditEntry(projectId: v.projectId, actor: actor, action: v.origin == .derived ? .derive : .create, entity: "fieldValue",
+                               entityId: v.id, field: v.fieldKey, newValue: v.value ?? v.missing?.rawValue ?? "").insert(db)
+            }
+        }
+        return true
+    }
+
+    /// A reviewer sets a value (or a missing code) by hand.
+    public func setValue(projectId: String, patientId: String, fieldKey: String, instance: Int = 0, arrayIndex: Int = 0,
+                         value: String?, missing: MissingCode?, actor: String) throws {
+        try writer.write { db in
+            let v = FieldValue(projectId: projectId, patientId: patientId, fieldKey: fieldKey, instance: instance, arrayIndex: arrayIndex,
+                               value: missing == nil ? value : nil, missing: missing, origin: .manual, confidence: 1,
+                               reviewStatus: .edited, updatedAt: Date(), updatedBy: actor)
+            try upsert(v, db: db, actor: actor, audit: true)
+        }
+    }
+
+    // MARK: documents & extraction
+
+    public func addDocument(_ d: Document, actor: String) throws {
+        try writer.write { db in
+            if try Document.filter(Column("projectId") == d.projectId && Column("sha256") == d.sha256).fetchCount(db) > 0 {
+                throw RepositoryError.duplicateDocument
+            }
+            try d.insert(db)
+            if let pid = d.patientId { try reassign(patientIds: [pid], db: db) }
+            try AuditEntry(projectId: d.projectId, actor: actor, action: .create, entity: "document", entityId: d.id,
+                           note: "\(d.kind.rawValue), \(d.pageCount) pages, sha256 \(d.sha256.prefix(12))").insert(db)
+        }
+    }
+
+    public func updateDocument(_ d: Document) throws {
+        try writer.write { db in
+            try d.update(db)
+            if let pid = d.patientId { try reassign(patientIds: [pid], db: db) }
+        }
+    }
+
+    public func deleteDocument(id: String) throws { _ = try writer.write { try Document.deleteOne($0, key: id) } }
+
+    /// Store an extraction run's facts (pending review). Re-running replaces earlier *pending* facts from the
+    /// same document; reviewed facts are kept. A report that was already stored from another document (same
+    /// de-identified report number, or same patient / specimen / sample time / item / literal) is not duplicated: its
+    /// rows join the existing specimen.
+    @discardableResult
+    public func saveExtraction(_ out: ExtractionOutput, document: Document, actor: String) throws -> ExtractionSaveSummary {
+        try writer.write { db in
+            try LabResult.filter(Column("sourceDocumentId") == document.id && Column("reviewStatus") == ReviewStatus.pending.rawValue).deleteAll(db)
+            try ClinicalEvent.filter(Column("sourceDocumentId") == document.id && Column("reviewStatus") == ReviewStatus.pending.rawValue).deleteAll(db)
+            try Observation.filter(Column("sourceDocumentId") == document.id && Column("reviewStatus") == ReviewStatus.pending.rawValue).deleteAll(db)
+            // Specimens of this document that lost all their rows are dropped (re-created below).
+            try db.execute(sql: "DELETE FROM specimen WHERE sourceDocumentId = ? AND id NOT IN (SELECT specimenId FROM labResult WHERE specimenId IS NOT NULL)",
+                           arguments: [document.id])
+            var summary = ExtractionSaveSummary(labsInserted: 0, observationsInserted: 0, duplicatesSkipped: 0, mergedIntoSpecimenId: nil)
+
+            // Specimen: reuse an existing one with the same report number (re-import of the same report).
+            var specimenMap: [String: String] = [:]
+            for sp in out.specimens {
+                if !sp.reportNo.isEmpty,
+                   let existing = try Specimen.filter(Column("patientId") == sp.patientId && Column("reportNo") == sp.reportNo).fetchOne(db) {
+                    specimenMap[sp.id] = existing.id
+                    if existing.sourceDocumentId != document.id { summary.mergedIntoSpecimenId = existing.id }
+                } else if let existing = try Specimen.filter(Column("sourceDocumentId") == document.id && Column("patientId") == sp.patientId).fetchOne(db) {
+                    specimenMap[sp.id] = existing.id
+                } else {
+                    try sp.insert(db)
+                    specimenMap[sp.id] = sp.id
+                }
+            }
+            // Reviewed facts from an earlier run stay; the same row extracted again is not duplicated.
+            let kept = try LabResult.filter(Column("sourceDocumentId") == document.id).fetchAll(db)
+            let keptKeys = Set(kept.map { "\($0.sourcePage ?? 0)|\($0.rawName)|\($0.displayValue)" })
+            func dedupeKey(_ l: LabResult) -> String {
+                let t = l.sampledAt.map { String(Int($0.timeIntervalSince1970 / 60)) } ?? "-"
+                return "\(l.patientId)|\(l.specimen.rawValue)|\(t)|\(l.itemId.map(String.init) ?? TextNorm.key(l.rawName))|\(TextNorm.key(l.valueRaw))"
+            }
+            let pids = Array(Set(out.labs.map(\.patientId) + out.observations.map(\.patientId)))
+            let others = try LabResult.filter(pids.contains(Column("patientId")) && Column("sourceDocumentId") != document.id).fetchAll(db)
+            let otherKeys = Set(others.filter(\.isUsable).map(dedupeKey))
+            for var l in out.labs where !keptKeys.contains("\(l.sourcePage ?? 0)|\(l.rawName)|\(l.displayValue)") {
+                if otherKeys.contains(dedupeKey(l)) { summary.duplicatesSkipped += 1; continue }
+                if let sid = l.specimenId { l.specimenId = specimenMap[sid] ?? sid }
+                try l.insert(db)
+                summary.labsInserted += 1
+            }
+            let keptEvents = Set(try ClinicalEvent.filter(Column("sourceDocumentId") == document.id).fetchAll(db).map { "\($0.kind.rawValue)|\($0.rawText)" })
+            for e in out.events where !keptEvents.contains("\(e.kind.rawValue)|\(e.rawText)") { try e.insert(db) }
+            func obsKey(_ o: Observation) -> String {
+                "\(o.patientId)|\(o.itemId)|\(o.observedAt.map { String(Int($0.timeIntervalSince1970 / 60)) } ?? "-")|\(TextNorm.key(o.valueRaw))"
+            }
+            let keptObs = Set(try Observation.filter(Column("sourceDocumentId") == document.id).fetchAll(db).map { "\($0.itemId)|\($0.valueRaw)" })
+            let otherObs = Set(try Observation.filter(pids.contains(Column("patientId")) && Column("sourceDocumentId") != document.id).fetchAll(db).map(obsKey))
+            for o in out.observations where !keptObs.contains("\(o.itemId)|\(o.valueRaw)") {
+                if otherObs.contains(obsKey(o)) { summary.duplicatesSkipped += 1; continue }
+                try o.insert(db)
+                summary.observationsInserted += 1
+            }
+            for v in out.fieldValues { try upsert(v, db: db, actor: actor, audit: true) }
+            var d = document
+            d.extractedAt = Date()
+            // A lab report's clinical date is its earliest sample time (places the document in its ward stay).
+            if d.documentDate == nil {
+                let first = out.labs.filter { $0.timelineAt != nil }.min { $0.timelineAt! < $1.timelineAt! }
+                if let f = first {
+                    d.documentDate = f.timelineAt; d.documentDatePrecision = f.timelinePrecision
+                } else if let e = out.events.filter({ $0.startAt != nil }).min(by: { $0.startAt! < $1.startAt! }) {
+                    d.documentDate = e.startAt; d.documentDatePrecision = e.startPrecision
+                }
+            }
+            if d.signedAt == nil { d.signedAt = out.specimens.compactMap(\.reportedAt).max() }
+            if d.kind == .other, let k = out.detectedKind { d.kind = k }
+            try d.update(db)
+            try reassign(patientIds: Set(out.labs.map(\.patientId) + out.events.map(\.patientId) + out.observations.map(\.patientId)
+                                         + [document.patientId].compactMap { $0 }), db: db)
+            try AuditEntry(projectId: document.projectId, actor: actor, action: .extract, entity: "document", entityId: document.id,
+                           note: "\(out.engine): \(summary.labsInserted) labs, \(summary.observationsInserted) observations, \(out.events.count) events, \(out.fieldValues.count) values, \(summary.duplicatesSkipped) duplicates skipped").insert(db)
+            return summary
+        }
+    }
+
+    /// Set (or clear) a document's clinical date by hand; its facts' placement follows.
+    public func setDocumentDate(documentId: String, date: Date?, precision: TimePrecision?, actor: String) throws {
+        try writer.write { db in
+            guard var d = try Document.fetchOne(db, key: documentId) else { throw RepositoryError.documentNotFound }
+            let old = d.documentDate.map { DayMath.iso($0, precision: d.documentDatePrecision) } ?? ""
+            d.documentDate = date
+            d.documentDatePrecision = date == nil ? nil : (precision ?? .minute)
+            try d.update(db)
+            if let pid = d.patientId { try reassign(patientIds: [pid], db: db) }
+            try AuditEntry(projectId: d.projectId, actor: actor, action: .update, entity: "document", entityId: d.id, field: "documentDate",
+                           oldValue: old, newValue: date.map { DayMath.iso($0, precision: d.documentDatePrecision) } ?? "").insert(db)
+        }
+    }
+
+    // MARK: reviewers
+
+    public func reviewers() throws -> [Reviewer] { try writer.read { try Reviewer.order(Column("displayName")).fetchAll($0) } }
+
+    public func saveReviewer(_ r: Reviewer) throws { try writer.write { try r.save($0) } }
+
+    /// Reviewer id for a display name (created on first use) — `verifiedBy` stores it.
+    func reviewerId(_ name: String, db: Database) throws -> String {
+        if let r = try Reviewer.filter(Column("displayName") == name).fetchOne(db) { return r.id }
+        let r = Reviewer(id: Reviewer.legacyId(name), displayName: name)
+        try r.save(db)
+        return r.id
+    }
+
+    public enum ReviewDecision: Sendable { case accept, reject, edit(LabResult) }
+
+    public func review(labId: String, decision: ReviewDecision, actor: String, projectId: String) throws {
+        try writer.write { db in
+            guard var r = try LabResult.fetchOne(db, key: labId) else { return }
+            let old = r.displayValue + " " + r.unit
+            switch decision {
+            case .accept: r.reviewStatus = .accepted
+            case .reject: r.reviewStatus = .rejected
+            case .edit(let new): r = new; r.reviewStatus = .edited
+            }
+            r.verifiedBy = try reviewerId(actor, db: db)
+            r.verifiedAt = Date()
+            // A hand edit keeps the literal in step with the edited parts (the extracted literal is in the audit log).
+            if case .edit = decision {
+                let kind = ResultValueParser.kind(comparator: r.comparator, value: r.value, valueText: r.valueText)
+                if r.valueKind == .numeric || r.valueKind == .censored || kind == .numeric || kind == .censored { r.valueKind = kind }
+                r.valueRaw = ResultValueParser.literal(comparator: r.comparator, value: r.value, valueText: r.valueText, kind: r.valueKind)
+            }
+            try r.update(db)
+            if case .edit = decision { try reassign(patientIds: [r.patientId], db: db) }
+            let action: AuditAction = switch decision { case .accept: .verify; case .reject: .reject; case .edit: .update }
+            try AuditEntry(projectId: projectId, actor: actor, action: action, entity: "labResult", entityId: r.id,
+                           field: r.rawName, oldValue: old, newValue: r.displayValue + " " + r.unit).insert(db)
+        }
+    }
+
+    public func reviewEvent(id: String, accept: Bool, isIndex: Bool? = nil, startAt: Date? = nil, actor: String, projectId: String) throws {
+        try writer.write { db in
+            guard var e = try ClinicalEvent.fetchOne(db, key: id) else { return }
+            e.reviewStatus = accept ? (startAt != nil ? .edited : .accepted) : .rejected
+            if let i = isIndex { e.isIndexEvent = i }
+            if let s = startAt { e.startAt = s }
+            e.verifiedBy = try reviewerId(actor, db: db); e.verifiedAt = Date()
+            try e.update(db)
+            if startAt != nil { try reassign(patientIds: [e.patientId], db: db) }
+            try AuditEntry(projectId: projectId, actor: actor, action: accept ? .verify : .reject, entity: "clinicalEvent",
+                           entityId: id, field: e.kind.rawValue, newValue: e.name).insert(db)
+        }
+    }
+
+    public func addEvent(_ e: ClinicalEvent, projectId: String, actor: String) throws {
+        try writer.write { db in
+            try e.insert(db)
+            try reassign(patientIds: [e.patientId], db: db)
+            try AuditEntry(projectId: projectId, actor: actor, action: .create, entity: "clinicalEvent", entityId: e.id, newValue: e.name).insert(db)
+        }
+    }
+
+    public func addPatient(_ p: Patient, actor: String) throws {
+        try writer.write { db in
+            try p.insert(db)
+            try AuditEntry(projectId: p.projectId, actor: actor, action: .create, entity: "patient", entityId: p.id, newValue: p.studyCode).insert(db)
+        }
+    }
+
+    // MARK: derivation
+
+    /// Run all derivation rules of a project and upsert the results. Returns how many values changed.
+    @discardableResult
+    public func runDerivations(projectId: String, actor: String) throws -> Int {
+        let s = try snapshot(projectId: projectId)
+        let ctx = s.derivationContext(dictionary: try labDictionary())
+        let derived = s.rules.flatMap { DerivationEngine.run($0, ctx, actor: actor) }
+        return try writer.write { db in
+            var n = 0
+            for d in derived where try upsert(d.value, db: db, actor: actor, audit: true) { n += 1 }
+            // A derived value the current rule no longer produces (window changed, fact rejected) is removed, so no
+            // value survives with an older rule version. Manual / edited values are never touched.
+            let produced = Set(derived.map { "\($0.value.patientId)|\($0.value.fieldKey)|\($0.value.instance)|\($0.value.arrayIndex)" })
+            for r in s.rules {
+                let stale = s.values.filter { v in
+                    v.fieldKey == r.targetFieldKey && v.instance == r.instance && v.origin == .derived && v.reviewStatus != .edited
+                        && !produced.contains("\(v.patientId)|\(v.fieldKey)|\(v.instance)|\(v.arrayIndex)")
+                }
+                for v in stale {
+                    try FieldValue.deleteOne(db, key: v.id)
+                    try AuditEntry(projectId: projectId, actor: actor, action: .derive, entity: "fieldValue", entityId: v.id, field: v.fieldKey,
+                                   oldValue: v.value ?? v.missing?.rawValue ?? "", note: "no longer derived by \(r.ruleKey) v\(r.version)").insert(db)
+                    n += 1
+                }
+            }
+            return n
+        }
+    }
+
+    /// Save a rule. When what it computes changed, its version goes up by one (values derived by the old version keep
+    /// their old version stamp until derivations run again).
+    @discardableResult
+    public func saveRule(_ r: DerivationRule, actor: String) throws -> DerivationRule {
+        try writer.write { db in
+            var r = r
+            if r.ruleKey.isEmpty { r.ruleKey = r.targetFieldKey }
+            let old = try DerivationRule.fetchOne(db, key: r.id)
+            if let o = old { r.version = o.definitionHash == r.definitionHash ? max(o.version, r.version) : max(o.version, r.version) + 1 }
+            try r.save(db)
+            try AuditEntry(projectId: r.projectId, actor: actor, action: .update, entity: "derivationRule", entityId: r.id,
+                           field: r.targetFieldKey, oldValue: old.map { "\($0.ruleKey) v\($0.version): \($0.summaryZh)" } ?? "",
+                           newValue: "\(r.ruleKey) v\(r.version): \(r.summaryZh)").insert(db)
+            return r
+        }
+    }
+
+    // MARK: lab dictionary
+
+    public func labDictionary() throws -> LabDictionary {
+        var dict = LabDictionary.builtIn
+        let custom = try writer.read { try LabItem.fetchAll($0) }
+        for item in custom {
+            // A stored row of a built-in item only carries learned synonyms; the built-in metadata (domain, LOINC,
+            // MIMIC mapping, plausible range) stays authoritative.
+            if dict.item(id: item.id) != nil, LabDictionary.builtIn.item(id: item.id) != nil {
+                for syn in item.synonyms { dict.addSynonym(syn, to: item.id) }
+            } else {
+                dict.add(item)
+            }
+        }
+        return dict
+    }
+
+    /// Remember a raw name the reviewer mapped to an item (synonym table grows with use).
+    public func learnSynonym(_ raw: String, itemId: Int) throws {
+        var dict = try labDictionary()
+        dict.addSynonym(raw, to: itemId)
+        guard let item = dict.item(id: itemId) else { return }
+        try writer.write { try item.save($0) }
+    }
+
+    // MARK: versions, recipes, audit
+
+    public func freeze(projectId: String, major: Bool, note: String, actor: String, appVersion: String = "") throws -> DatasetVersion {
+        let s = try snapshot(projectId: projectId)
+        let prev = s.versions.first
+        let v = Versioning.freeze(projectId: projectId, label: Versioning.nextLabel(after: prev?.label, major: major), previous: prev,
+                                  fields: s.fields, patients: s.patients, values: s.values, actor: actor, note: note,
+                                  metadata: metadata(s, appVersion: appVersion))
+        try writer.write { db in
+            try v.insert(db)
+            try AuditEntry(projectId: projectId, actor: actor, action: .freeze, entity: "datasetVersion", entityId: v.id,
+                           newValue: v.versionId).insert(db)
+        }
+        return v
+    }
+
+    /// Release provenance (MIMIC-code `_metadata`): app / dictionary / schema / rule / model versions and fact counts.
+    public func metadata(_ s: ProjectSnapshot, appVersion: String) -> DatasetMetadata {
+        let current = Dictionary(s.rules.map { ($0.targetFieldKey, $0) }, uniquingKeysWith: { a, _ in a })
+        let stale = s.values.filter { v in
+            guard v.origin == .derived, let r = current[v.fieldKey] else { return false }
+            return v.derivedByRuleVersion.map { $0 < r.version } ?? true
+        }.count
+        let models = Set(s.labs.map(\.modelVersion) + s.events.map(\.modelVersion) + s.observations.map(\.modelVersion)
+                         + s.specimens.map(\.modelVersion)).filter { !$0.isEmpty }
+        let counts: [String: Int] = ["patient": s.patients.count, "encounter": s.encounters.count, "transfer": s.transfers.count,
+                                     "labResult": s.labs.count, "observation": s.observations.count, "specimen": s.specimens.count,
+                                     "clinicalEvent": s.events.count, "document": s.documents.count]
+        return DatasetMetadata(appVersion: appVersion, dictionaryVersion: LabDictionary.version, schemaVersion: AppDatabase.schemaVersion,
+                               rules: s.rules.map { .init(ruleKey: $0.ruleKey, version: $0.version, targetFieldKey: $0.targetFieldKey) }
+                                   .sorted { $0.ruleKey < $1.ruleKey },
+                               modelVersions: models.sorted(), factCounts: counts, staleDerivedValues: stale)
+    }
+
+    public func recipes(projectId: String) throws -> [ExportRecipe] {
+        try writer.read { try ExportRecipe.filter(Column("projectId") == projectId).order(Column("createdAt").desc).fetchAll($0) }
+    }
+
+    public func saveRecipe(_ r: ExportRecipe) throws { try writer.write { try r.save($0) } }
+
+    public func deleteRecipe(id: String) throws { _ = try writer.write { try ExportRecipe.deleteOne($0, key: id) } }
+
+    public func logExport(projectId: String, recipe: ExportRecipe, versionId: String, actor: String) throws {
+        try writer.write { db in
+            try AuditEntry(projectId: projectId, actor: actor, action: .export, entity: "exportRecipe", entityId: recipe.id,
+                           newValue: versionId, note: "\(recipe.shape.rawValue) \(recipe.formats.map(\.rawValue).joined(separator: "+"))").insert(db)
+        }
+    }
+
+    public func audit(projectId: String, limit: Int = 500) throws -> [AuditEntry] {
+        try writer.read { try AuditEntry.filter(Column("projectId") == projectId).order(Column("at").desc).limit(limit).fetchAll($0) }
+    }
+
+    public func saveSettings(_ s: ProjectSettings) throws { try writer.write { try s.save($0) } }
+
+    // MARK: admissions & ward stays
+
+    public func encounters(patientId: String) throws -> [Encounter] {
+        try writer.read { try Encounter.filter(Column("patientId") == patientId).order(Column("admitAt")).fetchAll($0) }
+    }
+
+    public func transfers(patientId: String) throws -> [Transfer] {
+        try writer.read { try Transfer.filter(Column("patientId") == patientId).order(Column("inAt")).fetchAll($0) }
+    }
+
+    /// Add or change an admission; the patient's facts are placed again.
+    public func saveEncounter(_ e: Encounter, actor: String) throws {
+        let e = e.normalized()
+        try writer.write { db in
+            let old = try Encounter.fetchOne(db, key: e.id)
+            try e.save(db)
+            try reassign(patientIds: [e.patientId], db: db)
+            if let pid = try projectId(patientId: e.patientId, db: db) {
+                try AuditEntry(projectId: pid, actor: actor, action: old == nil ? .create : .update, entity: "encounter", entityId: e.id,
+                               oldValue: old.map(Self.describe) ?? "", newValue: Self.describe(e)).insert(db)
+            }
+        }
+    }
+
+    public func deleteEncounter(id: String, actor: String) throws {
+        try writer.write { db in
+            guard let e = try Encounter.fetchOne(db, key: id) else { return }
+            try e.delete(db)
+            try reassign(patientIds: [e.patientId], db: db)
+            if let pid = try projectId(patientId: e.patientId, db: db) {
+                try AuditEntry(projectId: pid, actor: actor, action: .delete, entity: "encounter", entityId: id, oldValue: Self.describe(e)).insert(db)
+            }
+        }
+    }
+
+    /// Add or change a ward stay. The encounter must belong to the same patient and the stay must not end before
+    /// it starts; the patient's facts are placed again in the same transaction.
+    public func saveTransfer(_ t: Transfer, actor: String) throws {
+        try writer.write { db in
+            guard let e = try Encounter.fetchOne(db, key: t.encounterId) else { throw RepositoryError.encounterNotFound }
+            guard e.patientId == t.patientId else { throw RepositoryError.transferEncounterMismatch }
+            if let o = t.outAt, o < t.inAt { throw RepositoryError.invalidStayTimes }
+            let old = try Transfer.fetchOne(db, key: t.id)
+            try t.save(db)
+            try reassign(patientIds: [t.patientId], db: db)
+            if let pid = try projectId(patientId: t.patientId, db: db) {
+                try AuditEntry(projectId: pid, actor: actor, action: old == nil ? .create : .update, entity: "transfer", entityId: t.id,
+                               oldValue: old.map(Self.describe) ?? "", newValue: Self.describe(t)).insert(db)
+            }
+        }
+    }
+
+    public func deleteTransfer(id: String, actor: String) throws {
+        try writer.write { db in
+            guard let t = try Transfer.fetchOne(db, key: id) else { return }
+            try t.delete(db)
+            try reassign(patientIds: [t.patientId], db: db)
+            if let pid = try projectId(patientId: t.patientId, db: db) {
+                try AuditEntry(projectId: pid, actor: actor, action: .delete, entity: "transfer", entityId: id, oldValue: Self.describe(t)).insert(db)
+            }
+        }
+    }
+
+    /// Place every timestamped fact of the project in its admission and ward stay by time (see StayAssignment).
+    @discardableResult
+    public func assignFactsToStays(projectId: String, actor: String) throws -> StayAssignmentSummary {
+        try writer.write { db in
+            let ids = try String.fetchAll(db, sql: "SELECT id FROM patient WHERE projectId = ?", arguments: [projectId])
+            let r = try reassign(patientIds: Set(ids), db: db)
+            let summary = StayAssignmentSummary(inStay: r.count(.stay), encounterOnly: r.count(.encounterOnly), unassigned: r.count(.unassigned),
+                                                undated: r.count(.undated) + r.count(.unresolvable), conflicts: r.count(.conflict),
+                                                changed: r.changedCount)
+            try AuditEntry(projectId: projectId, actor: actor, action: .update, entity: "stayAssignment", entityId: projectId,
+                           note: "in stay \(summary.inStay), admission only \(summary.encounterOnly), unassigned \(summary.unassigned), conflicts \(summary.conflicts), changed \(summary.changed)").insert(db)
+            return summary
+        }
+    }
+
+    /// One patient's admissions → ward stays → facts.
+    public func patientTimeline(patientId: String) throws -> PatientTimeline {
+        try writer.read { db in
+            PatientTimeline.build(patientId: patientId,
+                                  encounters: try Encounter.filter(Column("patientId") == patientId).fetchAll(db),
+                                  transfers: try Transfer.filter(Column("patientId") == patientId).fetchAll(db),
+                                  labs: try LabResult.filter(Column("patientId") == patientId).fetchAll(db),
+                                  events: try ClinicalEvent.filter(Column("patientId") == patientId).fetchAll(db),
+                                  documents: try Document.filter(Column("patientId") == patientId).fetchAll(db),
+                                  observations: try Observation.filter(Column("patientId") == patientId).fetchAll(db))
+        }
+    }
+
+    /// Facts linked to one ward stay (queryable by stay id).
+    public func facts(transferId: String) throws -> (labs: [LabResult], events: [ClinicalEvent], documents: [Document], observations: [Observation]) {
+        try writer.read { db in
+            (try LabResult.filter(Column("transferId") == transferId).order(Column("sampledAt")).fetchAll(db),
+             try ClinicalEvent.filter(Column("transferId") == transferId).order(Column("startAt")).fetchAll(db),
+             try Document.filter(Column("transferId") == transferId).fetchAll(db),
+             try Observation.filter(Column("transferId") == transferId).order(Column("observedAt")).fetchAll(db))
+        }
+    }
+
+    /// Re-place the facts of these patients and write back only the rows whose links changed.
+    @discardableResult
+    func reassign(patientIds: Set<String>, db: Database) throws -> StayAssignmentResult {
+        let ids = Array(patientIds)
+        let result = StayAssignment.assign(
+            labs: try LabResult.filter(ids.contains(Column("patientId"))).fetchAll(db),
+            events: try ClinicalEvent.filter(ids.contains(Column("patientId"))).fetchAll(db),
+            documents: try Document.filter(ids.contains(Column("patientId"))).fetchAll(db),
+            observations: try Observation.filter(ids.contains(Column("patientId"))).fetchAll(db),
+            resolver: StayResolver(encounters: try Encounter.filter(ids.contains(Column("patientId"))).fetchAll(db),
+                                   transfers: try Transfer.filter(ids.contains(Column("patientId"))).fetchAll(db)))
+        for l in result.labs where result.changedLabIds.contains(l.id) { try l.update(db) }
+        for e in result.events where result.changedEventIds.contains(e.id) { try e.update(db) }
+        for d in result.documents where result.changedDocumentIds.contains(d.id) { try d.update(db) }
+        for o in result.observations where result.changedObservationIds.contains(o.id) { try o.update(db) }
+        return result
+    }
+
+    func projectId(patientId: String, db: Database) throws -> String? {
+        try String.fetchOne(db, sql: "SELECT projectId FROM patient WHERE id = ?", arguments: [patientId])
+    }
+
+    static func describe(_ e: Encounter) -> String {
+        "\(e.kind.rawValue) \(e.department) \(e.admitAt.map { DayMath.iso($0) } ?? "?")–\(e.dischargeAt.map { DayMath.iso($0) } ?? "")"
+    }
+
+    static func describe(_ t: Transfer) -> String {
+        "\(t.department) [\(t.careUnitType.rawValue)] \(DayMath.iso(t.inAt))–\(t.outAt.map { DayMath.iso($0) } ?? "")"
+    }
+
+    // MARK: outcomes, observations, transfer import
+
+    /// Patient-level death and follow-up (MIMIC `patients.dod`, with an explicit follow-up cut-off).
+    public func savePatientOutcome(patientId: String, deathDate: Date?, deathSource: DeathSource?, lastKnownAliveDate: Date?,
+                                   actor: String) throws {
+        try writer.write { db in
+            guard var p = try Patient.fetchOne(db, key: patientId) else { throw RepositoryError.patientNotFound }
+            func day(_ d: Date?) -> String { d.map { DayMath.iso($0, time: false) } ?? "-" }
+            let old = "\(day(p.deathDate))|\(day(p.lastKnownAliveDate))"
+            p.deathDate = deathDate; p.deathSource = deathDate == nil ? nil : (deathSource ?? .unknown); p.lastKnownAliveDate = lastKnownAliveDate
+            try p.update(db)
+            try AuditEntry(projectId: p.projectId, actor: actor, action: .update, entity: "patient", entityId: p.id, field: "outcome",
+                           oldValue: old, newValue: "\(day(deathDate))|\(day(lastKnownAliveDate))").insert(db)
+        }
+    }
+
+    public func saveObservation(_ o: Observation, actor: String) throws {
+        try writer.write { db in
+            let old = try Observation.fetchOne(db, key: o.id)
+            var o = o
+            if o.method == .manual { o.verifiedBy = try reviewerId(actor, db: db); o.verifiedAt = Date() }
+            try o.save(db)
+            try reassign(patientIds: [o.patientId], db: db)
+            if let pid = try projectId(patientId: o.patientId, db: db) {
+                try AuditEntry(projectId: pid, actor: actor, action: old == nil ? .create : .update, entity: "observation", entityId: o.id,
+                               field: String(o.itemId), oldValue: old?.valueRaw ?? "", newValue: o.valueRaw).insert(db)
+            }
+        }
+    }
+
+    public func reviewObservation(id: String, accept: Bool, actor: String) throws {
+        try writer.write { db in
+            guard var o = try Observation.fetchOne(db, key: id) else { return }
+            o.reviewStatus = accept ? .accepted : .rejected
+            o.verifiedBy = try reviewerId(actor, db: db); o.verifiedAt = Date()
+            try o.update(db)
+            if let pid = try projectId(patientId: o.patientId, db: db) {
+                try AuditEntry(projectId: pid, actor: actor, action: accept ? .verify : .reject, entity: "observation", entityId: id,
+                               newValue: o.valueRaw).insert(db)
+            }
+        }
+    }
+
+    public func deleteObservation(id: String, actor: String) throws {
+        try writer.write { db in
+            guard let o = try Observation.fetchOne(db, key: id) else { return }
+            try o.delete(db)
+            if let pid = try projectId(patientId: o.patientId, db: db) {
+                try AuditEntry(projectId: pid, actor: actor, action: .delete, entity: "observation", entityId: id, oldValue: o.valueRaw).insert(db)
+            }
+        }
+    }
+
+    /// Store ward stays read from a spreadsheet (new patients and admissions included) and place the facts.
+    public func importTransfers(_ r: TransferImportResult, projectId: String, source: String, actor: String) throws {
+        try writer.write { db in
+            for p in r.newPatients { try p.insert(db) }
+            for e in r.newEncounters { try e.insert(db) }
+            for t in r.transfers { try t.insert(db) }
+            try reassign(patientIds: Set(r.transfers.map(\.patientId)), db: db)
+            try AuditEntry(projectId: projectId, actor: actor, action: .importData, entity: "transfers", entityId: source,
+                           note: "rows \(r.rowsRead), stays \(r.transfers.count), new admissions \(r.newEncounters.count), new patients \(r.newPatients.count), issues \(r.issues.count)").insert(db)
+        }
+    }
+
+    // MARK: demo
+
+    /// Install the synthetic demo project (replacing an earlier demo).
+    @discardableResult
+    public func installDemo(actor: String) throws -> Project {
+        let demo = DemoData.make()
+        try writer.write { db in
+            try Project.filter(Column("isDemo") == true).deleteAll(db)
+            try demo.project.insert(db)
+            try ProjectSettings(projectId: demo.project.id, qc: StudyTemplates.pleuralWangQC).insert(db)
+            for f in demo.fields { try f.insert(db) }
+            for r in demo.rules { try r.insert(db) }
+            for p in demo.patients { try p.insert(db) }
+            for e in demo.encounters { try e.insert(db) }
+            for t in demo.transfers { try t.insert(db) }
+            for e in demo.events { try e.insert(db) }
+            for sp in demo.specimens { try sp.insert(db) }
+            for l in demo.labs { try l.insert(db) }
+            for o in demo.observations { try o.insert(db) }
+            for v in demo.values { try upsert(v, db: db, actor: actor, audit: false) }
+            try AuditEntry(projectId: demo.project.id, actor: actor, action: .create, entity: "project", entityId: demo.project.id,
+                           note: "synthetic demo").insert(db)
+        }
+        return demo.project
+    }
+}

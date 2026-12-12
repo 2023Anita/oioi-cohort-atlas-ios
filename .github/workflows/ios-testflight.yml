@@ -1,0 +1,86 @@
+# Signs with the SAME distribution certificate and secret names as the other OiOi apps (Data Cosmos, ConfMap,
+# Earth Watch). TestFlight INTERNAL testing only — never submits for review, never enables external testing.
+name: iOS → TestFlight (internal)
+
+on:
+  push:
+    tags: ["ios-v*"]
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS runner label (macos-26-intel or macos-26)"
+        required: false
+        default: "macos-26-intel"
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  archive-and-upload:
+    # macos-26 (arm64) hit GitHub capacity limits in Dec 2026; the Intel host builds the same device binary.
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    timeout-minutes: 90
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      # The base64 .p12 is longer than one vault entry, so it is stored as two encrypted secrets.
+      IOS_DIST_P12: ${{ secrets.IOS_DIST_P12_A }}${{ secrets.IOS_DIST_P12_B }}
+      IOS_DIST_P12_A: ${{ secrets.IOS_DIST_P12_A }}
+      IOS_DIST_P12_B: ${{ secrets.IOS_DIST_P12_B }}
+      IOS_DIST_P12_PASSWORD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
+      FASTLANE_SKIP_UPDATE_CHECK: "1"
+      FASTLANE_HIDE_CHANGELOG: "1"
+      SIGH_FORCE: ${{ vars.SIGH_FORCE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Check secrets
+        run: |
+          for v in ASC_KEY_P8 ASC_KEY_ID ASC_ISSUER_ID IOS_DIST_P12 IOS_DIST_P12_PASSWORD; do
+            if [ -z "${!v}" ]; then echo "::error::Missing secret $v"; exit 1; fi
+          done
+      - name: Decode distribution certificate (runner temp only)
+        run: |
+          umask 077
+          # Expected SHA-256 of the distribution .p12 (a checksum, not a secret) — same file as Data Cosmos / Earth Watch.
+          python3 tools/b64_diag.py "$RUNNER_TEMP/in.p12" 8369f43077e70adba6422b14a707a406fc5772b10781e6dbbab9c59f82b04b14
+          /usr/bin/openssl pkcs12 -in "$RUNNER_TEMP/in.p12" -passin env:IOS_DIST_P12_PASSWORD -nodes -out "$RUNNER_TEMP/dist.pem"
+          /usr/bin/openssl x509 -in "$RUNNER_TEMP/dist.pem" -noout -subject -enddate
+          /usr/bin/openssl pkcs12 -export -in "$RUNNER_TEMP/dist.pem" -passout env:IOS_DIST_P12_PASSWORD -name "Apple Distribution" -out "$RUNNER_TEMP/dist.p12"
+          rm -f "$RUNNER_TEMP/in.p12" "$RUNNER_TEMP/dist.pem"
+          echo "DIST_P12_PATH=$RUNNER_TEMP/dist.p12" >> "$GITHUB_ENV"
+      - name: Install XcodeGen and fastlane
+        run: |
+          brew install xcodegen
+          gem install fastlane --no-document || sudo gem install fastlane --no-document
+      - name: String Catalog check
+        run: python3 tools/build_strings.py --check
+      - name: Generate project
+        run: xcodegen generate
+      - name: Sign, archive and upload to TestFlight (no review submission)
+        run: fastlane ios beta
+      - name: Remove certificate
+        if: always()
+        run: rm -f "$RUNNER_TEMP/dist.p12" "$RUNNER_TEMP/in.p12" "$RUNNER_TEMP/dist.pem"
+      - name: Internal group + tester, build status
+        if: success()
+        continue-on-error: true
+        run: |
+          pip3 install --quiet pyjwt cryptography requests || pip3 install --quiet --break-system-packages pyjwt cryptography requests
+          python3 tools/asc_testflight.py group,status
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            build/logs/
+            ~/Library/Logs/gym/
+          if-no-files-found: ignore

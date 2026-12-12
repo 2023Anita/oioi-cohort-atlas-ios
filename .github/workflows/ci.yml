@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    tags-ignore: ["ios-v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS runner label (macos-26-intel or macos-26)"
+        required: false
+        default: "macos-26-intel"
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  strings:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: String Catalog in sync, 5 languages complete, placeholders match
+        run: python3 tools/build_strings.py --check
+
+  core-linux:
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    steps:
+      - uses: actions/checkout@v4
+      - name: System SQLite for GRDB
+        run: apt-get update -qq && apt-get install -y -qq libsqlite3-dev
+      - name: CohortCore + CohortStore tests
+        working-directory: Packages/CohortCore
+        run: swift test
+
+  ios:
+    needs: [strings]
+    # macos-26 (arm64) hit GitHub capacity limits in Dec 2026; the Intel host builds the same binaries.
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      - name: Build + hosted tests (simulator, no signing)
+        run: |
+          set -o pipefail
+          mkdir -p build/logs
+          xcodebuild -version
+          xcodebuild test \
+            -project CohortAtlas.xcodeproj -scheme CohortAtlas -configuration Debug \
+            -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            2>&1 | tee build/logs/xcodebuild.log
+      - name: iPad build (simulator)
+        run: |
+          set -o pipefail
+          xcodebuild build -project CohortAtlas.xcodeproj -scheme CohortAtlas -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tail -n 20
+      - name: Show compiler errors
+        if: failure()
+        run: grep -E "error:" build/logs/xcodebuild.log | head -n 120 || true
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-logs
+          path: |
+            build/logs/
+            build/DerivedData/Logs/
+          if-no-files-found: ignore

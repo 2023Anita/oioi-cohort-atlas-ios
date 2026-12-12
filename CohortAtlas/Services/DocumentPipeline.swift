@@ -1,0 +1,174 @@
+// OiOi Cohort Atlas · document pipeline (device only, no network):
+//   file / scan → protected copy (PDF) + SHA-256 → PDFKit text layer per page (with line boxes)
+//   → pages without a usable text layer go to Vision OCR (zh-Hans, zh-Hant, en) → RowAssembler
+//   → Deidentifier.scrub on every line → stored text + extraction engines (rule; MedGemma when available).
+
+import Foundation
+import PDFKit
+import UIKit
+import Vision
+import CohortCore
+import CohortStore
+
+struct ImportedDocument: Sendable {
+    var document: Document
+    var pages: [PageText]
+    var redactions: Int
+}
+
+enum DocumentPipelineError: LocalizedError {
+    case unreadable, empty
+    var errorDescription: String? {
+        switch self {
+        case .unreadable: "The file could not be read as a PDF or image."
+        case .empty: "No pages found."
+        }
+    }
+}
+
+enum DocumentPipeline {
+    /// Characters per page below which the PDF text layer is considered missing (scanned PDF).
+    static let minTextLayerChars = 25
+
+    /// Copy a picked file (PDF or image) into protected storage and read its text.
+    static func importFile(at url: URL, projectId: String, patientId: String?) async throws -> ImportedDocument {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        let data = try Data(contentsOf: url)
+        let pdfData: Data
+        if PDFDocument(data: data) != nil {
+            pdfData = data
+        } else if let image = UIImage(data: data) {
+            pdfData = pdf(from: [image])
+        } else {
+            throw DocumentPipelineError.unreadable
+        }
+        return try await store(pdfData: pdfData, fileName: url.lastPathComponent, projectId: projectId, patientId: patientId)
+    }
+
+    /// Pages from the VisionKit document camera.
+    static func importScan(_ images: [UIImage], projectId: String, patientId: String?) async throws -> ImportedDocument {
+        guard !images.isEmpty else { throw DocumentPipelineError.empty }
+        let stamp = DayMath.iso(Date()).replacingOccurrences(of: " ", with: "_").replacingOccurrences(of: ":", with: "")
+        return try await store(pdfData: pdf(from: images), fileName: "scan_\(stamp).pdf", projectId: projectId, patientId: patientId)
+    }
+
+    static func store(pdfData: Data, fileName: String, projectId: String, patientId: String?) async throws -> ImportedDocument {
+        let id = NewID.make()
+        let dir = try StorageLocation.filesDirectory()
+        let dest = dir.appendingPathComponent("\(id).pdf")
+        try pdfData.write(to: dest, options: [.atomic, .completeFileProtection])
+        StorageLocation.protect(dest)
+        let (pages, redactions) = try readPages(pdfURL: dest)
+        let text = pages.map(\.text).joined(separator: "\n\n")
+        let source: TextSource = pages.allSatisfy { $0.source == .pdfText } ? .pdfText : pages.allSatisfy { $0.source == .ocr } ? .ocr : .mixed
+        let doc = Document(id: id, projectId: projectId, patientId: patientId, fileName: fileName, storedPath: "Files/\(id).pdf",
+                           kind: RuleEngine.detectKind(text), pageCount: pages.count, sha256: SHA256.hex(pdfData),
+                           ocrText: text, textSource: source)
+        return ImportedDocument(document: doc, pages: pages, redactions: redactions)
+    }
+
+    static func fileURL(_ doc: Document) -> URL? {
+        guard let root = try? StorageLocation.root() else { return nil }
+        return root.appendingPathComponent(doc.storedPath)
+    }
+
+    /// Text of every page: text layer with line boxes, OCR where the layer is missing. Lines are scrubbed.
+    static func readPages(pdfURL: URL) throws -> ([PageText], Int) {
+        guard let pdf = PDFDocument(url: pdfURL), pdf.pageCount > 0 else { throw DocumentPipelineError.unreadable }
+        var pages: [PageText] = []
+        var redactions = 0
+        for i in 0..<pdf.pageCount {
+            guard let page = pdf.page(at: i) else { continue }
+            var lines = textLayerLines(page, index: i + 1)
+            var source = TextSource.pdfText
+            if lines.map(\.text).joined().count < minTextLayerChars, let image = render(page) {
+                lines = try OCRService.recognize(image, page: i + 1)
+                source = .ocr
+            }
+            lines = lines.map { l in
+                let (t, n) = Deidentifier.scrub(l.text)
+                redactions += n
+                return TextLine(text: t, page: l.page, box: l.box, confidence: l.confidence)
+            }
+            pages.append(PageText(page: i + 1, lines: lines, source: source))
+        }
+        return (pages, redactions)
+    }
+
+    /// PDF text layer, line by line, with boxes normalised to the page (origin top-left).
+    static func textLayerLines(_ page: PDFPage, index: Int) -> [TextLine] {
+        let bounds = page.bounds(for: .mediaBox)
+        guard bounds.width > 0, bounds.height > 0,
+              let selection = page.selection(for: bounds) else { return [] }
+        return selection.selectionsByLine().compactMap { sel in
+            guard let text = sel.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+            let r = sel.bounds(for: page)
+            let box = SourceBox(x: (r.minX - bounds.minX) / bounds.width, y: 1 - (r.maxY - bounds.minY) / bounds.height,
+                                width: r.width / bounds.width, height: r.height / bounds.height)
+            return TextLine(text: text, page: index, box: box, confidence: 1)
+        }
+    }
+
+    /// Render a page for OCR (long side ≈ 2400 px — enough for 8-pt report text).
+    static func render(_ page: PDFPage) -> CGImage? {
+        let b = page.bounds(for: .mediaBox)
+        let scale = 2400 / max(b.width, b.height)
+        let size = CGSize(width: b.width * scale, height: b.height * scale)
+        return page.thumbnail(of: size, for: .mediaBox).cgImage
+    }
+
+    /// Images → one PDF (one page per image, page = image aspect, A4 width).
+    static func pdf(from images: [UIImage]) -> Data {
+        let width: CGFloat = 595
+        let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: width, height: 842))
+        return renderer.pdfData { ctx in
+            for img in images {
+                let h = width * img.size.height / max(img.size.width, 1)
+                ctx.beginPage(withBounds: CGRect(x: 0, y: 0, width: width, height: h), pageInfo: [:])
+                img.draw(in: CGRect(x: 0, y: 0, width: width, height: h))
+            }
+        }
+    }
+}
+
+enum OCRService {
+    /// Vision text recognition on one page image → assembled table rows. Synchronous; called off the main actor.
+    static func recognize(_ image: CGImage, page: Int) throws -> [TextLine] {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = true
+        request.recognitionLanguages = ["zh-Hans", "zh-Hant", "en-US"]
+        try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+        let fragments = (request.results ?? []).compactMap { o -> TextFragment? in
+            guard let c = o.topCandidates(1).first else { return nil }
+            let b = o.boundingBox   // normalised, origin bottom-left
+            return TextFragment(text: c.string, box: SourceBox(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height),
+                                confidence: Double(c.confidence))
+        }
+        return RowAssembler.rows(fragments, page: page)
+    }
+}
+
+/// Runs the engines on a stored document and returns what to save (pending review).
+enum ExtractionRunner {
+    static func run(document: Document, project: ProjectSnapshot, dictionary: LabDictionary, useModel: Bool) async throws -> ExtractionOutput {
+        guard let url = DocumentPipeline.fileURL(document) else { throw DocumentPipelineError.unreadable }
+        let (pages, _) = try DocumentPipeline.readPages(pdfURL: url)
+        let patientId = document.patientId ?? ""
+        let input = ExtractionInput(documentId: document.id, patientId: patientId, kind: document.kind, pages: pages,
+                                    fields: project.fields.filter { $0.collection != .derived })
+        var out = RuleEngine(dictionary: dictionary).extractSync(input, projectId: project.project.id)
+        if useModel, let engine = await ModelManager.shared.engine() {
+            // Only ask the model for fields this patient does not have yet.
+            let have = Set(project.values.filter { $0.patientId == patientId && ($0.isPresent || $0.missing != nil) }.map(\.fieldKey))
+            var llmInput = input
+            llmInput.fields = input.fields.filter { !have.contains($0.key) && $0.type != .text }
+            if !llmInput.fields.isEmpty {
+                let m = try await engine.extract(llmInput, projectId: project.project.id)
+                out.fieldValues += m.fieldValues
+            }
+        }
+        return out
+    }
+}

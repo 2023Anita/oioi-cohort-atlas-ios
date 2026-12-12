@@ -1,0 +1,404 @@
+// OiOi Cohort Atlas · review: original page on the left, extracted values on the right, lowest confidence
+// first; one tap to accept, edit or mark missing / reject. Every decision is written to the audit log.
+
+import SwiftUI
+import CohortCore
+import CohortStore
+
+struct ReviewQueueView: View {
+    @Environment(AppModel.self) private var model
+    @Binding var detail: DetailSelection?
+    @Binding var columns: NavigationSplitViewVisibility
+
+    var body: some View {
+        let docs = (model.snapshot?.documents ?? [])
+        let pendingByDoc = Dictionary(grouping: model.pendingLabs, by: { $0.sourceDocumentId ?? "" })
+        let eventsByDoc = Dictionary(grouping: model.pendingEvents, by: { $0.sourceDocumentId ?? "" })
+        let valuesByDoc = Dictionary(grouping: (model.snapshot?.values ?? []).filter { $0.reviewStatus == .pending }, by: { $0.sourceDocumentId ?? "" })
+        let obsByDoc = Dictionary(grouping: (model.snapshot?.observations ?? []).filter { $0.reviewStatus == .pending }, by: { $0.sourceDocumentId ?? "" })
+        let queue = docs.filter { (pendingByDoc[$0.id]?.count ?? 0) + (eventsByDoc[$0.id]?.count ?? 0) + (valuesByDoc[$0.id]?.count ?? 0)
+                                  + (obsByDoc[$0.id]?.count ?? 0) > 0 }
+        List(selection: Binding<String?>(get: { if case .document(let id) = detail { id } else { nil } },
+                                set: { detail = $0.map(DetailSelection.document) })) {
+            if queue.isEmpty {
+                EmptyStateView(symbol: "checkmark.seal", title: L("review.empty.title"), message: L("review.empty.message"))
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
+            }
+            ForEach(queue) { d in
+                let labs = pendingByDoc[d.id] ?? []
+                let n = labs.count + (eventsByDoc[d.id]?.count ?? 0) + (valuesByDoc[d.id]?.count ?? 0) + (obsByDoc[d.id]?.count ?? 0)
+                let low = labs.filter { $0.confidence < (model.snapshot?.settings.qc.lowConfidence ?? 0.8) }.count
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(d.fileName).font(Theme.body).lineLimit(1)
+                        HStack(spacing: 6) {
+                            if let p = d.patientId.flatMap({ model.patient($0) }) { Text(p.studyCode).font(Theme.mono(.caption)).foregroundStyle(Theme.textSecondary) }
+                            Text(LF("review.items", n)).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                        }
+                    }
+                    Spacer()
+                    if low > 0 { Pill(text: LF("review.lowCount", low), tint: Theme.caution) }
+                }
+                .tag(d.id)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle(L("section.review"))
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    withAnimation { columns = columns == .detailOnly ? .all : .detailOnly }
+                } label: { Image(systemName: columns == .detailOnly ? "sidebar.left" : "arrow.up.left.and.arrow.down.right") }
+                .accessibilityLabel(L("review.focus"))
+            }
+        }
+    }
+}
+
+/// One document under review.
+struct ReviewWorkspace: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.horizontalSizeClass) private var hSize
+    let documentId: String
+    @State private var focused: Focus?
+    @State private var editingLab: LabResult?
+    @State private var showOriginal = false
+    @State private var datingDocument: Document?
+
+    enum Focus: Hashable { case lab(String), event(String), value(String) }
+
+    var body: some View {
+        if let doc = model.document(documentId), let url = DocumentPipeline.fileURL(doc) {
+            let labs = (model.snapshot?.labs ?? []).filter { $0.sourceDocumentId == doc.id }
+                .sorted { ($0.reviewStatus == .pending ? 0 : 1, $0.confidence) < ($1.reviewStatus == .pending ? 0 : 1, $1.confidence) }
+            let events = (model.snapshot?.events ?? []).filter { $0.sourceDocumentId == doc.id }
+            let values = (model.snapshot?.values ?? []).filter { $0.sourceDocumentId == doc.id && $0.origin == .extracted }
+            let observations = (model.snapshot?.observations ?? []).filter { $0.sourceDocumentId == doc.id }
+            let specimens = (model.snapshot?.specimens ?? []).filter { $0.sourceDocumentId == doc.id }
+            let focusLab = labs.first { if case .lab(let id) = focused { $0.id == id } else { false } }
+            Group {
+                if hSize == .regular {
+                    HStack(spacing: 0) {
+                        PDFPageView(url: url, page: focusLab?.sourcePage ?? 1, highlight: focusLab?.sourceBox)
+                            .frame(maxWidth: .infinity)
+                        Divider()
+                        facts(doc: doc, specimens: specimens, labs: labs, observations: observations, events: events, values: values).frame(width: 400)
+                    }
+                } else {
+                    facts(doc: doc, specimens: specimens, labs: labs, observations: observations, events: events, values: values)
+                        .sheet(isPresented: $showOriginal) {
+                            PDFPageView(url: url, page: focusLab?.sourcePage ?? 1, highlight: focusLab?.sourceBox).ignoresSafeArea(edges: .bottom)
+                                .presentationDetents([.medium, .large])
+                        }
+                }
+            }
+            .navigationTitle(doc.fileName)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if hSize != .regular {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(L("review.showOriginal")) { showOriginal = true }
+                    }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button(L("review.acceptAllHigh")) { acceptAllHigh(labs) }
+                        .disabled(!labs.contains { $0.reviewStatus == .pending && $0.confidence >= (model.snapshot?.settings.qc.lowConfidence ?? 0.8) })
+                }
+            }
+            .sheet(item: $editingLab) { l in LabEditor(lab: l).appLanguage().presentationDetents([.medium, .large]) }
+            .sheet(item: $datingDocument) { d in DocumentDateEditor(document: d).appLanguage().presentationDetents([.medium]) }
+        } else {
+            EmptyStateView(symbol: "doc", title: L("detail.empty.title"), message: "")
+        }
+    }
+
+    @ViewBuilder private func facts(doc: Document, specimens: [Specimen], labs: [LabResult], observations: [Observation],
+                                    events: [ClinicalEvent], values: [FieldValue]) -> some View {
+        List {
+            Section(L("review.document")) {
+                Button { datingDocument = doc } label: {
+                    KeyValueRow(key: L("documents.clinicalDate"),
+                                value: doc.documentDate.map { DayMath.iso($0, precision: doc.documentDatePrecision) } ?? L("documents.clinicalDate.none"), mono: true)
+                }
+                .buttonStyle(.plain)
+                ForEach(specimens) { sp in
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text(L("specimen.\(sp.type.rawValue)")).font(Theme.body)
+                            if sp.priority == .stat { Pill(text: L("priority.stat"), tint: Theme.critical) }
+                            Spacer()
+                            if !sp.reportNo.isEmpty { MonoText(text: sp.reportNo, style: .caption) }
+                        }
+                        Text([sp.collectedAt.map { LF("specimen.collected", DayMath.iso($0, precision: sp.collectedPrecision)) },
+                              sp.reportedAt.map { LF("specimen.reported", DayMath.iso($0, precision: sp.reportedPrecision)) },
+                              sp.orderDept.isEmpty ? nil : sp.orderDept].compactMap { $0 }.joined(separator: " · "))
+                            .font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary)
+                    }
+                }
+            }
+            if !labs.isEmpty {
+                Section(L("review.labs")) {
+                    ForEach(labs) { l in labRow(l) }
+                }
+            }
+            if !observations.isEmpty {
+                Section(L("review.observations")) {
+                    ForEach(observations) { o in observationRow(o) }
+                }
+            }
+            if !values.isEmpty {
+                Section(L("review.fields")) {
+                    ForEach(values) { v in valueRow(v) }
+                }
+            }
+            if !events.isEmpty {
+                Section(L("review.events")) {
+                    ForEach(events) { e in eventRow(e) }
+                }
+            }
+            Section { ResearchNotice(compact: true).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+        }
+        .listStyle(.insetGrouped)
+        .canvas()
+    }
+
+    private func itemName(_ l: LabResult) -> String {
+        guard let item = l.itemId.flatMap({ model.labDictionary.item(id: $0) }) else { return l.rawName }
+        return AppLanguage.shared.code.hasPrefix("zh") ? item.nameZh : item.name
+    }
+
+    private func labRow(_ l: LabResult) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(itemName(l)).font(Theme.body).foregroundStyle(Theme.textPrimary)
+                    Text(l.rawName).font(Theme.caption).foregroundStyle(Theme.textTertiary).lineLimit(1)
+                    Text(timeLine(l)).font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary).lineLimit(1)
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 2) {
+                    MonoText(text: "\(l.displayValue) \(l.unit)", weight: .semibold)
+                    if l.valueRaw != l.displayValue && !l.valueRaw.isEmpty {
+                        Text(LF("lab.literal", l.valueRaw)).font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary).lineLimit(1)
+                    }
+                    HStack(spacing: 6) {
+                        if l.valueKind != .numeric { Pill(text: L("valueKind.\(l.valueKind.rawValue)"), tint: Theme.accent) }
+                        if let f = l.flag, f != .normal { Pill(text: f.rawValue, tint: Theme.caution) }
+                        if !l.refText.isEmpty { Text(l.refText).font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary) }
+                    }
+                }
+            }
+            HStack(spacing: 8) {
+                if l.reviewStatus == .pending {
+                    ConfidenceBadge(confidence: l.confidence, threshold: model.snapshot?.settings.qc.lowConfidence ?? 0.8)
+                    if l.itemId == nil { Pill(text: L("review.unmapped"), tint: Theme.caution) }
+                    Spacer()
+                    Button(L("review.accept")) { decide(l, .accept) }.buttonStyle(.primary)
+                    Button(L("review.edit")) { editingLab = l }.buttonStyle(.quiet)
+                    Button(L("review.reject")) { decide(l, .reject) }.buttonStyle(.quiet)
+                } else {
+                    ReviewStatusPill(status: l.reviewStatus)
+                    if let by = model.reviewerName(l.verifiedBy) { Text(by).font(Theme.caption).foregroundStyle(Theme.textTertiary) }
+                    Spacer()
+                }
+            }
+            .controlSize(.small)
+        }
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .onTapGesture { focused = .lab(l.id); if hSize != .regular { showOriginal = true } }
+        .listRowBackground(focused == .lab(l.id) ? Theme.accentSoft : Theme.surface)
+    }
+
+    /// Which time places this row (sample time, else report time) and how exact it is.
+    private func timeLine(_ l: LabResult) -> String {
+        switch l.timeBasis {
+        case .sample: return LF("lab.time.sample", DayMath.iso(l.sampledAt!, precision: l.sampledPrecision))
+        case .report: return LF("lab.time.report", DayMath.iso(l.reportedAt!, precision: l.reportedPrecision))
+        default: return L("lab.time.none")
+        }
+    }
+
+    private func observationRow(_ o: Observation) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ObservationRow(observation: o)
+            if o.reviewStatus == .pending {
+                HStack(spacing: 8) {
+                    ConfidenceBadge(confidence: o.confidence)
+                    Spacer()
+                    Button(L("review.accept")) { model.perform({ try $0.reviewObservation(id: o.id, accept: true, actor: model.reviewer) }) }.buttonStyle(.primary)
+                    Button(L("review.reject")) { model.perform({ try $0.reviewObservation(id: o.id, accept: false, actor: model.reviewer) }) }.buttonStyle(.quiet)
+                }
+                .controlSize(.small)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func valueRow(_ v: FieldValue) -> some View {
+        let f = model.field(v.fieldKey)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(f?.displayLabel ?? v.fieldKey).font(Theme.body)
+                Spacer()
+                if let m = v.missing { Pill(text: m.localized) } else { MonoText(text: v.value ?? "", weight: .semibold) }
+            }
+            HStack(spacing: 8) {
+                if v.reviewStatus == .pending {
+                    ConfidenceBadge(confidence: v.confidence)
+                    Spacer()
+                    Button(L("review.accept")) {
+                        model.perform({ try $0.setValue(projectId: v.projectId, patientId: v.patientId, fieldKey: v.fieldKey, instance: v.instance,
+                                                        arrayIndex: v.arrayIndex, value: v.value, missing: v.missing, actor: model.reviewer) })
+                    }.buttonStyle(.primary)
+                    Menu {
+                        ForEach(MissingCode.allCases, id: \.self) { m in
+                            Button(m.localized) {
+                                model.perform({ try $0.setValue(projectId: v.projectId, patientId: v.patientId, fieldKey: v.fieldKey, instance: v.instance,
+                                                                arrayIndex: v.arrayIndex, value: nil, missing: m, actor: model.reviewer) })
+                            }
+                        }
+                    } label: {
+                        Text(L("review.markMissing"))
+                            .font(.system(.subheadline, weight: .medium)).lineLimit(1)
+                            .padding(.horizontal, 14).frame(minHeight: Theme.buttonHeight - 6)
+                            .background(Theme.well, in: RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous))
+                    }
+                } else {
+                    ReviewStatusPill(status: v.reviewStatus)
+                    Spacer()
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func eventRow(_ e: ClinicalEvent) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Pill(text: L("event.\(e.kind.rawValue)"), tint: Theme.accent)
+                Text(e.name).font(Theme.body).lineLimit(3)
+                Spacer()
+                if let d = e.startAt { Text(DayMath.iso(d)).font(Theme.mono(.caption)).foregroundStyle(Theme.textSecondary) }
+            }
+            if e.reviewStatus == .pending {
+                HStack(spacing: 8) {
+                    ConfidenceBadge(confidence: e.confidence)
+                    Spacer()
+                    if e.kind == .procedure {
+                        Button(L("review.setIndex")) {
+                            model.perform({ repo in
+                                try repo.reviewEvent(id: e.id, accept: true, isIndex: true, actor: model.reviewer, projectId: model.project?.id ?? "")
+                                try repo.runDerivations(projectId: model.project?.id ?? "", actor: "rule")
+                            })
+                        }.buttonStyle(.secondary)
+                    }
+                    Button(L("review.accept")) {
+                        model.perform({ try $0.reviewEvent(id: e.id, accept: true, actor: model.reviewer, projectId: model.project?.id ?? "") })
+                    }.buttonStyle(.primary)
+                    Button(L("review.reject")) {
+                        model.perform({ try $0.reviewEvent(id: e.id, accept: false, actor: model.reviewer, projectId: model.project?.id ?? "") })
+                    }.buttonStyle(.quiet)
+                }
+            } else {
+                HStack { ReviewStatusPill(status: e.reviewStatus); if e.isIndexEvent { Pill(text: L("review.indexEvent"), tint: Theme.accent) } }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func decide(_ l: LabResult, _ d: CohortRepository.ReviewDecision) {
+        guard let pid = model.project?.id else { return }
+        model.perform({ repo in
+            try repo.review(labId: l.id, decision: d, actor: model.reviewer, projectId: pid)
+            try repo.runDerivations(projectId: pid, actor: "rule")
+        })
+    }
+
+    private func acceptAllHigh(_ labs: [LabResult]) {
+        guard let pid = model.project?.id else { return }
+        let threshold = model.snapshot?.settings.qc.lowConfidence ?? 0.8
+        let ids = labs.filter { $0.reviewStatus == .pending && $0.confidence >= threshold && $0.itemId != nil }.map(\.id)
+        model.perform({ repo in
+            for id in ids { try repo.review(labId: id, decision: .accept, actor: model.reviewer, projectId: pid) }
+            try repo.runDerivations(projectId: pid, actor: "rule")
+        }, toast: LF("review.acceptedN", ids.count))
+    }
+}
+
+/// Edit an extracted lab row: item mapping (learned as a synonym), value, comparator, unit, sample time.
+struct LabEditor: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State var lab: LabResult
+    @State private var valueText = ""
+    @State private var learnSynonym = true
+    @State private var hasTime = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section(L("lab.item")) {
+                    Text(lab.rawName).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                    Picker(L("lab.mapTo"), selection: Binding(get: { lab.itemId ?? -1 }, set: { lab.itemId = $0 < 0 ? nil : $0 })) {
+                        Text(L("lab.unmapped")).tag(-1)
+                        ForEach(model.labDictionary.labItems, id: \.id) { it in Text("\(it.abbreviation) · \(it.nameZh) (\(L("specimen.\(it.specimen.rawValue)")))").tag(it.id) }
+                    }
+                    Toggle(L("lab.learnSynonym"), isOn: $learnSynonym)
+                }
+                Section(L("lab.result")) {
+                    TextField(L("lab.reportText"), text: $lab.valueRaw).font(Theme.mono())
+                    Picker(L("lab.valueKind"), selection: $lab.valueKind) {
+                        ForEach(ValueKind.allCases, id: \.self) { k in Text(L("valueKind.\(k.rawValue)")).tag(k) }
+                    }
+                    Picker(L("lab.comparator"), selection: $lab.comparator) {
+                        ForEach(ValueComparator.allCases, id: \.self) { c in Text(c.rawValue).tag(c) }
+                    }
+                    .pickerStyle(.segmented)
+                    TextField(L("lab.value"), text: $valueText).keyboardType(.decimalPad).font(Theme.mono())
+                    TextField(L("lab.unit"), text: $lab.unit).font(Theme.mono()).autocorrectionDisabled().textInputAutocapitalization(.never)
+                    Toggle(L("lab.hasTime"), isOn: $hasTime)
+                    if hasTime {
+                        DatePicker(L("lab.sampledAt"), selection: Binding(get: { lab.sampledAt ?? Date() }, set: { lab.sampledAt = $0 }))
+                            .environment(\.timeZone, TimeZone(identifier: "UTC")!)
+                        PrecisionPicker(title: L("lab.sampledPrecision"), precision: Binding(get: { lab.sampledPrecision ?? .minute }, set: { lab.sampledPrecision = $0 }))
+                    }
+                    if let r = lab.reportedAt {
+                        KeyValueRow(key: L("lab.reportedAt"), value: DayMath.iso(r, precision: lab.reportedPrecision), mono: true)
+                    }
+                    KeyValueRow(key: L("lab.timeUsed"), value: L("timeBasis.\((hasTime ? TimeBasis.sample : lab.reportedAt != nil ? .report : TimeBasis.none).rawValue)"))
+                } footer: {
+                    Text(L("lab.dateShiftNote")).font(Theme.caption)
+                }
+            }
+            .canvas()
+            .navigationTitle(L("review.edit"))
+            .navigationBarTitleDisplayMode(.inline)
+            .onAppear { valueText = lab.value.map(Num.text) ?? lab.valueText; hasTime = lab.sampledAt != nil }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(L("common.cancel")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(L("common.save")) { save() } }
+            }
+        }
+    }
+
+    private func save() {
+        if let v = Num.parse(valueText) { lab.value = v; lab.valueText = "" } else { lab.value = nil; lab.valueText = valueText }
+        lab.unit = Units.normalize(lab.unit)
+        if !hasTime { lab.sampledAt = nil; lab.sampledPrecision = nil }
+        else if lab.sampledPrecision == nil { lab.sampledPrecision = .minute }
+        if lab.valueRaw.trimmingCharacters(in: .whitespaces).isEmpty {
+            lab.valueRaw = ResultValueParser.literal(comparator: lab.comparator, value: lab.value, valueText: lab.valueText, kind: lab.valueKind)
+        }
+        if let item = lab.itemId.flatMap({ model.labDictionary.item(id: $0) }) { lab.specimen = item.specimen }
+        guard let pid = model.project?.id else { return }
+        let edited = lab
+        model.perform({ repo in
+            try repo.review(labId: edited.id, decision: .edit(edited), actor: model.reviewer, projectId: pid)
+            if learnSynonym, let id = edited.itemId { try repo.learnSynonym(edited.rawName, itemId: id) }
+            try repo.runDerivations(projectId: pid, actor: "rule")
+        })
+        dismiss()
+    }
+}

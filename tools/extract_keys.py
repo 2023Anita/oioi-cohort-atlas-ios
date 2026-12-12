@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Every localisation key the app uses: literal L("…") / LF("…") calls in Swift, plus the families built at
+runtime from enum raw values (listed in DYNAMIC, generated from the CohortCore enums below)."""
+import os, re
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "CohortAtlas")
+PAT = re.compile(r'\bLF?\(\s*"([a-zA-Z0-9_.]+)"')
+
+ENUMS = {
+    "section": ["overview", "patients", "fields", "missing", "documents", "review", "qc", "versions", "export"],
+    "missing": ["ND", "NR", "NA", "UV"],
+    "sex": ["male", "female", "other", "unknown"],
+    "origin": ["imported", "manual", "extracted", "derived"],
+    "collection": ["imported", "manual", "extracted", "derived"],
+    "fieldType": ["integer", "number", "text", "categorical", "date", "datetime", "boolean"],
+    "requirement": ["required", "conditional", "recommended", "optional"],
+    "selection": ["nearest", "first", "last", "max", "min", "mean", "all"],
+    "censored": ["keep", "limit", "halfLimit"],
+    "event": ["diagnosis", "medication", "procedure", "pathology", "followUp"],
+    "docKind": ["labReport", "admissionNote", "progressNote", "dischargeSummary", "operativeNote", "pathologyReport", "imagingReport", "other"],
+    "specimen": ["serum", "plasma", "wholeBlood", "pleuralFluid", "ascites", "csf", "urine", "tissue", "bodyTemperature", "other", "unknown"],
+    "identifier": ["name", "nationalId", "phone", "medicalRecordNumber", "address", "other"],
+    "qc.severity": ["error", "warning", "info"],
+    "qc.kind": ["outOfRange", "implausibleLab", "notInCodingTable", "wrongType", "logic", "temporal", "duplicateConflict", "unreviewedLowConfidence", "unitNotConvertible", "outsideStay", "stayConflict", "stayTiming", "outcomeConsistency"],
+    "audit": ["create", "update", "delete", "verify", "reject", "importData", "extract", "derive", "freeze", "export"],
+    "shape": ["widePerPatient", "widePerInstance", "long", "widePerEncounter", "widePerStay"],
+    "careUnit": ["ward", "icu", "ed", "or", "other"],
+    "encounterKind": ["inpatient", "outpatient", "emergency", "other"],
+    "stayMeasure": ["icuAdmitted", "icuStayCount", "icuLengthOfStayDays", "firstICULengthOfStayDays", "hospitalLengthOfStayDays", "inHospitalDeath", "dischargeAgainstAdvice"],
+    "precision": ["minute", "hour", "day", "month", "unknown"],
+    "valueKind": ["numeric", "censored", "titer", "semiQuantitative", "qualitative", "text"],
+    "timeBasis": ["sample", "report", "observation", "event", "stay", "none"],
+    "windowUnit": ["day", "hour"],
+    "disposition": ["home", "transferHospital", "communityFacility", "againstAdvice", "died", "other", "unknown"],
+    "admitSource": ["outpatient", "emergency", "transferIn", "other", "unknown"],
+    "admitType": ["elective", "emergency", "unknown"],
+    "deathSource": ["hospitalRecord", "followUpCall", "registry", "other", "unknown"],
+    "reviewerRole": ["reviewer", "adjudicator", "dataManager", "other"],
+    "transferImport.role": ["recordId", "department", "inAt", "outAt", "serviceDepartment", "careUnit", "admissionSeq", "admitAt", "dischargeAt"],
+    "format": ["csv", "xlsx", "redcap"],
+    "missingStyle": ["code", "numeric", "blank"],
+    "review.status": ["pending", "accepted", "edited", "rejected"],
+    "project.template": ["empty", "wang", "supplement"],
+}
+DYNAMIC = [f"{p}.{v}" for p, vs in ENUMS.items() for v in vs]
+DYNAMIC += [f"shape.{s}.help" for s in ENUMS["shape"]]
+DYNAMIC += [f"project.template.{t}.footer" for t in ENUMS["project.template"]]
+
+
+def collect():
+    keys = set(DYNAMIC)
+    for d, _, files in os.walk(SRC):
+        for f in files:
+            if f.endswith(".swift"):
+                keys |= set(PAT.findall(open(os.path.join(d, f), encoding="utf-8").read()))
+    return keys
+
+
+if __name__ == "__main__":
+    ks = sorted(collect())
+    print(len(ks))
+    for k in ks:
+        print(k)

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Every file the app creates is NSFileProtectionComplete by default (unreadable while the device is locked). -->
+	<key>com.apple.developer.default-data-protection</key>
+	<string>NSFileProtectionComplete</string>
+	<!-- On-device model inference (MedGemma 2 E4B, ~4–5 GB active RAM) needs the larger memory limit. -->
+	<key>com.apple.developer.kernel.increased-memory-limit</key>
+	<true/>
+	<!-- No iCloud, no CloudKit, no App Groups, no push: health data never leaves the device through Apple services. -->
+</dict>
+</plist>

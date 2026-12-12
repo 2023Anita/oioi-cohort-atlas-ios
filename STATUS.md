@@ -1,0 +1,183 @@
+# STATUS — OiOi Cohort Atlas v1 (P0) · 2026-12-12
+
+Local code only so far (repo / ASC / TestFlight steps are tracked at the bottom of this file).
+
+## Verified here (Linux, Swift 6.2.1)
+
+- `Packages/CohortCore`: `swift test` → **68/68 pass** (incl. MimicAlignmentTests, MimicStoreTests, StayTests,
+  StayStoreTests), Swift 6 language mode, no warnings. Last Linux run 2026-12-12 10:31 CST.
+  (Toolchain: Swift 6.2.1 **aarch64** Debian 12 tarball; /tmp had < 1 GB free, so it was unpacked under the project's
+  `work/` and removed afterwards — reinstall before the next Linux run.)
+- GRDB 7.12.1 builds and runs on Linux; migrations, repository, audit log, freeze, on-disk DB tested.
+- XLSX reader/writer/refill checked externally with openpyxl: refilled 补录模板 opens, 8 drop-down validations intact,
+  values land under the 必填/建议 hint row; new workbooks open without style warnings.
+- String Catalog: 448 keys × 5 languages (zh-Hans, en, ja, de, zh-Hant), `build_strings.py --check` passes
+  (every key used in Swift exists, placeholders match, L()/LF() usage consistent).
+- All app Swift files pass `swiftc -parse` (syntax only), incl. the new `Features/Patients/StayViews.swift`.
+
+## NOT verified (no Xcode / Apple SDK in this sandbox)
+
+- **The SwiftUI app target has never been type-checked or compiled.** Expect a round of compile fixes on the first
+  macOS CI run (Swift 6 strict concurrency, SwiftUI API details). Hosted tests in `CohortAtlasTests/` never ran.
+- Liquid Glass (`glassEffect`, iOS 26 SDK), PDFKit line boxes, Vision OCR quality on real Chinese reports, VisionKit
+  scanner, file importers, layout on iPhone / iPad / Mac — all unseen.
+- MedGemma adapter (`#if COHORT_MEDGEMMA`) written against the published LiteRT-LM Swift guide; never compiled.
+
+## Architecture
+
+- **CohortCore (pure Swift):** fact layer (Patient with study code + per-patient date shift, Encounter, Document,
+  Specimen, LabItem d_labitems-style dictionary with synonyms/LOINC, LabResult with comparator/ref range/flag/source
+  page+box/method/confidence/verifier, ClinicalEvent for diagnosis / medication / procedure / pathology / follow-up —
+  one table with a `kind`, typed `detail`); research layer (FieldDefinition with stable key + numeric Field ID,
+  coding tables, 4 missing codes ND/NR/NA/UV = −91…−94, instances + array slots, DerivationRule, AuditEntry,
+  DatasetVersion with content hash + changelog, ExportRecipe).
+- **CohortStore (GRDB 7):** explicit schema + migration v1, foreign keys, one value per patient×field×instance×slot,
+  every research write audited, manual/edited values never overwritten by derivation or extraction.
+  GRDB over SwiftData: relational fact tables with indices, SQL-scale analysis, deterministic Linux tests, no implicit
+  CloudKit (5.1.3(ii)).
+- **Storage:** `Application Support/CohortAtlas` — excluded from backup, NSFileProtectionComplete (also the
+  entitlement default). Exports are written to a protected temp folder, latest only.
+- **Pipeline:** PDFKit text layer per line with boxes → Vision OCR (zh-Hans, zh-Hant, en) where the layer is missing →
+  RowAssembler → Deidentifier.scrub → RuleEngine (lab rows, diagnosis lists, thoracentesis, cytology) → pending facts
+  → review → derivations.
+- **App:** NavigationSplitView 3 columns (projects & sections → list → detail), collapses to a stack on iPhone.
+  In-app language switch (follow system + 5), Dynamic Type capped at xxLarge, one accent (#1F5C78 / #6FB3D2),
+  SF Mono tabular numbers, hairline cards, glass only on bars.
+
+## Ward stays / transfers (added 2026-12-12, MIMIC-IV `transfers` model)
+
+- **Model:** `Encounter` stays the hospital admission (hadm). New `Transfer` (ward stay): id, encounterId, patientId,
+  department, careUnitType (ward / icu / ed / or / other — inferred from the name, e.g. 重症医学科 / RICU / 監護 → icu,
+  呼吸与危重症医学科 → ward), inAt, outAt (nil = until next transfer → discharge → open), sourceDocumentId, method.
+  `LabResult`, `ClinicalEvent`, `Document` got `transferId`; `Document` got `documentDate` (clinical date).
+- **Migration `v2_transfers`:** `transfer` table (FK encounter cascade, index patientId+inAt), `transferId` columns
+  (FK set null) on labResult / clinicalEvent / document, `document.documentDate`, `derivationRule.scope` + `stayMeasure`.
+  Tested from a real v1 database.
+- **Auto-assign (`StayAssignment`, `StayResolver`):** every dated fact (lab sample time → report time, event start,
+  document date) resolves by time to admission + stay. Stays are half-open [in, out); the last stay of an admission
+  is closed at discharge. Outside every stay → no transferId; outside every admission → no encounterId (unassigned).
+  Hand-entered facts (method manual) keep their admission link; a mismatch is reported, not overwritten. Undated
+  facts and patients without dated admissions are left untouched. The repository re-places a patient's facts on
+  every stay/encounter save/delete, extraction, event add/edit, document add/update; `assignFactsToStays(projectId:)`
+  re-runs it for a project. Extraction sets a report's `documentDate` to its earliest sample time.
+- **Store APIs:** `saveEncounter`, `deleteEncounter`, `saveTransfer` (validates same patient, out ≥ in),
+  `deleteTransfer`, `encounters(patientId:)`, `transfers(patientId:)`, `facts(transferId:)`, `patientTimeline(patientId:)`,
+  `assignFactsToStays`; all audited. `ProjectSnapshot.transfers`.
+- **QC:** `outsideStay` (dated fact of a patient with stays in no stay; detail says outside admission or in a gap),
+  `stayConflict` (manual link ≠ time), `stayTiming` (out before in, overlap, outside the admission). Patients without
+  any transfer raise nothing (legacy data stays quiet).
+- **Timeline:** `PatientTimeline` (encounters → stays → facts, plus outside-stay / unassigned / conflicts / undated,
+  ICU summary, LOS). Patient page: one section per admission, each ward stay folds open to its facts; add / edit /
+  delete admissions and stays (UTC wall-clock pickers, care unit auto-inferred). Replaces the old flat timeline.
+- **Derivation:** anchor `icuAdmission`; rule `scope` = during ICU stay / first N h of first ICU admission
+  ([in, in+N h)) / during department X (内科=科, 病区 numbers dropped, containment match); `stayMeasure` =
+  ICU admitted (1/0), number of ICU stays, ICU LOS days (sum; NA when never in ICU; no value while an ICU stay is open
+  or when the patient has no stays). Rule editor + summaries localised; "add admission / ICU variable" on non-lab fields.
+  Template `StudyTemplates.stayVariables` (icu_admitted, icu_stay_count, icu_los_days, crp_icu_24h_max,
+  wbc_resp_first).
+- **Export:** new row levels `widePerEncounter` (one row per admission: seq, id, kind, dates, LOS, stays, ICU stays,
+  ICU days) and `widePerStay` (one row per stay: department, care unit, in/out, hours, is_icu); per-patient stays the
+  existing wide table. Fields with a rule are re-derived inside each row's interval (anchor dropped, nearest → first,
+  stay scope kept, ICU measures count ICU stays starting in the interval); other fields repeat the patient-level
+  value. README documents this.
+- **Demo:** every admission has a 呼吸科 stay; patients 1, 5, 9, 13, 17, 21 go 急诊 → 呼吸科 → ICU → 呼吸科 after the
+  index thoracentesis (CRP / WBC inside the ICU stay); patients 6, 12, 18, 24 have an earlier admission (12's with a
+  RICU stay). Separate RNG, so the Wang-score data are unchanged. Some pre-admission serum CEA samples show up as
+  `outsideStay` in QC on purpose.
+- **Not done:** extracting transfers from discharge-summary text is not built (spreadsheet import and the document-date
+  editor were added with the MIMIC alignment below).
+
+## MIMIC-IV alignment (added 2026-12-12, migration `v3_mimic_alignment`; spec ../mimic-alignment.md §3.1)
+
+- **P0-1 raw value + kind:** `labResult.valueRaw` (literal as printed) + `valueKind` (numeric / censored / ordinal /
+  qualitative / titer / text); `ResultValueParser` keeps comparator, titre (1:320) and grade (++/+++) parts.
+- **P0-2 time semantics:** precision columns (minute / hour / day / month / unknown) on lab results, events, documents,
+  encounters, transfers, specimens; `receivedAt`, `document.signedAt`; date-only legacy times back-filled as `day`.
+  Derivation honours precision (optional `excludeImpreciseTimes`); export recipes have a **prediction cut-off** by report
+  time (known-by) to avoid leakage; `fieldValue` records factTime / timeBasis / timePrecision.
+- **P0-3 specimen = report:** one parsed report = one specimen with hashed `reportNo`, priority, orderDept,
+  received/reported times; re-importing the same report is not duplicated.
+- **P0-4 item dictionary + observations:** `labItem.domain / valueType / deprecatedBy / mappingSource`; new
+  `observation` table (vitals, measurements, scores, daily drainage…) on the timeline and in stays; temperature moved
+  from the lab dictionary to observation item 910001.
+- **P0-5 outcomes:** encounter admitSource / admitType / dischargeDisposition (incl. 自动出院) / deathAt /
+  inHospitalDeath; patient deathDate / deathSource / lastKnownAliveDate; outcome QC; derivations in-hospital death,
+  discharge against advice, hospital LOS.
+- **P0-6 transfers:** ICU episodes merge contiguous ICU transfers with the gap as a rule parameter (`icuMergeGapHours`);
+  hour windows around ICU admission; transfer import from spreadsheet columns.
+- **P0-7 provenance:** unified provenance columns on every fact table; `reviewer` table, `verifiedBy` = reviewer id.
+- **P0-8 item ids:** built-in labs 900001+, observations 910001+, user items 990001+ (`ItemIDs.migrate` maps the old
+  50001… ids); optional `mimicItemId` only where mimic-code maps the same fluid + analyte.
+- **P0-9 versioned derivations:** rule `ruleKey` / `version` / `definitionText` / `reference` / hour windows /
+  `supersedes`; values stamped with rule key + version; release `metadataJSON` (app, dictionary, rules, row counts).
+- **P1-2 (partial):** `transfer.serviceDepartment` separates the responsible service from the bed unit (borrowed beds);
+  department scopes match on the service.
+- Upgrade from a v2 database tested (`testUpgradeFromV2DatabaseMigratesEverything`). Demo carries specimens,
+  observations and outcomes.
+
+## Open items (before / at the first macOS build)
+
+- App target and hosted tests never compiled under Xcode (expected round of Swift 6 / SwiftUI fixes).
+- Not built yet from mimic-alignment.md: 30/90-day mortality and admission-age derivations, Light criteria pairing,
+  P1-1 microbiology, P1-3 orders/administration, P1-4 typed diagnoses + ICD dictionary, P1-5 document versions,
+  P1-6 fact-layer snapshot hash.
+- Native review of ja / de / zh-Hant strings; real app icon; privacy/support pages; account type decision for 5.1.1(ix).
+
+## Done (P0 scope)
+
+Projects (empty / Wang-score template / bundled 补录模板 dictionary) · first-run notice with ethics acknowledgement ·
+import xlsx/csv with identifier-column detection and mapping review · field dictionary import (template JSON from
+`work/deid/field_dictionary.json`, generic JSON, REDCap CSV) · variable catalog + field page (definition, unit, coding
+table with counts, missing codes, completeness, patients lacking, derivation rule editor) · missing dashboard
+(worth = weight × gap × fillability) · admissions & ward stays (see above) · documents (Files, camera scan, demo PDFs) · extraction · review (page left with
+highlight, values right, low confidence first, accept / edit / reject / mark missing, set index event, accept all
+high-confidence, synonym learning) · QC (range, plausibility, coding, type, logic, temporal, duplicate conflicts, unit,
+low confidence) · versions + audit log · export (wide per patient / per instance / long; CSV, XLSX with codebook +
+missing sheets, REDCap dictionary + import CSV; codebook.csv/.md, README with version id + ethics ref, read_data.R,
+read_data.py, missing_report.csv, recipe.json; saved recipes with time-rule overrides; frozen-version exports;
+refill of the original Excel template) · demo mode (24 synthetic patients, 3 synthetic lab-report PDFs) · settings
+(language, reviewer, model manager, demo, privacy).
+
+## Stubbed / limited
+
+- **MedGemma:** adapter behind `COHORT_MEDGEMMA` (off). Official Swift package confirmed (LiteRT-LM v0.20.1,
+  "Early Preview"); HF repo is **gated** → user's own token or Files import. Model output is validated (known keys,
+  codes, evidence grounding) and always pending review. Not evaluated on real reports.
+- **Legacy .xls** (some hospital master tables are .xls) is not read: the app asks to save as .xlsx/.csv. The 总表 has a 3-row header —
+  the auto header detector picks one row; check the mapping screen on the real file.
+- Unlabelled personal names inside narrative text are not detectable by rules (labelled ones, ID numbers and phones are).
+- Date shifting: per-patient shift is generated and stored, but imported dates are not yet shifted automatically
+  (data that went through an external deid pipeline is already date-shifted). Apply-on-import is a P1 item.
+- Not in P0 (per proposal): Parquet, OMOP CDM, department spaces / invite codes / E2E sync, field-dictionary editor
+  UI beyond rule editing, template library, patient timeline charts. Lab dictionary LOINC filled only for unambiguous
+  serum items.
+- App icon is a clean placeholder (table glyph); zh-Hant is OpenCC s2t + fixes; ja/de are my translations — both need
+  native review. Privacy/support URLs (oioi-academy.com/cohort-atlas/…) are placeholders to publish.
+
+## Steps to TestFlight
+
+1. Create the GitHub repo; move `ci-drafts/workflows/*.yml` to `.github/workflows/`; add the 6 secrets.
+2. First CI run on `macos-26-intel`: fix compile errors in the app target until build + hosted tests are green.
+3. Developer portal: App ID `com.oioiacademy.cohortatlas` with **Data Protection (Complete)** and **Increased Memory
+   Limit** (fastlane tries to enable both). App Store Connect: create the app record (Productivity).
+4. Decide account type for 5.1.1(ix) (organisation vs. individual + non-clinical positioning); publish privacy/support pages.
+5. Device check: demo flow, real PDF text layer, OCR on 20–30 de-identified reports, iPad split view, Mac.
+6. Tag `ios-v1.0.0-b1` → fastlane `beta` → TestFlight internal only (no review submission).
+7. Optional: enable LiteRT-LM, measure on a 12 GB device, evaluate accuracy before turning the model on.
+
+## Release setup progress (2026-12-12 18:30–19:00 CST) — internal TestFlight only, no review submission
+
+- **GitHub:** private repo https://github.com/2023Anita/oioi-cohort-atlas (main pushed). Actions allowed, workflow
+  permissions read/write, 6 secrets set (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, IOS_DIST_P12_A/B, IOS_DIST_P12_PASSWORD;
+  filled from the vault, never displayed). Workflows: ci.yml, ios-testflight.yml (same p12 → b64_diag.py → LibreSSL
+  repack flow as Data Cosmos / Earth Watch, macos-26-intel), testflight-status.yml (manual ASC status / tester).
+- **Apple:** App ID com.oioiacademy.cohortatlas (portal id 2P98QSLT5D) with Data Protection = Complete + Increased
+  Memory Limit. ASC app "OiOi Cohort Atlas", **Apple ID 6846394040**, SKU oioi-cohort-atlas, primary language
+  Chinese (Simplified), category Productivity, 1.0 Prepare for Submission (nothing else filled).
+- **BLOCKED — GitHub billing:** first CI run 48964758181 did not start any job: "The job was not started because recent
+  account payments have failed or your spending limit needs to be increased". Account 2023Anita: GitHub Free, no
+  payment method, Actions budget $0 "Usage blocked", December included compute $12.00/$12.00 used (resets 2027-01-01).
+  Private repos cannot run Actions until the user adds a payment method and raises the Actions budget (public repos
+  are unaffected). Consequently: app target still never compiled, no tag, no TestFlight build.
+- **Next once Actions run:** watch ci.yml → fix compile errors → tag ios-v1.0.0-b1 → ios-testflight.yml (adds group
+  "Internal" + 524607986@qq.com) → testflight-status.yml until VALID.

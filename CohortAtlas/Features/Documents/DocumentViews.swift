@@ -1,0 +1,261 @@
+// OiOi Cohort Atlas · documents: import from Files (PDF / image), scan with the camera, or add the three
+// synthetic demo reports; assign a patient; run extraction. Text is read on the device and scrubbed of
+// identifiers before it is stored.
+
+import SwiftUI
+import UniformTypeIdentifiers
+import CohortCore
+import CohortStore
+
+struct DocumentListView: View {
+    @Environment(AppModel.self) private var model
+    @Binding var detail: DetailSelection?
+    @State private var picking = false
+    @State private var scanning = false
+    @State private var patientForImport: String?
+    @State private var choosePatient = false
+    @State private var pendingAction: PendingAction?
+    @State private var datingDocument: Document?
+
+    enum PendingAction { case files, scan }
+
+    var body: some View {
+        let docs = model.snapshot?.documents ?? []
+        List(selection: Binding<String?>(get: { if case .document(let id) = detail { id } else { nil } }, set: { detail = $0.map(DetailSelection.document) })) {
+            ForEach(docs) { d in
+                HStack(spacing: 12) {
+                    Image(systemName: d.kind == .labReport ? "testtube.2" : "doc.text").foregroundStyle(Theme.accent).frame(width: 24)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(d.fileName).font(Theme.body).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                        HStack(spacing: 6) {
+                            Text(L("docKind.\(d.kind.rawValue)")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                            Text(LF("documents.pages", d.pageCount)).font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary)
+                            if let p = d.patientId.flatMap({ model.patient($0) }) { Text(p.studyCode).font(Theme.mono(.caption)).foregroundStyle(Theme.textSecondary) }
+                        }
+                        if let date = d.documentDate {
+                            Text(LF("documents.clinicalDate.value", DayMath.iso(date, precision: d.documentDatePrecision)))
+                                .font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary)
+                        }
+                    }
+                    Spacer()
+                    if d.extractedAt == nil { Pill(text: L("documents.notExtracted"), tint: Theme.caution) }
+                    else { Image(systemName: "checkmark.circle").foregroundStyle(Theme.success) }
+                }
+                .tag(d.id)
+                .contextMenu {
+                    Button(L("documents.extract"), systemImage: "wand.and.stars") { extract(d) }
+                    Button(L("documents.setClinicalDate"), systemImage: "calendar") { datingDocument = d }
+                    Button(L("documents.delete"), systemImage: "trash", role: .destructive) {
+                        if let url = DocumentPipeline.fileURL(d) { try? FileManager.default.removeItem(at: url) }
+                        model.perform({ try $0.deleteDocument(id: d.id) })
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle(L("section.documents"))
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button(L("documents.fromFiles"), systemImage: "folder") { pendingAction = .files; choosePatient = true }
+                    if DocumentScanner.isSupported {
+                        Button(L("documents.scan"), systemImage: "doc.viewfinder") { pendingAction = .scan; choosePatient = true }
+                    }
+                    if model.project?.isDemo == true {
+                        Button(L("documents.addDemo"), systemImage: "sparkles") { addDemoReports() }
+                    }
+                    Divider()
+                    Button(L("documents.extractAll"), systemImage: "wand.and.stars") { extractAll() }
+                } label: { Image(systemName: "plus") }
+            }
+        }
+        .overlay {
+            if docs.isEmpty { EmptyStateView(symbol: "doc.text.magnifyingglass", title: L("documents.empty.title"), message: L("documents.empty.message")) }
+        }
+        .sheet(isPresented: $choosePatient) {
+            PatientPicker(selection: $patientForImport) {
+                choosePatient = false
+                switch pendingAction {
+                case .files: picking = true
+                case .scan: scanning = true
+                case nil: break
+                }
+            }
+            .appLanguage()
+            .presentationDetents([.medium, .large])
+        }
+        .sheet(item: $datingDocument) { d in
+            DocumentDateEditor(document: d).appLanguage().presentationDetents([.medium])
+        }
+        .fileImporter(isPresented: $picking, allowedContentTypes: [.pdf, .image], allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result else { return }
+            importFiles(urls)
+        }
+        .fullScreenCover(isPresented: $scanning) {
+            DocumentScanner(onFinish: { images in scanning = false; importScan(images) }, onCancel: { scanning = false })
+                .ignoresSafeArea()
+        }
+    }
+
+    private func importFiles(_ urls: [URL]) {
+        guard let pid = model.project?.id else { return }
+        let patient = patientForImport
+        model.busy = L("documents.reading")
+        Task {
+            var added = 0, redactions = 0
+            for url in urls {
+                do {
+                    let imported = try await DocumentPipeline.importFile(at: url, projectId: pid, patientId: patient)
+                    model.perform({ try $0.addDocument(imported.document, actor: model.reviewer) })
+                    added += 1; redactions += imported.redactions
+                } catch {
+                    model.errorMessage = error.localizedDescription
+                }
+            }
+            model.busy = nil
+            model.toast = LF("documents.imported", added, redactions)
+        }
+    }
+
+    private func importScan(_ images: [UIImage]) {
+        guard let pid = model.project?.id else { return }
+        let patient = patientForImport
+        model.busy = L("documents.reading")
+        Task {
+            do {
+                let imported = try await DocumentPipeline.importScan(images, projectId: pid, patientId: patient)
+                model.perform({ try $0.addDocument(imported.document, actor: model.reviewer) }, toast: LF("documents.imported", 1, imported.redactions))
+            } catch {
+                model.errorMessage = error.localizedDescription
+            }
+            model.busy = nil
+        }
+    }
+
+    private func addDemoReports() {
+        guard let s = model.snapshot else { return }
+        model.busy = L("documents.reading")
+        Task {
+            for r in DemoData.reports() {
+                let data = DemoPDF.render(r)
+                let patient = s.patients.first { $0.studyCode == Deidentifier.studyCode(prefix: "DEMO", index: r.patientIndex, width: 3) }
+                if let imported = try? await DocumentPipeline.store(pdfData: data, fileName: r.fileName, projectId: s.project.id, patientId: patient?.id) {
+                    model.perform({ try $0.addDocument(imported.document, actor: model.reviewer) })
+                }
+            }
+            model.busy = nil
+        }
+    }
+
+    private func extract(_ d: Document) { extract([d]) }
+    private func extractAll() { extract((model.snapshot?.documents ?? []).filter { $0.extractedAt == nil }) }
+
+    private func extract(_ docs: [Document]) {
+        guard let s = model.snapshot, !docs.isEmpty else { return }
+        let dictionary = model.labDictionary
+        let useModel = ModelManager.shared.enabled
+        model.busy = L("documents.extracting")
+        Task {
+            var duplicates = 0
+            for d in docs {
+                guard d.patientId != nil else { model.errorMessage = L("documents.needsPatient"); continue }
+                do {
+                    let out = try await ExtractionRunner.run(document: d, project: s, dictionary: dictionary, useModel: useModel)
+                    model.perform({ repo in
+                        let summary = try repo.saveExtraction(out, document: d, actor: model.reviewer)
+                        duplicates += summary.duplicatesSkipped
+                        _ = try repo.runDerivations(projectId: s.project.id, actor: "rule")
+                    })
+                } catch {
+                    model.errorMessage = error.localizedDescription
+                }
+            }
+            model.busy = nil
+            model.toast = duplicates > 0 ? LF("documents.extracted.duplicates", duplicates) : L("documents.extracted")
+        }
+    }
+}
+
+/// Choose which patient a document belongs to (or create a new study code).
+struct PatientPicker: View {
+    @Environment(AppModel.self) private var model
+    @Binding var selection: String?
+    var onDone: () -> Void
+    @State private var query = ""
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Button {
+                        guard let s = model.snapshot else { return }
+                        let prefix = s.project.centerCode.isEmpty ? "P" : s.project.centerCode
+                        let p = Patient(projectId: s.project.id, studyCode: Deidentifier.studyCode(prefix: prefix, index: s.patients.count + 1),
+                                        dateShiftDays: Deidentifier.dateShift(seed: Deidentifier.randomSeed()))
+                        model.perform({ try $0.addPatient(p, actor: model.reviewer) })
+                        selection = p.id
+                        onDone()
+                    } label: { Label(L("patients.add"), systemImage: "plus") }
+                }
+                Section(L("documents.forPatient")) {
+                    ForEach((model.snapshot?.patients ?? []).filter { query.isEmpty || $0.studyCode.localizedCaseInsensitiveContains(query) }) { p in
+                        Button { selection = p.id; onDone() } label: {
+                            HStack { MonoText(text: p.studyCode); Spacer(); if selection == p.id { Image(systemName: "checkmark").foregroundStyle(Theme.accent) } }
+                        }
+                    }
+                }
+            }
+            .searchable(text: $query)
+            .canvas()
+            .navigationTitle(L("documents.choosePatient"))
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
+/// Clinical date of a document (the date the note or report refers to, not the import date) and how exact it is.
+/// Facts without their own time fall back to it when they are placed into admissions and ward stays.
+struct DocumentDateEditor: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let document: Document
+    @State private var hasDate = false
+    @State private var date = Date()
+    @State private var precision: TimePrecision = .day
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text(document.fileName).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                    Toggle(L("documents.hasClinicalDate"), isOn: $hasDate)
+                    if hasDate {
+                        UTCDatePicker(title: L("documents.clinicalDate"), date: $date, dateOnly: precision >= .day)
+                        PrecisionPicker(title: L("documents.datePrecision"), precision: $precision)
+                    }
+                } footer: {
+                    Text(L("documents.clinicalDate.footer")).font(Theme.caption)
+                }
+            }
+            .canvas()
+            .navigationTitle(L("documents.setClinicalDate"))
+            .navigationBarTitleDisplayMode(.inline)
+            .onAppear {
+                hasDate = document.documentDate != nil
+                date = document.documentDate ?? DayMath.utc.startOfDay(for: Date())
+                precision = document.documentDatePrecision ?? .day
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(L("common.cancel")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L("common.save")) {
+                        let stored = hasDate ? (precision >= .day ? DayMath.utc.startOfDay(for: date) : date) : nil
+                        model.perform({ try $0.setDocumentDate(documentId: document.id, date: stored, precision: hasDate ? precision : nil,
+                                                               actor: model.reviewer) }, toast: L("documents.clinicalDate.saved"))
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+}

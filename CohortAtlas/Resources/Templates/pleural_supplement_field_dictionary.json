@@ -1,0 +1,888 @@
+{
+  "schema": "oioi-cohort-atlas/field-dictionary",
+  "version": "1.0",
+  "source": "胸腔积液研究 · 数据补录模板（合成示例）/ 字段字典 + 各页下拉校验",
+  "score_reference": "Wang et al., EBioMedicine 2020. DOI 10.1016/j.ebiom.2020.102924",
+  "tables": {
+    "case_index": {
+      "sheet_zh": "病例索引",
+      "grain": "一条筛查记录一行"
+    },
+    "score_tests": {
+      "sheet_zh": "评分检验",
+      "grain": "每条选中记录 × 5 项指标各一行"
+    },
+    "diagnosis_followup": {
+      "sheet_zh": "诊断与随访",
+      "grain": "每条选中记录一行"
+    }
+  },
+  "conventions": {
+    "relative_time": "首次合格胸穿为第 0 天、0 分钟；仅知日期时只填天数；先后无法核实填 unknown",
+    "censored_values": "报告 <0.5 时 comparator 填 <、reported_value 填 0.5",
+    "zero": "0 仅用于原报告确实为 0"
+  },
+  "fields": [
+    {
+      "table": "case_index",
+      "sheet_zh": "病例索引",
+      "field_id": "center_code",
+      "label_zh": "中心编码",
+      "type": "string",
+      "unit": null,
+      "allowed_codes": null,
+      "required": "required",
+      "required_zh": "必填",
+      "is_required": true,
+      "condition_zh": "各页使用同一编码，例如 C01 或 C02。"
+    },
+    {
+      "table": "case_index",
+      "sheet_zh": "病例索引",
+      "field_id": "source_record_id",
+      "label_zh": "原表或筛查记录编号",
+      "type": "string",
+      "unit": null,
+      "allowed_codes": null,
+      "required": "required",
+      "required_zh": "必填",
+      "is_required": true,
+      "condition_zh": "主中心录入总表 A 列原编号。第二中心使用无身份信息的筛查记录编号。中心内唯一。"
+    },
+    {
+      "table": "case_index",
+      "sheet_zh": "病例索引",
+      "field_id": "patient_key",
+      "label_zh": "院内病例键",
+      "type": "string",
+      "unit": null,
+      "allowed_codes": null,
+      "required": "required",
+      "required_zh": "必填",
+      "is_required": true,
+      "condition_zh": "患者级去标识键。同一中心同一患者重复记录使用同一键。"
+    },
+    {
+      "table": "case_index",
+      "sheet_zh": "病例索引",
+      "field_id": "eligibility",
+      "label_zh": "资格判定",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "eligible",
+        "ineligible",
+        "unknown"
+      ],
+      "required": "required",
+      "required_zh": "必填",
+      "is_required": true,
+      "condition_zh": "凡进入筛查名单均填写。保留排除与资格不明记录。"
+    },
+    {
+      "table": "case_index",
+      "sheet_zh": "病例索引",
+      "field_id": "index_selected",
+      "label_zh": "选为首次合格记录",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "yes",
+        "no"
+      ],
+      "required": "required",
+      "required_zh": "必填",
+      "is_required": true,
+      "condition_zh": "index_selected。每位患者至多一条 yes。"
+    },
+    {
+      "table": "case_index",
+      "sheet_zh": "病例索引",
+      "field_id": "exclusion_reason",
+      "label_zh": "未选／排除原因",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "重复记录",
+        "确诊后",
+        "非诊断性胸穿",
+        "不合纳入条件",
+        "时点不清",
+        "其他",
+        "未知"
+      ],
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "选择 no 或资格无法确认时填。"
+    },
+    {
+      "table": "case_index",
+      "sheet_zh": "病例索引",
+      "field_id": "thoracentesis_side",
+      "label_zh": "胸穿侧别",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "左侧",
+        "右侧",
+        "双侧同次",
+        "未知"
+      ],
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "选择 yes 时填写，可用未知。"
+    },
+    {
+      "table": "case_index",
+      "sheet_zh": "病例索引",
+      "field_id": "index_fluid_sample_code",
+      "label_zh": "索引胸水样本编码",
+      "type": "string",
+      "unit": null,
+      "allowed_codes": null,
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "有胸水样本记录时填。用院内去标识样本码关联，保持同次胸穿一致。"
+    },
+    {
+      "table": "case_index",
+      "sheet_zh": "病例索引",
+      "field_id": "thoracentesis_time_precision",
+      "label_zh": "胸穿时间精度",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "分钟明确",
+        "仅日期",
+        "未知",
+        "不适用"
+      ],
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "选择 yes 时填写。院内保留原始时间，跨中心仅回传精度和其他项目相对索引的时间。"
+    },
+    {
+      "table": "case_index",
+      "sheet_zh": "病例索引",
+      "field_id": "paired_pre_diagnosis",
+      "label_zh": "确诊前配对已核实",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "yes",
+        "no",
+        "unknown"
+      ],
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "paired_pre_diagnosis。选择 yes 时填写。只有五项均符合预设时点、血清和胸水经核实配对且确诊前可用时填 yes。证据不足填 unknown。"
+    },
+    {
+      "table": "case_index",
+      "sheet_zh": "病例索引",
+      "field_id": "age_years",
+      "label_zh": "年龄（岁）",
+      "type": "integer",
+      "unit": "岁",
+      "allowed_codes": null,
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "选择 yes 时填写可核实年龄，缺失留空并说明。"
+    },
+    {
+      "table": "case_index",
+      "sheet_zh": "病例索引",
+      "field_id": "sex",
+      "label_zh": "性别",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "男",
+        "女",
+        "其他",
+        "未知"
+      ],
+      "required": "recommended",
+      "required_zh": "建议",
+      "is_required": false,
+      "condition_zh": "填写院内可用分类。"
+    },
+    {
+      "table": "case_index",
+      "sheet_zh": "病例索引",
+      "field_id": "prior_malignancy",
+      "label_zh": "既往恶性肿瘤史",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "yes",
+        "no",
+        "unknown"
+      ],
+      "required": "recommended",
+      "required_zh": "建议",
+      "is_required": false,
+      "condition_zh": "指索引胸穿前已知肿瘤史。"
+    },
+    {
+      "table": "case_index",
+      "sheet_zh": "病例索引",
+      "field_id": "note_deid",
+      "label_zh": "说明（去标识）",
+      "type": "string",
+      "unit": null,
+      "allowed_codes": null,
+      "required": "recommended",
+      "required_zh": "建议",
+      "is_required": false,
+      "condition_zh": "只填标准化补充原因。"
+    },
+    {
+      "table": "score_tests",
+      "sheet_zh": "评分检验",
+      "field_id": "center_code",
+      "label_zh": "中心编码",
+      "type": "string",
+      "unit": null,
+      "allowed_codes": null,
+      "required": "required",
+      "required_zh": "必填",
+      "is_required": true,
+      "condition_zh": "与病例索引一致。"
+    },
+    {
+      "table": "score_tests",
+      "sheet_zh": "评分检验",
+      "field_id": "source_record_id",
+      "label_zh": "原表或筛查记录编号",
+      "type": "string",
+      "unit": null,
+      "allowed_codes": null,
+      "required": "required",
+      "required_zh": "必填",
+      "is_required": true,
+      "condition_zh": "与选中的病例索引记录完全一致。"
+    },
+    {
+      "table": "score_tests",
+      "sheet_zh": "评分检验",
+      "field_id": "test_item",
+      "label_zh": "指标",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "体温",
+        "血沉",
+        "胸水 ADA",
+        "胸水 CEA",
+        "血清 CEA"
+      ],
+      "required": "required",
+      "required_zh": "必填",
+      "is_required": true,
+      "condition_zh": "每位选中的患者五项各填一行，缺项也填状态。"
+    },
+    {
+      "table": "score_tests",
+      "sheet_zh": "评分检验",
+      "field_id": "result_status",
+      "label_zh": "结果状态",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "有报告",
+        "未开检或未测",
+        "已开检无报告",
+        "报告不可核实",
+        "未知"
+      ],
+      "required": "required",
+      "required_zh": "必填",
+      "is_required": true,
+      "condition_zh": "结果状态必填。结果虽存在但晚回报时仍填有报告，并保留时间。"
+    },
+    {
+      "table": "score_tests",
+      "sheet_zh": "评分检验",
+      "field_id": "specimen",
+      "label_zh": "实测标本",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "胸水",
+        "血清",
+        "血液（血沉）",
+        "体温测量",
+        "其他",
+        "未知"
+      ],
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "有报告时填写原始标本。体温用体温测量，血沉用血液（血沉）。"
+    },
+    {
+      "table": "score_tests",
+      "sheet_zh": "评分检验",
+      "field_id": "comparator",
+      "label_zh": "原报告比较符",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "=",
+        "<",
+        "≤",
+        ">",
+        "≥"
+      ],
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "有数值报告时填。原报告无符号时选 =。"
+    },
+    {
+      "table": "score_tests",
+      "sheet_zh": "评分检验",
+      "field_id": "reported_value",
+      "label_zh": "原报告数值",
+      "type": "number",
+      "unit": "见 reported_unit（原报告单位，如 ℃、mm/h、U/L、ng/mL）",
+      "allowed_codes": null,
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "有数值报告时填实测值或带比较符的报告界限。"
+    },
+    {
+      "table": "score_tests",
+      "sheet_zh": "评分检验",
+      "field_id": "reported_unit",
+      "label_zh": "原报告单位",
+      "type": "string",
+      "unit": null,
+      "allowed_codes": null,
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "有报告时逐项写实际单位。常见单位为 ℃、mm/h、U/L、ng/mL。"
+    },
+    {
+      "table": "score_tests",
+      "sheet_zh": "评分检验",
+      "field_id": "sample_rel_day",
+      "label_zh": "采样／测量相对日",
+      "type": "integer",
+      "unit": "day（相对首次合格胸穿，第0天）",
+      "allowed_codes": null,
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "有可核实采样或测量日期时填相对日，胸穿日期为 0。"
+    },
+    {
+      "table": "score_tests",
+      "sheet_zh": "评分检验",
+      "field_id": "sample_rel_min",
+      "label_zh": "采样／测量相对分钟",
+      "type": "integer",
+      "unit": "min（相对首次合格胸穿，可正可负）",
+      "allowed_codes": null,
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "起止均有时分时填，从胸穿起可正可负。"
+    },
+    {
+      "table": "score_tests",
+      "sheet_zh": "评分检验",
+      "field_id": "sample_time_precision",
+      "label_zh": "采样／测量精度",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "分钟明确",
+        "仅日期",
+        "未知",
+        "不适用"
+      ],
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "有报告时逐项标记分钟明确、仅日期或未知。"
+    },
+    {
+      "table": "score_tests",
+      "sheet_zh": "评分检验",
+      "field_id": "result_available_rel_day",
+      "label_zh": "结果可用相对日",
+      "type": "integer",
+      "unit": "day（相对首次合格胸穿，第0天）",
+      "allowed_codes": null,
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "知道报告签发或临床可见日期时填。体温用实际记录可见时间。"
+    },
+    {
+      "table": "score_tests",
+      "sheet_zh": "评分检验",
+      "field_id": "result_available_rel_min",
+      "label_zh": "结果可用相对分钟",
+      "type": "integer",
+      "unit": "min（相对首次合格胸穿，可正可负）",
+      "allowed_codes": null,
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "起止均有时分时填，从胸穿起可正可负。"
+    },
+    {
+      "table": "score_tests",
+      "sheet_zh": "评分检验",
+      "field_id": "result_available_precision",
+      "label_zh": "结果可用时间精度",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "分钟明确",
+        "仅日期",
+        "未知",
+        "不适用"
+      ],
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "有报告时填写，无法查实填未知。"
+    },
+    {
+      "table": "score_tests",
+      "sheet_zh": "评分检验",
+      "field_id": "sample_code_deid",
+      "label_zh": "去标识样本编码",
+      "type": "string",
+      "unit": null,
+      "allowed_codes": null,
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "胸水或血清 CEA 有可回溯标本时填；胸水若属于索引胸穿，应与病例索引对应。"
+    },
+    {
+      "table": "score_tests",
+      "sheet_zh": "评分检验",
+      "field_id": "cea_pair_status",
+      "label_zh": "CEA 样本配对状态",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "yes",
+        "no",
+        "unknown"
+      ],
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "两项 CEA 各填。仅院方核实为同一诊断事件且满足预先约定时窗时填 yes。"
+    },
+    {
+      "table": "score_tests",
+      "sheet_zh": "评分检验",
+      "field_id": "cea_pair_code",
+      "label_zh": "CEA 配对编码",
+      "type": "string",
+      "unit": null,
+      "allowed_codes": null,
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "配对状态 yes 时必填。两项 CEA 使用同一个去标识配对编码。"
+    },
+    {
+      "table": "score_tests",
+      "sheet_zh": "评分检验",
+      "field_id": "applicable_at_index",
+      "label_zh": "报告适用于索引时点",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "yes",
+        "no",
+        "unknown"
+      ],
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "有报告时填。可核实在指定决策时点可用且在确诊前填 yes；不满足填 no；证据不足填 unknown。"
+    },
+    {
+      "table": "score_tests",
+      "sheet_zh": "评分检验",
+      "field_id": "unverifiable_reason",
+      "label_zh": "无法核实或不适用原因",
+      "type": "string",
+      "unit": null,
+      "allowed_codes": null,
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "缺值、超窗、配对未确认、晚回报或单位无法核实时，填去标识原因。"
+    },
+    {
+      "table": "diagnosis_followup",
+      "sheet_zh": "诊断与随访",
+      "field_id": "center_code",
+      "label_zh": "中心编码",
+      "type": "string",
+      "unit": null,
+      "allowed_codes": null,
+      "required": "required",
+      "required_zh": "必填",
+      "is_required": true,
+      "condition_zh": "与病例索引一致。"
+    },
+    {
+      "table": "diagnosis_followup",
+      "sheet_zh": "诊断与随访",
+      "field_id": "source_record_id",
+      "label_zh": "原表或筛查记录编号",
+      "type": "string",
+      "unit": null,
+      "allowed_codes": null,
+      "required": "required",
+      "required_zh": "必填",
+      "is_required": true,
+      "condition_zh": "与选中的病例索引记录一致。"
+    },
+    {
+      "table": "diagnosis_followup",
+      "sheet_zh": "诊断与随访",
+      "field_id": "final_label",
+      "label_zh": "最终裁定",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "malignant",
+        "nonmalignant",
+        "indeterminate"
+      ],
+      "required": "required",
+      "required_zh": "必填",
+      "is_required": true,
+      "condition_zh": "final_label。证据不足用 indeterminate。"
+    },
+    {
+      "table": "diagnosis_followup",
+      "sheet_zh": "诊断与随访",
+      "field_id": "primary_evidence",
+      "label_zh": "主要诊断依据",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "胸水细胞学",
+        "胸膜组织病理",
+        "胸外组织及临床证据",
+        "非恶性特异证据",
+        "临床及随访",
+        "其他",
+        "证据不足"
+      ],
+      "required": "required",
+      "required_zh": "必填",
+      "is_required": true,
+      "condition_zh": "填实际采用的主要依据，区分胸膜与胸外取材。"
+    },
+    {
+      "table": "diagnosis_followup",
+      "sheet_zh": "诊断与随访",
+      "field_id": "index_cytology_result",
+      "label_zh": "索引细胞学结果",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "恶性阳性",
+        "阴性",
+        "可疑或非典型",
+        "标本不足",
+        "未做",
+        "未知"
+      ],
+      "required": "required",
+      "required_zh": "必填",
+      "is_required": true,
+      "condition_zh": "首次合格胸穿对应的细胞学结果。"
+    },
+    {
+      "table": "diagnosis_followup",
+      "sheet_zh": "诊断与随访",
+      "field_id": "cytology_adequacy",
+      "label_zh": "细胞学标本充分性",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "充分",
+        "不足",
+        "未知"
+      ],
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "有细胞学检查记录时填。"
+    },
+    {
+      "table": "diagnosis_followup",
+      "sheet_zh": "诊断与随访",
+      "field_id": "first_cytology_rel_day",
+      "label_zh": "首次细胞学报告相对日",
+      "type": "integer",
+      "unit": "day（相对首次合格胸穿，第0天）",
+      "allowed_codes": null,
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "已做且知道报告日期时填。"
+    },
+    {
+      "table": "diagnosis_followup",
+      "sheet_zh": "诊断与随访",
+      "field_id": "first_cytology_rel_min",
+      "label_zh": "首次细胞学报告相对分钟",
+      "type": "integer",
+      "unit": "min（相对首次合格胸穿，可正可负）",
+      "allowed_codes": null,
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "报告与胸穿均有时分时填。"
+    },
+    {
+      "table": "diagnosis_followup",
+      "sheet_zh": "诊断与随访",
+      "field_id": "subsequent_cytology_result",
+      "label_zh": "后续胸水细胞学结果",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "恶性阳性",
+        "阴性",
+        "可疑或非典型",
+        "标本不足",
+        "未做",
+        "未知"
+      ],
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "首检阴性、可疑、标本不足或未做者回查，未做或未知亦填写；如有多次，记录最先明确恶性的结果，否则记录末次结果。"
+    },
+    {
+      "table": "diagnosis_followup",
+      "sheet_zh": "诊断与随访",
+      "field_id": "subsequent_pathology_result",
+      "label_zh": "后续病理结果",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "恶性阳性",
+        "阴性",
+        "可疑或非典型",
+        "标本不足",
+        "未做",
+        "未知"
+      ],
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "首检未明确病因者回查。无病理填未做，无法查实填未知。"
+    },
+    {
+      "table": "diagnosis_followup",
+      "sheet_zh": "诊断与随访",
+      "field_id": "pathology_specimen_type",
+      "label_zh": "病理取材类型",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "胸膜活检",
+        "胸腔镜胸膜组织",
+        "胸外组织",
+        "其他",
+        "未知"
+      ],
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "有病理结果时填主要判定用标本。"
+    },
+    {
+      "table": "diagnosis_followup",
+      "sheet_zh": "诊断与随访",
+      "field_id": "pathology_report_rel_day",
+      "label_zh": "病理报告相对日",
+      "type": "integer",
+      "unit": "day（相对首次合格胸穿，第0天）",
+      "allowed_codes": null,
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "病理结果已知且可核实报告日期时填。"
+    },
+    {
+      "table": "diagnosis_followup",
+      "sheet_zh": "诊断与随访",
+      "field_id": "first_malignancy_rel_day",
+      "label_zh": "首次明确恶性相对日",
+      "type": "integer",
+      "unit": "day（相对首次合格胸穿，第0天）",
+      "allowed_codes": null,
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "裁定恶性且知道首份明确恶性证据可用日期时填。"
+    },
+    {
+      "table": "diagnosis_followup",
+      "sheet_zh": "诊断与随访",
+      "field_id": "first_malignancy_rel_min",
+      "label_zh": "首次明确恶性相对分钟",
+      "type": "integer",
+      "unit": "min（相对首次合格胸穿，可正可负）",
+      "allowed_codes": null,
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "裁定恶性且可核实首份明确证据和胸穿时分时填。"
+    },
+    {
+      "table": "diagnosis_followup",
+      "sheet_zh": "诊断与随访",
+      "field_id": "final_label_rel_day",
+      "label_zh": "最终裁定相对日",
+      "type": "integer",
+      "unit": "day（相对首次合格胸穿，第0天）",
+      "allowed_codes": null,
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "可回查最终裁定日期时填，可与首次明确恶性不同。"
+    },
+    {
+      "table": "diagnosis_followup",
+      "sheet_zh": "诊断与随访",
+      "field_id": "malignancy_type",
+      "label_zh": "恶性肿瘤类型",
+      "type": "string",
+      "unit": null,
+      "allowed_codes": null,
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "裁定恶性且亚型可核实则填简短分类，如肺腺癌。"
+    },
+    {
+      "table": "diagnosis_followup",
+      "sheet_zh": "诊断与随访",
+      "field_id": "nonmalignant_cause",
+      "label_zh": "非恶性病因",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "结核性胸膜炎",
+        "肺炎旁积液或脓胸",
+        "心衰",
+        "肝性",
+        "其他明确病因",
+        "病因不详"
+      ],
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "裁定非恶性时填写。"
+    },
+    {
+      "table": "diagnosis_followup",
+      "sheet_zh": "诊断与随访",
+      "field_id": "last_followup_rel_day",
+      "label_zh": "末次随访相对日",
+      "type": "integer",
+      "unit": "day（相对首次合格胸穿，第0天）",
+      "allowed_codes": null,
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "凡主要依据随访或初次检查未定，回查可核实的末次有效随访。"
+    },
+    {
+      "table": "diagnosis_followup",
+      "sheet_zh": "诊断与随访",
+      "field_id": "followup_status",
+      "label_zh": "随访状态",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "积液消退",
+        "持续或复发",
+        "后续确诊恶性",
+        "失访",
+        "未随访",
+        "未知"
+      ],
+      "required": "conditional",
+      "required_zh": "条件必填",
+      "is_required": false,
+      "condition_zh": "凡主要依据随访或初次检查未定时填写。"
+    },
+    {
+      "table": "diagnosis_followup",
+      "sheet_zh": "诊断与随访",
+      "field_id": "score_used_in_adjudication",
+      "label_zh": "使用评分指标裁定病因",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "yes",
+        "no",
+        "unknown"
+      ],
+      "required": "required",
+      "required_zh": "必填",
+      "is_required": true,
+      "condition_zh": "若 CEA、ADA 等评分输入被用作最终病因判定依据，填 yes。"
+    },
+    {
+      "table": "diagnosis_followup",
+      "sheet_zh": "诊断与随访",
+      "field_id": "mixed_etiology",
+      "label_zh": "混合病因",
+      "type": "enum",
+      "unit": null,
+      "allowed_codes": [
+        "yes",
+        "no",
+        "unknown"
+      ],
+      "required": "recommended",
+      "required_zh": "建议",
+      "is_required": false,
+      "condition_zh": "已知同时存在不同病因时填 yes。"
+    },
+    {
+      "table": "diagnosis_followup",
+      "sheet_zh": "诊断与随访",
+      "field_id": "adjudication_code",
+      "label_zh": "裁定补充（编码）",
+      "type": "string",
+      "unit": null,
+      "allowed_codes": null,
+      "required": "recommended",
+      "required_zh": "建议",
+      "is_required": false,
+      "condition_zh": "可填写既定裁定原因码，不复制报告或病历原文。"
+    }
+  ]
+}

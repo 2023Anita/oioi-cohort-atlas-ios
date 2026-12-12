@@ -1,0 +1,204 @@
+// OiOi Cohort Atlas · navigation.
+// iPad / Mac: NavigationSplitView with three columns — projects & sections → list for the section
+// (patients, fields, documents, review queue …) → detail. iPhone collapses the same structure into a stack.
+
+import SwiftUI
+import CohortCore
+
+enum DetailSelection: Hashable {
+    case patient(String)
+    case field(String)
+    case document(String)
+}
+
+struct RootView: View {
+    @Environment(AppModel.self) private var model
+    @State private var detail: DetailSelection?
+    @State private var columns: NavigationSplitViewVisibility = .all
+    @State private var showSettings = false
+    @State private var showNewProject = false
+    @State private var showIntro = false
+
+    var body: some View {
+        NavigationSplitView(columnVisibility: $columns) {
+            Sidebar(showSettings: $showSettings, showNewProject: $showNewProject)
+                .navigationSplitViewColumnWidth(min: 240, ideal: 270, max: 320)
+        } content: {
+            SectionContent(detail: $detail, columns: $columns)
+                .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 520)
+        } detail: {
+            NavigationStack {
+                DetailRouter(selection: detail)
+            }
+        }
+        .navigationSplitViewStyle(.balanced)
+        .onChange(of: model.section) { _, _ in detail = nil }
+        .onChange(of: model.selectedProjectId) { _, _ in detail = nil }
+        .sheet(isPresented: $showSettings) { SettingsView().appLanguage() }
+        .sheet(isPresented: $showNewProject) { NewProjectSheet().appLanguage() }
+        .sheet(isPresented: $showIntro) { FirstRunView { showIntro = false }.appLanguage().interactiveDismissDisabled() }
+        .alert(L("common.error"), isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
+            Button(L("common.ok"), role: .cancel) { model.errorMessage = nil }
+        } message: {
+            Text(model.errorMessage ?? "")
+        }
+        .overlay(alignment: .bottom) { ToastView() }
+        .overlay { if let busy = model.busy { BusyOverlay(text: busy) } }
+        .onAppear { if !model.hasSeenIntro { showIntro = true } }
+    }
+}
+
+struct Sidebar: View {
+    @Environment(AppModel.self) private var model
+    @Binding var showSettings: Bool
+    @Binding var showNewProject: Bool
+
+    var body: some View {
+        List(selection: Binding(get: { model.section }, set: { model.section = $0 })) {
+            Section {
+                ForEach(model.projects) { p in
+                    Button {
+                        model.select(p.id)
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: p.isDemo ? "sparkles.rectangle.stack" : "folder")
+                                .foregroundStyle(p.id == model.selectedProjectId ? Theme.accent : Theme.textTertiary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(p.name).font(Theme.body.weight(p.id == model.selectedProjectId ? .semibold : .regular))
+                                    .foregroundStyle(Theme.textPrimary).lineLimit(2)
+                                if p.isDemo { Text(L("projects.demoBadge")).font(Theme.caption).foregroundStyle(Theme.textTertiary) }
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu {
+                        Button(L("projects.delete"), systemImage: "trash", role: .destructive) {
+                            model.perform({ try $0.deleteProject(id: p.id) })
+                            if model.selectedProjectId == p.id { model.select(model.projects.first?.id) }
+                        }
+                    }
+                }
+                Button { showNewProject = true } label: {
+                    Label(L("projects.new"), systemImage: "plus").font(Theme.body)
+                }
+                .foregroundStyle(Theme.accent)
+            } header: {
+                Overline(text: L("projects.title"))
+            }
+
+            if model.snapshot != nil {
+                Section {
+                    ForEach(ProjectSection.allCases) { s in
+                        NavigationLink(value: s) {
+                            HStack {
+                                Label(s.title, systemImage: s.symbol).font(Theme.body)
+                                Spacer()
+                                badge(for: s)
+                            }
+                        }
+                    }
+                } header: {
+                    Overline(text: model.project?.name ?? "")
+                }
+            }
+        }
+        .listStyle(.sidebar)
+        .navigationTitle(L("app.name"))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                    .accessibilityLabel(L("settings.title"))
+            }
+        }
+    }
+
+    @ViewBuilder private func badge(for s: ProjectSection) -> some View {
+        switch s {
+        case .review:
+            let n = model.pendingLabs.count + model.pendingEvents.count
+            if n > 0 { Text("\(n)").font(Theme.mono(.caption)).foregroundStyle(Theme.caution) }
+        case .qc:
+            let n = model.qcIssues.filter { $0.severity == .error }.count
+            if n > 0 { Text("\(n)").font(Theme.mono(.caption)).foregroundStyle(Theme.critical) }
+        default:
+            EmptyView()
+        }
+    }
+}
+
+/// Middle column: the page or list of the chosen section.
+struct SectionContent: View {
+    @Environment(AppModel.self) private var model
+    @Binding var detail: DetailSelection?
+    @Binding var columns: NavigationSplitViewVisibility
+
+    var body: some View {
+        Group {
+            if model.snapshot == nil {
+                EmptyStateView(symbol: "folder.badge.plus", title: L("projects.empty.title"), message: L("projects.empty.message"))
+            } else {
+                switch model.section ?? .overview {
+                case .overview: OverviewView()
+                case .patients: PatientListView(detail: $detail)
+                case .fields: FieldCatalogView(detail: $detail)
+                case .missing: MissingDashboardView(detail: $detail)
+                case .documents: DocumentListView(detail: $detail)
+                case .review: ReviewQueueView(detail: $detail, columns: $columns)
+                case .qc: QCView(detail: $detail)
+                case .versions: VersionsView()
+                case .export: ExportView()
+                }
+            }
+        }
+        .canvas()
+    }
+}
+
+struct DetailRouter: View {
+    let selection: DetailSelection?
+    var body: some View {
+        switch selection {
+        case .patient(let id): PatientDetailView(patientId: id)
+        case .field(let key): FieldDetailView(fieldKey: key)
+        case .document(let id): ReviewWorkspace(documentId: id)
+        case nil:
+            EmptyStateView(symbol: "rectangle.on.rectangle", title: L("detail.empty.title"), message: L("detail.empty.message"))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.canvas.ignoresSafeArea())
+        }
+    }
+}
+
+struct ToastView: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        if let t = model.toast {
+            Text(t)
+                .font(Theme.body)
+                .lineLimit(2)
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .barSurface()
+                .padding(.bottom, 24)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .task(id: t) {
+                    try? await Task.sleep(for: .seconds(2.4))
+                    withAnimation { model.toast = nil }
+                }
+        }
+    }
+}
+
+struct BusyOverlay: View {
+    let text: String
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.15).ignoresSafeArea()
+            VStack(spacing: 12) {
+                ProgressView()
+                Text(text).font(Theme.body).foregroundStyle(Theme.textPrimary).multilineTextAlignment(.center)
+            }
+            .padding(24)
+            .barSurface()
+        }
+    }
+}
