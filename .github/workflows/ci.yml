@@ -49,6 +49,15 @@ jobs:
         run: brew install xcodegen
       - name: Generate project
         run: xcodegen generate
+      - name: Resolve Swift packages (retry; runner SwiftPM cache is flaky)
+        run: |
+          for i in 1 2 3; do
+            rm -rf ~/Library/Caches/org.swift.swiftpm/repositories
+            xcodebuild -resolvePackageDependencies -project CohortAtlas.xcodeproj -scheme CohortAtlas \
+              -clonedSourcePackagesDirPath build/SourcePackages -scmProvider system && exit 0
+            echo "resolve attempt $i failed"; rm -rf build/SourcePackages; sleep 15
+          done
+          exit 1
       - name: Build + hosted tests (simulator, no signing)
         run: |
           set -o pipefail
@@ -57,7 +66,7 @@ jobs:
           xcodebuild test \
             -project CohortAtlas.xcodeproj -scheme CohortAtlas -configuration Debug \
             -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
-            -derivedDataPath build/DerivedData \
+            -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             2>&1 | tee build/logs/xcodebuild.log
       - name: iPad build (simulator)
@@ -65,6 +74,7 @@ jobs:
           set -o pipefail
           xcodebuild build -project CohortAtlas.xcodeproj -scheme CohortAtlas -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/DerivedData \
+            -clonedSourcePackagesDirPath build/SourcePackages \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tail -n 20
       - name: Show compiler errors
         if: failure()

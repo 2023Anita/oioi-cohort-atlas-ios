@@ -65,6 +65,7 @@ platform :ios do
     build_app(
       project: PROJECT, scheme: SCHEME, configuration: "Release", clean: true,
       output_directory: "build/export", buildlog_path: "build/logs", export_method: "app-store",
+      cloned_source_packages_path: "build/SourcePackages",
       xcargs: "CURRENT_PROJECT_VERSION=#{ENV.fetch('GITHUB_RUN_NUMBER', '1')} DEVELOPMENT_TEAM=#{TEAM_ID}",
       export_options: { method: "app-store", signingStyle: "manual", teamID: TEAM_ID,
                         provisioningProfiles: { APP_ID => PROFILE_NAME }, uploadSymbols: true }

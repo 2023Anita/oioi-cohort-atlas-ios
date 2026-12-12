@@ -64,6 +64,15 @@ jobs:
         run: python3 tools/build_strings.py --check
       - name: Generate project
         run: xcodegen generate
+      - name: Resolve Swift packages (retry; runner SwiftPM cache is flaky)
+        run: |
+          for i in 1 2 3; do
+            rm -rf ~/Library/Caches/org.swift.swiftpm/repositories
+            xcodebuild -resolvePackageDependencies -project CohortAtlas.xcodeproj -scheme CohortAtlas \
+              -clonedSourcePackagesDirPath build/SourcePackages -scmProvider system && exit 0
+            echo "resolve attempt $i failed"; rm -rf build/SourcePackages; sleep 15
+          done
+          exit 1
       - name: Sign, archive and upload to TestFlight (no review submission)
         run: fastlane ios beta
       - name: Remove certificate

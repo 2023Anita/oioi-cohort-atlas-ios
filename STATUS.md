@@ -165,19 +165,22 @@ refill of the original Excel template) · demo mode (24 synthetic patients, 3 sy
 6. Tag `ios-v1.0.0-b1` → fastlane `beta` → TestFlight internal only (no review submission).
 7. Optional: enable LiteRT-LM, measure on a 12 GB device, evaluate accuracy before turning the model on.
 
-## Release setup progress (2026-12-12 18:30–19:00 CST) — internal TestFlight only, no review submission
+## Release setup progress — internal TestFlight only, no review submission
 
-- **GitHub:** private repo https://github.com/2023Anita/oioi-cohort-atlas (main pushed). Actions allowed, workflow
-  permissions read/write, 6 secrets set (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, IOS_DIST_P12_A/B, IOS_DIST_P12_PASSWORD;
-  filled from the vault, never displayed). Workflows: ci.yml, ios-testflight.yml (same p12 → b64_diag.py → LibreSSL
-  repack flow as Data Cosmos / Earth Watch, macos-26-intel), testflight-status.yml (manual ASC status / tester).
+- **GitHub (current):** PUBLIC repo https://github.com/2023Anita/oioi-cohort-atlas-ios (created 2026-12-12 ~19:30 CST so
+  Actions run free). History starts from one clean commit (660d455); everything in it is synthetic. Actions allowed,
+  workflow permissions read/write, 6 secrets (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, IOS_DIST_P12_A/B,
+  IOS_DIST_P12_PASSWORD; filled from the vault, never displayed). Local remote `origin` = this repo.
+- **Old private repo** https://github.com/2023Anita/oioi-cohort-atlas (local remote `old-private`): left as is, main
+  force-pushed to the same clean commit, but GitHub still serves the replaced commits by SHA (3426cfd / fceeae7 /
+  d270cef contained the original hospital supplement template). Keep it private; archive or delete it once the user
+  decides. Never make it public.
+- **Scrub before publishing (2026-12-12):** supplement template fixture rewritten in place (institution name, real
+  master-table column letters/headers and the centre example removed; sheets, inline strings, header/hint rows and 8
+  drop-down validations kept); field dictionary JSON (bundled + fixture) generic; centre example `CS` → `C01` in strings
+  and tests; synthetic master table and the scrub test use ID numbers with the non-existent region 999999 (valid
+  checksum); no hospital names, real IDs or phone numbers anywhere (fixtures unzipped and grepped). LICENSE (MIT, code)
+  + ART_LICENSE.md (icon, OiOi marks and capybara reserved; all data synthetic).
 - **Apple:** App ID com.oioiacademy.cohortatlas (portal id 2P98QSLT5D) with Data Protection = Complete + Increased
   Memory Limit. ASC app "OiOi Cohort Atlas", **Apple ID 6846394040**, SKU oioi-cohort-atlas, primary language
   Chinese (Simplified), category Productivity, 1.0 Prepare for Submission (nothing else filled).
-- **BLOCKED — GitHub billing:** first CI run 48964758181 did not start any job: "The job was not started because recent
-  account payments have failed or your spending limit needs to be increased". Account 2023Anita: GitHub Free, no
-  payment method, Actions budget $0 "Usage blocked", December included compute $12.00/$12.00 used (resets 2027-01-01).
-  Private repos cannot run Actions until the user adds a payment method and raises the Actions budget (public repos
-  are unaffected). Consequently: app target still never compiled, no tag, no TestFlight build.
-- **Next once Actions run:** watch ci.yml → fix compile errors → tag ios-v1.0.0-b1 → ios-testflight.yml (adds group
-  "Internal" + 524607986@qq.com) → testflight-status.yml until VALID.
