@@ -98,7 +98,7 @@ T = {
     "patients.add.message": ("将自动分配下一个研究编号，不填写任何身份信息。", "The next study code is assigned automatically; no identifying information is entered.", "次の研究 ID が自動で割り当てられ、個人を特定する情報は入力しません。", "Die nächste Studien-ID wird automatisch vergeben; keine identifizierenden Angaben."),
     "patients.empty.title": ("还没有患者", "No patients yet", "患者がいません", "Noch keine Patienten"),
     "patients.empty.message": ("导入已有表格，或在上传文档时新建研究编号。", "Import an existing table, or create study codes while adding documents.", "既存の表を取り込むか、文書追加時に研究 ID を作成してください。", "Importieren Sie eine Tabelle oder legen Sie Studien-IDs beim Hinzufügen von Dokumenten an."),
-    "patients.birthYear": ("%lld 年生", "born %lld", "%lld 年生まれ", "geb. %lld"),
+    "patients.birthYear": ("%@ 年生", "born %@", "%@ 年生まれ", "geb. %@"),
     "patients.recordId": ("原表 %@", "source row %@", "元表 %@", "Quellzeile %@"),
     "patients.studyCode": ("研究编号", "Study code", "研究 ID", "Studien-ID"),
     "patients.sex": ("性别", "Sex", "性別", "Geschlecht"),

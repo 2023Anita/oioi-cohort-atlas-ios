@@ -304,7 +304,7 @@
  "overview.workflow": "工作流程",
  "patients.add": "新增患者",
  "patients.add.message": "將自動分配下一個研究編號，不填寫任何身份資訊。",
- "patients.birthYear": "%lld 年生",
+ "patients.birthYear": "%@ 年生",
  "patients.birthYearLabel": "出生年份",
  "patients.dateShift": "日期",
  "patients.dateShift.value": "已按患者平移（間隔準確）",

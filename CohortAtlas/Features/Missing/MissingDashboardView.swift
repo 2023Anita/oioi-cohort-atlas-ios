@@ -50,7 +50,7 @@ struct MissingDashboardView: View {
     private func row(_ st: FieldMissingStat) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Text("F\(st.fieldNumber)").font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary)
+                Text(verbatim: "F\(st.fieldNumber)").font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary)
                 Text(model.field(st.fieldKey)?.displayLabel ?? st.label).font(Theme.body).foregroundStyle(Theme.textPrimary).lineLimit(2)
                 Spacer()
                 Text(L("requirement.\(st.requirement.rawValue)")).font(Theme.caption).foregroundStyle(Theme.textSecondary)

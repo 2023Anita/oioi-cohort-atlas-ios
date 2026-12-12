@@ -10682,31 +10682,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "geb. %lld"
+            "value": "geb. %@"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "born %lld"
+            "value": "born %@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 年生まれ"
+            "value": "%@ 年生まれ"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 年生"
+            "value": "%@ 年生"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 年生"
+            "value": "%@ 年生"
           }
         }
       }
