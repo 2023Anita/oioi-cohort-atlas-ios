@@ -55,6 +55,7 @@ public struct FieldAccuracy: Sendable, Hashable, Identifiable {
     public var id: String { key }
     public var key: String
     public var exact = 0, corrected = 0, missed = 0, added = 0
+    public init(key: String) { self.key = key }
     public var total: Int { exact + corrected + missed + added }
     /// Share of reference values the engine got exactly right (exact / (exact + corrected + missed)).
     public var recall: Double? { let d = exact + corrected + missed; return d == 0 ? nil : Double(exact) / Double(d) }
