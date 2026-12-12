@@ -113,7 +113,7 @@ struct ReviewWorkspace: View {
         }
     }
 
-    @ViewBuilder private func facts(doc: Document, specimens: [Specimen], labs: [LabResult], observations: [Observation],
+    @ViewBuilder private func facts(doc: Document, specimens: [Specimen], labs: [LabResult], observations: [ClinicalObservation],
                                     events: [ClinicalEvent], values: [FieldValue]) -> some View {
         List {
             Section(L("review.document")) {
@@ -220,7 +220,7 @@ struct ReviewWorkspace: View {
         }
     }
 
-    private func observationRow(_ o: Observation) -> some View {
+    private func observationRow(_ o: ClinicalObservation) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             ObservationRow(observation: o)
             if o.reviewStatus == .pending {

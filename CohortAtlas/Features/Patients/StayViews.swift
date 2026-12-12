@@ -441,7 +441,7 @@ struct PatientOutcomeEditor: View {
 struct PatientObservationSection: View {
     @Environment(AppModel.self) private var model
     let patient: Patient
-    @State private var editing: Observation?
+    @State private var editing: ClinicalObservation?
 
     var body: some View {
         let obs = (model.snapshot?.observations ?? []).filter { $0.patientId == patient.id }
@@ -452,7 +452,7 @@ struct PatientObservationSection: View {
                 Button { editing = o } label: { ObservationRow(observation: o) }.buttonStyle(.plain)
             }
             Button {
-                editing = Observation(patientId: patient.id, itemId: model.labDictionary.observationItems.first?.id ?? ItemIDs.temperature,
+                editing = ClinicalObservation(patientId: patient.id, itemId: model.labDictionary.observationItems.first?.id ?? ItemIDs.temperature,
                                       observedAt: Date(), method: .manual, reviewStatus: .accepted)
             } label: { Label(L("observations.add"), systemImage: "plus.circle") }
         } header: {
@@ -467,7 +467,7 @@ struct PatientObservationSection: View {
 
 struct ObservationRow: View {
     @Environment(AppModel.self) private var model
-    let observation: Observation
+    let observation: ClinicalObservation
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(observation.observedAt.map { DayMath.iso($0, time: observation.timePrecision <= .hour) } ?? "—")
@@ -489,7 +489,7 @@ struct ObservationRow: View {
 struct ObservationEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State var observation: Observation
+    @State var observation: ClinicalObservation
     let isNew: Bool
     @State private var raw = ""
 

@@ -62,7 +62,7 @@ public struct QCConfig: Codable, Sendable, Hashable {
 public enum QCEngine {
     public static func run(fields: [FieldDefinition], values: [FieldValue], labs: [LabResult], config: QCConfig,
                            dictionary: LabDictionary = .builtIn, events: [ClinicalEvent] = [], documents: [Document] = [],
-                           encounters: [Encounter] = [], transfers: [Transfer] = [], observations: [Observation] = [],
+                           encounters: [Encounter] = [], transfers: [Transfer] = [], observations: [ClinicalObservation] = [],
                            patients: [Patient] = []) -> [QCIssue] {
         var issues: [QCIssue] = stayIssues(labs: labs.filter(\.isUsable), events: events.filter { $0.reviewStatus != .rejected },
                                            documents: documents, encounters: encounters, transfers: transfers,
@@ -170,7 +170,7 @@ public enum QCEngine {
     /// Ward-stay checks. Only patients with at least one ward stay are checked for facts outside stays, so data
     /// without transfers raises nothing.
     public static func stayIssues(labs: [LabResult], events: [ClinicalEvent], documents: [Document], encounters: [Encounter],
-                                  transfers: [Transfer], observations: [Observation] = []) -> [QCIssue] {
+                                  transfers: [Transfer], observations: [ClinicalObservation] = []) -> [QCIssue] {
         guard !transfers.isEmpty else { return [] }
         var issues: [QCIssue] = []
         let resolver = StayResolver(encounters: encounters, transfers: transfers)

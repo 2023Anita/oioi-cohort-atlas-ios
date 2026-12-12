@@ -20,7 +20,7 @@ public struct ProjectSnapshot: Sendable {
     public var versions: [DatasetVersion]
     public var settings: ProjectSettings
     /// Vitals, measurements, scores, drainage (MIMIC chartevents / omr).
-    public var observations: [Observation] = []
+    public var observations: [ClinicalObservation] = []
     /// One per lab report (MIMIC specimen_id grouping).
     public var specimens: [Specimen] = []
     /// Reviewers on this device (verifiedBy holds their ids).
@@ -128,7 +128,7 @@ public final class CohortRepository: Sendable {
                 rules: try DerivationRule.filter(Column("projectId") == projectId).fetchAll(db),
                 versions: try DatasetVersion.filter(Column("projectId") == projectId).order(Column("frozenAt").desc).fetchAll(db),
                 settings: try ProjectSettings.fetchOne(db, key: projectId) ?? ProjectSettings(projectId: projectId),
-                observations: try Observation.filter(ids.contains(Column("patientId"))).fetchAll(db),
+                observations: try ClinicalObservation.filter(ids.contains(Column("patientId"))).fetchAll(db),
                 specimens: try Specimen.filter(ids.contains(Column("patientId"))).fetchAll(db),
                 reviewers: try Reviewer.order(Column("displayName")).fetchAll(db))
         }
@@ -268,7 +268,7 @@ public final class CohortRepository: Sendable {
         try writer.write { db in
             try LabResult.filter(Column("sourceDocumentId") == document.id && Column("reviewStatus") == ReviewStatus.pending.rawValue).deleteAll(db)
             try ClinicalEvent.filter(Column("sourceDocumentId") == document.id && Column("reviewStatus") == ReviewStatus.pending.rawValue).deleteAll(db)
-            try Observation.filter(Column("sourceDocumentId") == document.id && Column("reviewStatus") == ReviewStatus.pending.rawValue).deleteAll(db)
+            try ClinicalObservation.filter(Column("sourceDocumentId") == document.id && Column("reviewStatus") == ReviewStatus.pending.rawValue).deleteAll(db)
             // Specimens of this document that lost all their rows are dropped (re-created below).
             try db.execute(sql: "DELETE FROM specimen WHERE sourceDocumentId = ? AND id NOT IN (SELECT specimenId FROM labResult WHERE specimenId IS NOT NULL)",
                            arguments: [document.id])
@@ -306,11 +306,11 @@ public final class CohortRepository: Sendable {
             }
             let keptEvents = Set(try ClinicalEvent.filter(Column("sourceDocumentId") == document.id).fetchAll(db).map { "\($0.kind.rawValue)|\($0.rawText)" })
             for e in out.events where !keptEvents.contains("\(e.kind.rawValue)|\(e.rawText)") { try e.insert(db) }
-            func obsKey(_ o: Observation) -> String {
+            func obsKey(_ o: ClinicalObservation) -> String {
                 "\(o.patientId)|\(o.itemId)|\(o.observedAt.map { String(Int($0.timeIntervalSince1970 / 60)) } ?? "-")|\(TextNorm.key(o.valueRaw))"
             }
-            let keptObs = Set(try Observation.filter(Column("sourceDocumentId") == document.id).fetchAll(db).map { "\($0.itemId)|\($0.valueRaw)" })
-            let otherObs = Set(try Observation.filter(pids.contains(Column("patientId")) && Column("sourceDocumentId") != document.id).fetchAll(db).map(obsKey))
+            let keptObs = Set(try ClinicalObservation.filter(Column("sourceDocumentId") == document.id).fetchAll(db).map { "\($0.itemId)|\($0.valueRaw)" })
+            let otherObs = Set(try ClinicalObservation.filter(pids.contains(Column("patientId")) && Column("sourceDocumentId") != document.id).fetchAll(db).map(obsKey))
             for o in out.observations where !keptObs.contains("\(o.itemId)|\(o.valueRaw)") {
                 if otherObs.contains(obsKey(o)) { summary.duplicatesSkipped += 1; continue }
                 try o.insert(db)
@@ -637,17 +637,17 @@ public final class CohortRepository: Sendable {
                                   labs: try LabResult.filter(Column("patientId") == patientId).fetchAll(db),
                                   events: try ClinicalEvent.filter(Column("patientId") == patientId).fetchAll(db),
                                   documents: try Document.filter(Column("patientId") == patientId).fetchAll(db),
-                                  observations: try Observation.filter(Column("patientId") == patientId).fetchAll(db))
+                                  observations: try ClinicalObservation.filter(Column("patientId") == patientId).fetchAll(db))
         }
     }
 
     /// Facts linked to one ward stay (queryable by stay id).
-    public func facts(transferId: String) throws -> (labs: [LabResult], events: [ClinicalEvent], documents: [Document], observations: [Observation]) {
+    public func facts(transferId: String) throws -> (labs: [LabResult], events: [ClinicalEvent], documents: [Document], observations: [ClinicalObservation]) {
         try writer.read { db in
             (try LabResult.filter(Column("transferId") == transferId).order(Column("sampledAt")).fetchAll(db),
              try ClinicalEvent.filter(Column("transferId") == transferId).order(Column("startAt")).fetchAll(db),
              try Document.filter(Column("transferId") == transferId).fetchAll(db),
-             try Observation.filter(Column("transferId") == transferId).order(Column("observedAt")).fetchAll(db))
+             try ClinicalObservation.filter(Column("transferId") == transferId).order(Column("observedAt")).fetchAll(db))
         }
     }
 
@@ -659,7 +659,7 @@ public final class CohortRepository: Sendable {
             labs: try LabResult.filter(ids.contains(Column("patientId"))).fetchAll(db),
             events: try ClinicalEvent.filter(ids.contains(Column("patientId"))).fetchAll(db),
             documents: try Document.filter(ids.contains(Column("patientId"))).fetchAll(db),
-            observations: try Observation.filter(ids.contains(Column("patientId"))).fetchAll(db),
+            observations: try ClinicalObservation.filter(ids.contains(Column("patientId"))).fetchAll(db),
             resolver: StayResolver(encounters: try Encounter.filter(ids.contains(Column("patientId"))).fetchAll(db),
                                    transfers: try Transfer.filter(ids.contains(Column("patientId"))).fetchAll(db)))
         for l in result.labs where result.changedLabIds.contains(l.id) { try l.update(db) }
@@ -697,9 +697,9 @@ public final class CohortRepository: Sendable {
         }
     }
 
-    public func saveObservation(_ o: Observation, actor: String) throws {
+    public func saveObservation(_ o: ClinicalObservation, actor: String) throws {
         try writer.write { db in
-            let old = try Observation.fetchOne(db, key: o.id)
+            let old = try ClinicalObservation.fetchOne(db, key: o.id)
             var o = o
             if o.method == .manual { o.verifiedBy = try reviewerId(actor, db: db); o.verifiedAt = Date() }
             try o.save(db)
@@ -713,7 +713,7 @@ public final class CohortRepository: Sendable {
 
     public func reviewObservation(id: String, accept: Bool, actor: String) throws {
         try writer.write { db in
-            guard var o = try Observation.fetchOne(db, key: id) else { return }
+            guard var o = try ClinicalObservation.fetchOne(db, key: id) else { return }
             o.reviewStatus = accept ? .accepted : .rejected
             o.verifiedBy = try reviewerId(actor, db: db); o.verifiedAt = Date()
             try o.update(db)
@@ -726,7 +726,7 @@ public final class CohortRepository: Sendable {
 
     public func deleteObservation(id: String, actor: String) throws {
         try writer.write { db in
-            guard let o = try Observation.fetchOne(db, key: id) else { return }
+            guard let o = try ClinicalObservation.fetchOne(db, key: id) else { return }
             try o.delete(db)
             if let pid = try projectId(patientId: o.patientId, db: db) {
                 try AuditEntry(projectId: pid, actor: actor, action: .delete, entity: "observation", entityId: id, oldValue: o.valueRaw).insert(db)

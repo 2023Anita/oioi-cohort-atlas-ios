@@ -27,12 +27,12 @@ public struct ExtractionOutput: Sendable {
     /// One specimen per lab report: every lab row of the report points at it (MIMIC `specimen_id`).
     public var specimens: [Specimen]
     /// Vitals / measurements / scores / drainage found on the document (items outside the lab domain).
-    public var observations: [Observation]
+    public var observations: [ClinicalObservation]
     /// Suggested document kind when the input said `.other`.
     public var detectedKind: DocumentKind?
     public var engine: String
     public init(labs: [LabResult] = [], events: [ClinicalEvent] = [], fieldValues: [FieldValue] = [], detectedKind: DocumentKind? = nil,
-                engine: String, specimens: [Specimen] = [], observations: [Observation] = []) {
+                engine: String, specimens: [Specimen] = [], observations: [ClinicalObservation] = []) {
         self.labs = labs; self.events = events; self.fieldValues = fieldValues; self.detectedKind = detectedKind; self.engine = engine
         self.specimens = specimens; self.observations = observations
     }
@@ -99,7 +99,7 @@ public struct RuleEngine: ExtractionEngine {
             // Vital signs printed on a report go to the observation table (one concept, one table).
             out.observations = obsRows.compactMap { r in
                 guard let item = r.item else { return nil }
-                return Observation(patientId: input.patientId, itemId: item.id, observedAt: report.sampledAt ?? report.reportedAt,
+                return ClinicalObservation(patientId: input.patientId, itemId: item.id, observedAt: report.sampledAt ?? report.reportedAt,
                                    timePrecision: report.sampledAt != nil ? report.sampledPrecision : report.reportedPrecision,
                                    valueRaw: r.valueRaw, valueKind: r.valueKind, comparator: r.comparator, value: r.value,
                                    valueText: r.valueText, unit: r.unit, sourceDocumentId: input.documentId, sourcePage: r.page,

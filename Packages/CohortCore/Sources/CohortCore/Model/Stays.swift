@@ -267,7 +267,7 @@ public struct StayAssignmentResult: Sendable {
     public var labs: [LabResult]
     public var events: [ClinicalEvent]
     public var documents: [Document]
-    public var observations: [Observation] = []
+    public var observations: [ClinicalObservation] = []
     public var assignments: [FactAssignment]
     /// Ids of facts whose encounterId / transferId changed.
     public var changedLabIds: Set<String>
@@ -285,7 +285,7 @@ public enum StayAssignment {
     ///  • a hand-entered fact (method manual) that already names an admission keeps it; when its time points to
     ///    another admission it is reported as `conflict`;
     ///  • everything else takes the admission and stay its time resolves to — nil when outside (unassigned).
-    public static func assign(labs: [LabResult], events: [ClinicalEvent], documents: [Document], observations: [Observation] = [],
+    public static func assign(labs: [LabResult], events: [ClinicalEvent], documents: [Document], observations: [ClinicalObservation] = [],
                               resolver: StayResolver) -> StayAssignmentResult {
         var result = StayAssignmentResult(labs: labs, events: events, documents: documents, observations: observations, assignments: [],
                                           changedLabIds: [], changedEventIds: [], changedDocumentIds: [], changedObservationIds: [])
@@ -427,7 +427,7 @@ public struct PatientTimeline: Sendable, Hashable {
     public var isEmpty: Bool { encounters.isEmpty && unassigned.isEmpty && undated.isEmpty && conflicts.isEmpty }
 
     public static func build(patientId: String, encounters: [Encounter], transfers: [Transfer], labs: [LabResult],
-                             events: [ClinicalEvent], documents: [Document], observations: [Observation] = []) -> PatientTimeline {
+                             events: [ClinicalEvent], documents: [Document], observations: [ClinicalObservation] = []) -> PatientTimeline {
         let encs = encounters.filter { $0.patientId == patientId }
         let resolver = StayResolver(encounters: encs, transfers: transfers.filter { $0.patientId == patientId })
         let labs = labs.filter { $0.patientId == patientId }

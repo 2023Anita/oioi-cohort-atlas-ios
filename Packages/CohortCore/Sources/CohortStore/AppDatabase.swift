@@ -583,7 +583,7 @@ extension DerivationRule: FetchableRecord, PersistableRecord { public static let
 extension AuditEntry: FetchableRecord, PersistableRecord { public static let databaseTableName = "auditEntry" }
 extension DatasetVersion: FetchableRecord, PersistableRecord { public static let databaseTableName = "datasetVersion" }
 extension ExportRecipe: FetchableRecord, PersistableRecord { public static let databaseTableName = "exportRecipe" }
-extension Observation: FetchableRecord, PersistableRecord { public static let databaseTableName = "observation" }
+extension ClinicalObservation: FetchableRecord, PersistableRecord { public static let databaseTableName = "observation" }
 extension Reviewer: FetchableRecord, PersistableRecord { public static let databaseTableName = "reviewer" }
 
 /// Per-project settings that are not part of the data (QC rules, the original Excel template for refill).

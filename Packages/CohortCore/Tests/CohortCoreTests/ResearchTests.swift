@@ -139,8 +139,8 @@ final class ResearchTests: XCTestCase {
         ]
         // Temperature is an observation (vital sign), read by the same rules.
         let obs = [
-            Observation(patientId: p.id, itemId: ItemIDs.temperature, observedAt: DayMath.parse("2024-03-09 08:00"), value: 37.2, unit: "°C", reviewStatus: .accepted),
-            Observation(patientId: p.id, itemId: ItemIDs.temperature, observedAt: DayMath.parse("2024-03-10 20:00"), value: 100.4, unit: "°F", reviewStatus: .accepted),
+            ClinicalObservation(patientId: p.id, itemId: ItemIDs.temperature, observedAt: DayMath.parse("2024-03-09 08:00"), value: 37.2, unit: "°C", reviewStatus: .accepted),
+            ClinicalObservation(patientId: p.id, itemId: ItemIDs.temperature, observedAt: DayMath.parse("2024-03-10 20:00"), value: 100.4, unit: "°F", reviewStatus: .accepted),
         ]
         return (DerivationContext(patients: [p], labs: labs, events: [ev], encounters: [], values: [], observations: obs), p)
     }

@@ -148,7 +148,11 @@ struct DocumentListView: View {
     }
 
     private func extract(_ d: Document) { extract([d]) }
-    private func extractAll() { extract((model.snapshot?.documents ?? []).filter { $0.extractedAt == nil }) }
+    private func extractAll() {
+        let all: [Document] = model.snapshot?.documents ?? []
+        let pending: [Document] = all.filter { (d: Document) -> Bool in d.extractedAt == nil }
+        extract(pending)
+    }
 
     private func extract(_ docs: [Document]) {
         guard let s = model.snapshot, !docs.isEmpty else { return }

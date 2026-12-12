@@ -282,7 +282,7 @@ public struct DerivationContext: Sendable {
     public var encounters: [Encounter]
     public var values: [FieldValue]
     public var dictionary: LabDictionary
-    public var observations: [Observation]
+    public var observations: [ClinicalObservation]
     /// Prediction export: only facts known by the cutoff count (nil = no cutoff).
     public var cutoff: PredictionCutoff?
     /// Ward stays (set at init; the resolver below is built from them and `encounters`).
@@ -290,7 +290,7 @@ public struct DerivationContext: Sendable {
     public let stays: StayResolver
     public init(patients: [Patient], labs: [LabResult], events: [ClinicalEvent], encounters: [Encounter],
                 values: [FieldValue], dictionary: LabDictionary = .builtIn, transfers: [Transfer] = [],
-                observations: [Observation] = [], cutoff: PredictionCutoff? = nil) {
+                observations: [ClinicalObservation] = [], cutoff: PredictionCutoff? = nil) {
         self.patients = patients; self.labs = labs; self.events = events; self.encounters = encounters
         self.values = values; self.dictionary = dictionary; self.transfers = transfers
         self.observations = observations; self.cutoff = cutoff
@@ -332,7 +332,7 @@ struct Measurement: Sendable {
         reviewStatus = r.reviewStatus; sourceDocumentId = r.sourceDocumentId
     }
 
-    init(_ o: Observation) {
+    init(_ o: ClinicalObservation) {
         id = o.id; patientId = o.patientId; itemId = o.itemId; specimen = .unknown; kind = o.valueKind
         comparator = o.comparator; value = o.value; valueText = o.valueText; unit = o.unit; time = o.observedAt
         precision = o.observedAt == nil ? .unknown : o.timePrecision; basis = o.observedAt == nil ? .none : .observation

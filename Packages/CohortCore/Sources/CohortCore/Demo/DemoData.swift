@@ -26,7 +26,7 @@ public struct DemoDataset: Sendable {
     /// One per synthetic lab report (labs sharing a patient, sample time and specimen type).
     public var specimens: [Specimen] = []
     /// Temperature, drainage, weight / height, ECOG.
-    public var observations: [Observation] = []
+    public var observations: [ClinicalObservation] = []
 }
 
 public enum DemoData {
@@ -41,7 +41,7 @@ public enum DemoData {
         var admissions: [(patient: Patient, encounter: Encounter, admit: Date, tap: Date, index: Int)] = []
         var patients: [Patient] = [], encounters: [Encounter] = [], events: [ClinicalEvent] = []
         var labs: [LabResult] = [], values: [FieldValue] = []
-        var observations: [Observation] = []
+        var observations: [ClinicalObservation] = []
 
         for i in 1...patientCount {
             let malignant = Double.random(in: 0...1, using: &rng) < 0.45
@@ -70,7 +70,7 @@ public enum DemoData {
             if Double.random(in: 0...1, using: &rng) > 0.1 {
                 // Temperature is an observation (vital sign), not a lab result.
                 let t = malignant ? Double.random(in: 36.3...37.4, using: &rng) : Double.random(in: 36.8...39.2, using: &rng)
-                observations.append(Observation(patientId: p.id, encounterId: enc.id, itemId: ItemIDs.temperature,
+                observations.append(ClinicalObservation(patientId: p.id, encounterId: enc.id, itemId: ItemIDs.temperature,
                                                 observedAt: tap.addingTimeInterval(-0.5 * 86_400), value: (t * 100).rounded() / 100,
                                                 unit: "°C", method: .rule, confidence: 0.95, reviewStatus: .accepted))
             }
@@ -183,19 +183,19 @@ public enum DemoData {
             if let j = patients.firstIndex(where: { $0.id == p.id }) { patients[j] = p }
             // Admission weight / height, ECOG, and daily pleural drainage after the index tap.
             let h = Double(Int.random(in: 150...182, using: &rng3))
-            observations.append(Observation(patientId: p.id, itemId: 920001, observedAt: DayMath.utc.startOfDay(for: a.admit),
+            observations.append(ClinicalObservation(patientId: p.id, itemId: 920001, observedAt: DayMath.utc.startOfDay(for: a.admit),
                                             timePrecision: .day, value: h, unit: "cm", method: .manual, reviewStatus: .accepted))
-            observations.append(Observation(patientId: p.id, itemId: 920002, observedAt: DayMath.utc.startOfDay(for: a.admit),
+            observations.append(ClinicalObservation(patientId: p.id, itemId: 920002, observedAt: DayMath.utc.startOfDay(for: a.admit),
                                             timePrecision: .day, value: Double(Int.random(in: 45...85, using: &rng3)), unit: "kg",
                                             method: .manual, reviewStatus: .accepted))
             let ecog = Int.random(in: 0...3, using: &rng3)
-            observations.append(Observation(patientId: p.id, itemId: 930001, observedAt: a.admit.addingTimeInterval(3 * 3600),
+            observations.append(ClinicalObservation(patientId: p.id, itemId: 930001, observedAt: a.admit.addingTimeInterval(3 * 3600),
                                             valueRaw: "ECOG \(ecog)", valueKind: .numeric, value: Double(ecog),
                                             method: .manual, reviewStatus: .accepted))
             for day in 0..<3 {
                 let day0 = DayMath.utc.startOfDay(for: a.tap).addingTimeInterval(Double(day) * 86_400)
                 let ml = Double(Int.random(in: 1...16, using: &rng3) * 50)
-                observations.append(Observation(patientId: p.id, itemId: 940001, observedAt: day0, timePrecision: .day,
+                observations.append(ClinicalObservation(patientId: p.id, itemId: 940001, observedAt: day0, timePrecision: .day,
                                                 valueRaw: "\(Num.text(ml)) mL", valueKind: .numeric, value: ml, unit: "mL/d",
                                                 method: .manual, reviewStatus: .accepted))
             }

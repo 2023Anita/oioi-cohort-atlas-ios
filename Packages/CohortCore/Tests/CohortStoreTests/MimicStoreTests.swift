@@ -212,7 +212,7 @@ final class MimicStoreTests: XCTestCase {
         XCTAssertNil(try repo.snapshot(projectId: project.id).documents.first { $0.id == doc.id }?.documentDatePrecision)
 
         // Observations: manual entry stamped with the reviewer, placed in its stay, reviewable.
-        let drain = Observation(patientId: p.id, itemId: 940001, observedAt: DayMath.utc.startOfDay(for: t(3)), timePrecision: .day,
+        let drain = ClinicalObservation(patientId: p.id, itemId: 940001, observedAt: DayMath.utc.startOfDay(for: t(3)), timePrecision: .day,
                                 value: 450, unit: "mL/d", method: .manual, reviewStatus: .accepted)
         try repo.saveObservation(drain, actor: "dr.y")
         s = try repo.snapshot(projectId: project.id)

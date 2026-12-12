@@ -473,14 +473,14 @@ final class MimicAlignmentTests: XCTestCase {
 
     func testObservationsJoinTimelineAndStays() {
         let (p, e, ts) = icuWorld()
-        let o = Observation(patientId: p.id, itemId: 940001, observedAt: t(1, 6), value: 400, unit: "mL/d", method: .rule)
+        let o = ClinicalObservation(patientId: p.id, itemId: 940001, observedAt: t(1, 6), value: 400, unit: "mL/d", method: .rule)
         let res = StayAssignment.assign(labs: [], events: [], documents: [], observations: [o], resolver: StayResolver(encounters: [e], transfers: ts))
         XCTAssertEqual(res.observations[0].transferId, ts[2].id)
         XCTAssertEqual(res.changedObservationIds, [o.id])
         let tl = PatientTimeline.build(patientId: p.id, encounters: [e], transfers: ts, labs: [], events: [], documents: [], observations: [o])
         XCTAssertEqual(tl.encounters[0].stays[2].facts.first?.kind, .observation)
         let qc = QCEngine.run(fields: [], values: [], labs: [], config: QCConfig(),
-                              observations: [Observation(patientId: p.id, itemId: ItemIDs.temperature, observedAt: t(1), value: 52, unit: "°C")])
+                              observations: [ClinicalObservation(patientId: p.id, itemId: ItemIDs.temperature, observedAt: t(1), value: 52, unit: "°C")])
         XCTAssertTrue(qc.contains { $0.kind == .implausibleLab })
     }
 }

@@ -278,7 +278,7 @@ public enum ItemIDs {
 
 /// One observed measurement that is not a lab result: temperature, heart rate, blood pressure (systolic and diastolic
 /// are separate items, never "120/70" text), SpO₂, height, weight, BMI, ECOG / KPS, daily pleural drainage volume.
-public struct Observation: Codable, Sendable, Identifiable, Hashable, Provenanced {
+public struct ClinicalObservation: Codable, Sendable, Identifiable, Hashable, Provenanced {
     public var id: String
     public var patientId: String
     public var encounterId: String?
