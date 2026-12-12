@@ -1,11 +1,13 @@
-# STATUS — OiOi Cohort Atlas v1 (P0) · 2026-12-12
+# STATUS — OiOi Cohort Atlas v1 (P0) · 2026-12-13
 
-**TestFlight 1.0.0 (1): VALID, internal group "Internal" (tester 524607986@qq.com), Ready to Test** — 2026-12-12 ~21:00 CST.
+**TestFlight 1.0.0 (2): VALID, internal group "Internal" (tester 524607986@qq.com), IN_BETA_TESTING** — uploaded 2026-12-13 05:55 CST
+(tag ios-v1.0.0-b2 on 4a7eb41: date-only placement rule + thousands-separator, language-switch and iPad review-page fixes).
+1.0.0 (1) from 2026-12-12 ~21:00 CST is also still VALID in the group.
 Public repo https://github.com/2023Anita/oioi-cohort-atlas-ios; CI green. No App Review submission, no external testing.
 
 ## Verified here (Linux, Swift 6.2.1)
 
-- `Packages/CohortCore`: `swift test` → **68/68 pass** (incl. MimicAlignmentTests, MimicStoreTests, StayTests,
+- `Packages/CohortCore`: `swift test` → **72/72 pass on CI core-linux (2026-12-13, 4a7eb41)**; earlier 68/68 locally (incl. MimicAlignmentTests, MimicStoreTests, StayTests,
   StayStoreTests), Swift 6 language mode, no warnings. Last Linux run 2026-12-12 10:31 CST.
   (Toolchain: Swift 6.2.1 **aarch64** Debian 12 tarball; /tmp had < 1 GB free, so it was unpacked under the project's
   `work/` and removed afterwards — reinstall before the next Linux run.)
@@ -57,6 +59,22 @@ Public repo https://github.com/2023Anita/oioi-cohort-atlas-ios; CI green. No App
 - **App:** NavigationSplitView 3 columns (projects & sections → list → detail), collapses to a stack on iPhone.
   In-app language switch (follow system + 5), Dynamic Type capped at xxLarge, one accent (#1F5C78 / #6FB3D2),
   SF Mono tabular numbers, hairline cards, glass only on bars.
+
+## Date-only facts → admission (rule `stay.dateOnly` v1, added 2026-12-13, commit 4a7eb41)
+
+- Facts whose time precision is `.day` (height / weight / scores / drainage recorded as a date, stored at 00:00 UTC) are
+  placed by **calendar day**: they belong to an admission when their date is any day from admit day to discharge day
+  inclusive (an admission at 00:40 no longer excludes a weight dated that day), and to the ward stay whose days include it.
+  All other precisions (minute / hour / month / unknown, and nil) keep the strict timestamp rule.
+- **Tie-break on a shared day** (discharge day = next admit day, or a ward-transfer day): the admission / stay that
+  **begins latest — the one starting that day — wins** (date-only entries on such days are typically 入院/转入 assessments;
+  matches the existing "overlapping stays → most recent transfer" rule). Equal starts → id order (deterministic).
+  If no admission covers the day but a stay does (stay outside its admission), that stay and its admission are used.
+- Code: `StayResolver.resolve(patientId:at:precision:)` / `resolveDay`; `StayAssignment` passes each fact's precision
+  (lab `timelinePrecision`, event `startPrecision`, observation `timePrecision`, document `documentDatePrecision`);
+  export placement uses `FieldValue.timePrecision`. QC `outsideStay` no longer flags such facts (demo height/weight clean).
+  Rule text in the codebook (`encounter_id`, `stay_id`) and in the export README (admission / stay rows).
+- Tests: `DateOnlyStayTests` (4) → core 72/72 on CI core-linux.
 
 ## Ward stays / transfers (added 2026-12-12, MIMIC-IV `transfers` model)
 
@@ -175,7 +193,8 @@ refill of the original Excel template) · demo mode (24 synthetic patients, 3 sy
    Limit** (fastlane tries to enable both). App Store Connect: create the app record (Productivity).
 4. Decide account type for 5.1.1(ix) (organisation vs. individual + non-clinical positioning); publish privacy/support pages.
 5. Device check: demo flow, real PDF text layer, OCR on 20–30 de-identified reports, iPad split view, Mac.
-6. ~~Tag `ios-v1.0.0-b1` → TestFlight internal only.~~ Done: 1.0.0 (1) VALID, Ready to Test. Next build: tag ios-v1.0.0-b2 (build number = run number of ios-testflight.yml).
+6. ~~Tag `ios-v1.0.0-b1` → TestFlight internal only.~~ Done: 1.0.0 (1) VALID, Ready to Test. ~~b2~~ Done 2026-12-13: 1.0.0 (2)
+   VALID (run 49028832449; status run 49031387247). Next build: tag ios-v1.0.0-b3 (build number = run number of ios-testflight.yml).
 7. Optional: enable LiteRT-LM, measure on a 12 GB device, evaluate accuracy before turning the model on.
 
 ## Release setup progress — internal TestFlight only, no review submission
@@ -201,4 +220,7 @@ refill of the original Excel template) · demo mode (24 synthetic patients, 3 sy
   → **1.0.0 (1)** uploaded 20:55 CST; testflight-status (run 48976889102): processing **VALID**, internal
   **IN_BETA_TESTING**, in group "Internal" (created by the workflow, all builds) with tester 524607986@qq.com.
   External state READY_FOR_BETA_SUBMISSION only means nothing was submitted — do not submit.
+- **b2 (2026-12-13):** CI run on 4a7eb41 green (core-linux 72/72, strings, ios app + 3 hosted tests + iPad build). Tag
+  `ios-v1.0.0-b2` → run 49028832449 → **1.0.0 (2)** uploaded 05:55 CST → VALID, IN_BETA_TESTING, in group "Internal".
+  Demo guide video (iPhone, demo-video run 48988055520 recorded on 0088083): work/demo/cohort-atlas-guide.mp4, 320.5 s, 6.5 MB.
 
