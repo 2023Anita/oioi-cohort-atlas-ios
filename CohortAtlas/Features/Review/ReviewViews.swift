@@ -10,16 +10,27 @@ struct ReviewQueueView: View {
     @Binding var detail: DetailSelection?
     @Binding var columns: NavigationSplitViewVisibility
 
+    private var selectionBinding: Binding<String?> {
+        Binding<String?>(get: {
+            if case .document(let id) = detail { return id }
+            return nil
+        }, set: { (v: String?) in detail = v.map(DetailSelection.document) })
+    }
+
     var body: some View {
-        let docs = (model.snapshot?.documents ?? [])
+        let docs: [Document] = model.snapshot?.documents ?? []
         let pendingByDoc = Dictionary(grouping: model.pendingLabs, by: { $0.sourceDocumentId ?? "" })
         let eventsByDoc = Dictionary(grouping: model.pendingEvents, by: { $0.sourceDocumentId ?? "" })
         let valuesByDoc = Dictionary(grouping: (model.snapshot?.values ?? []).filter { $0.reviewStatus == .pending }, by: { $0.sourceDocumentId ?? "" })
         let obsByDoc = Dictionary(grouping: (model.snapshot?.observations ?? []).filter { $0.reviewStatus == .pending }, by: { $0.sourceDocumentId ?? "" })
-        let queue = docs.filter { (pendingByDoc[$0.id]?.count ?? 0) + (eventsByDoc[$0.id]?.count ?? 0) + (valuesByDoc[$0.id]?.count ?? 0)
-                                  + (obsByDoc[$0.id]?.count ?? 0) > 0 }
-        List(selection: Binding<String?>(get: { if case .document(let id) = detail { id } else { nil } },
-                                set: { detail = $0.map(DetailSelection.document) })) {
+        let queue: [Document] = docs.filter { (d: Document) -> Bool in
+            let a: Int = pendingByDoc[d.id]?.count ?? 0
+            let b: Int = eventsByDoc[d.id]?.count ?? 0
+            let c: Int = valuesByDoc[d.id]?.count ?? 0
+            let e: Int = obsByDoc[d.id]?.count ?? 0
+            return a + b + c + e > 0
+        }
+        List(selection: selectionBinding) {
             if queue.isEmpty {
                 EmptyStateView(symbol: "checkmark.seal", title: L("review.empty.title"), message: L("review.empty.message"))
                     .frame(maxWidth: .infinity)
@@ -27,8 +38,12 @@ struct ReviewQueueView: View {
             }
             ForEach(queue) { d in
                 let labs = pendingByDoc[d.id] ?? []
-                let n = labs.count + (eventsByDoc[d.id]?.count ?? 0) + (valuesByDoc[d.id]?.count ?? 0) + (obsByDoc[d.id]?.count ?? 0)
-                let low = labs.filter { $0.confidence < (model.snapshot?.settings.qc.lowConfidence ?? 0.8) }.count
+                let nEvents: Int = eventsByDoc[d.id]?.count ?? 0
+                let nValues: Int = valuesByDoc[d.id]?.count ?? 0
+                let nObs: Int = obsByDoc[d.id]?.count ?? 0
+                let n: Int = labs.count + nEvents + nValues + nObs
+                let threshold: Double = model.snapshot?.settings.qc.lowConfidence ?? 0.8
+                let low: Int = labs.filter { $0.confidence < threshold }.count
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(d.fileName).font(Theme.body).lineLimit(1)
@@ -347,7 +362,7 @@ struct LabEditor: View {
                     }
                     Toggle(L("lab.learnSynonym"), isOn: $learnSynonym)
                 }
-                Section(L("lab.result")) {
+                Section {
                     TextField(L("lab.reportText"), text: $lab.valueRaw).font(Theme.mono())
                     Picker(L("lab.valueKind"), selection: $lab.valueKind) {
                         ForEach(ValueKind.allCases, id: \.self) { k in Text(L("valueKind.\(k.rawValue)")).tag(k) }
@@ -368,6 +383,8 @@ struct LabEditor: View {
                         KeyValueRow(key: L("lab.reportedAt"), value: DayMath.iso(r, precision: lab.reportedPrecision), mono: true)
                     }
                     KeyValueRow(key: L("lab.timeUsed"), value: L("timeBasis.\((hasTime ? TimeBasis.sample : lab.reportedAt != nil ? .report : TimeBasis.none).rawValue)"))
+                } header: {
+                    Text(L("lab.result"))
                 } footer: {
                     Text(L("lab.dateShiftNote")).font(Theme.caption)
                 }
