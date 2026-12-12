@@ -80,8 +80,13 @@ struct ReviewWorkspace: View {
     @State private var editingLab: LabResult?
     @State private var showOriginal = false
     @State private var datingDocument: Document?
+    @State private var narrowSide = false
+    static let sideBySideWidth: CGFloat = 760
 
     enum Focus: Hashable { case lab(String), event(String), value(String) }
+
+    /// The original opens as a sheet (iPhone, or an iPad column too narrow for side by side).
+    private var usesSheet: Bool { hSize != .regular || narrowSide }
 
     var body: some View {
         if let doc = model.document(documentId), let url = DocumentPipeline.fileURL(doc) {
@@ -92,8 +97,10 @@ struct ReviewWorkspace: View {
             let observations = (model.snapshot?.observations ?? []).filter { $0.sourceDocumentId == doc.id }
             let specimens = (model.snapshot?.specimens ?? []).filter { $0.sourceDocumentId == doc.id }
             let focusLab = labs.first { if case .lab(let id) = focused { $0.id == id } else { false } }
-            Group {
-                if hSize == .regular {
+            // Side by side only when the column is wide enough for a readable page next to the 400 pt list
+            // (iPad landscape with all three columns leaves ~550 pt: the page shrank to a thumbnail).
+            GeometryReader { geo in
+                if hSize == .regular && geo.size.width >= Self.sideBySideWidth {
                     HStack(spacing: 0) {
                         PDFPageView(url: url, page: focusLab?.sourcePage ?? 1, highlight: focusLab?.sourceBox)
                             .frame(maxWidth: .infinity)
@@ -108,10 +115,11 @@ struct ReviewWorkspace: View {
                         }
                 }
             }
+            .onGeometryChange(for: Bool.self) { $0.size.width >= Self.sideBySideWidth } action: { narrowSide = !$0 }
             .navigationTitle(doc.fileName)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if hSize != .regular {
+                if usesSheet {
                     ToolbarItem(placement: .primaryAction) {
                         Button(L("review.showOriginal")) { showOriginal = true }
                     }
@@ -222,7 +230,7 @@ struct ReviewWorkspace: View {
         }
         .padding(.vertical, 4)
         .contentShape(Rectangle())
-        .onTapGesture { focused = .lab(l.id); if hSize != .regular { showOriginal = true } }
+        .onTapGesture { focused = .lab(l.id); if usesSheet { showOriginal = true } }
         .listRowBackground(focused == .lab(l.id) ? Theme.accentSoft : Theme.surface)
     }
 
