@@ -56,7 +56,7 @@ struct PatientListView: View {
 
     private func patientSubtitle(_ p: Patient) -> String {
         var parts: [String] = [L("sex.\(p.sex.rawValue)")]
-        if let y = p.birthYear { parts.append(LF("patients.birthYear", String(y)))   // String: a year must not get a grouping separator ("1,941") }
+        if let y = p.birthYear { parts.append(LF("patients.birthYear", String(y))) }  // String: no grouping separator ("1,941")
         if !p.sourceRecordId.isEmpty { parts.append(LF("patients.recordId", p.sourceRecordId)) }
         return parts.joined(separator: " · ")
     }
