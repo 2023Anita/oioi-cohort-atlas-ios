@@ -49,9 +49,13 @@ jobs:
         run: |
           for i in 1 2 3; do
             rm -rf ~/Library/Caches/org.swift.swiftpm/repositories
+            # each attempt is killed after 4 min (the runner's SwiftPM clone sometimes hangs forever)
             xcodebuild -resolvePackageDependencies -project CohortAtlas.xcodeproj -scheme CohortAtlasDemo \
-              -clonedSourcePackagesDirPath build/SourcePackages -scmProvider system && exit 0
-            echo "resolve attempt $i failed"; rm -rf build/SourcePackages; sleep 15
+              -clonedSourcePackagesDirPath build/SourcePackages -scmProvider system &
+            pid=$!; ( sleep 240; kill $pid 2>/dev/null ) & watchdog=$!
+            if wait $pid; then kill $watchdog 2>/dev/null; exit 0; fi
+            kill $watchdog 2>/dev/null
+            echo "resolve attempt $i failed or timed out"; rm -rf build/SourcePackages; sleep 15
           done
           exit 1
       - name: Pick and prepare simulator (zh-Hans, clean status bar)
@@ -98,8 +102,9 @@ jobs:
           set +e
           TEST_RUNNER_DEMO_OUT="$OUT" xcodebuild test-without-building -project CohortAtlas.xcodeproj -scheme CohortAtlasDemo \
             -destination "id=$UDID" -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
-            -resultBundlePath build/demo.xcresult CODE_SIGNING_ALLOWED=NO > build/logs/test.log 2>&1
-          echo "test exit $?" | tee "$OUT/test_exit.txt"
+            -resultBundlePath build/demo.xcresult CODE_SIGNING_ALLOWED=NO > build/logs/test.log 2>&1 &
+          TP=$!; ( sleep 1500; echo "watchdog: killing test after 25 min" >> build/logs/test.log; kill $TP ) & WD=$!
+          wait $TP; echo "test exit $?" | tee "$OUT/test_exit.txt"; kill $WD 2>/dev/null
           python3 -c 'import time;print(time.time())' > "$OUT/record_end.txt"
           sleep 2
           kill -INT $REC; wait $REC

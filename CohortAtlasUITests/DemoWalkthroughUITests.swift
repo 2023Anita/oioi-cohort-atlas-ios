@@ -70,12 +70,12 @@ final class Walk {
         guard waitAny(["队列图谱", "看演示（合成数据）"], timeout: 20) else { fail("first run screen missing"); return }
         mark("intro", "首次启动 · 使用须知")
         pause(dwell)
-        app.swipeUp(velocity: .slow)
+        scroll()
         mark("intro_notice", "请先阅读：科研用途、伦理批准、本机存储")
         pause(dwell)
         let sw = app.switches.firstMatch
         if sw.waitForExistence(timeout: 5) {
-            if !sw.isHittable { app.swipeUp(velocity: .slow) }
+            if !sw.isHittable { scroll() }
             sw.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
             pause(short)
             if (sw.value as? String) != "1" { sw.tap(); pause(short) }
@@ -89,6 +89,7 @@ final class Walk {
     }
 
     func overview() {
+        column = isPad ? 0.38 : 0.5
         if exists("看演示（合成数据）") { fail("intro sheet still visible") }
         reached.insert("home")
         mark("home", "项目首页 · 演示项目已载入")
@@ -96,19 +97,21 @@ final class Walk {
         openSection("overview", "概览")
         mark("overview", "概览：患者数、变量数、完整度、工作流程")
         pause(dwell)
-        app.swipeUp(velocity: .slow)
+        scroll()
         mark("overview_flow", "七步工作流程 + 最值得补的变量")
         pause(dwell)
-        app.swipeDown(velocity: .slow)
+        scroll(down: true)
     }
 
     func patients() {
+        column = isPad ? 0.38 : 0.5
         openSection("patients", "患者")
         mark("patients", "患者列表：研究编号 + 完整度")
         pause(dwell)
         guard tap("DEMO-001") else { fail("patient DEMO-001"); return }
         pause(short)
         reached.insert("patientDetail")
+        if isPad { column = 0.78 }
         mark("patient_detail", "患者详情：研究字段一览")
         pause(dwell)
         // scroll to admissions / ward stays
@@ -121,13 +124,13 @@ final class Walk {
             pause(short)
             mark("stay_icu", "展开 ICU 停留：落在这段时间里的化验自动归入")
             pause(dwell)
-            app.swipeUp(velocity: .slow)
+            scroll()
             pause(short)
         } else { fail("ICU stay row") }
-        app.swipeUp(velocity: .slow)
+        scroll()
         mark("observations", "化验与观察记录（体温、生命体征等）")
         pause(dwell)
-        app.swipeUp(velocity: .slow)
+        scroll()
         pause(short)
         mark("outcomes", "结局：出院去向、院内死亡")
         pause(short)
@@ -164,6 +167,7 @@ final class Walk {
         guard let docName, tap(docName) else { fail("no document in review queue"); return }
         pause(short)
         reached.insert("review")
+        if isPad { column = 0.88 }
         mark("review_doc", "核对页：报告信息 + 抽出的化验结果")
         pause(dwell)
         // provenance: tap a lab row to see the original page with the line highlighted
@@ -219,24 +223,27 @@ final class Walk {
     }
 
     func fields() {
+        column = isPad ? 0.38 : 0.5
         openSection("fields", "变量目录")
         mark("fields", "变量目录：字段字典驱动，每个变量有固定 ID、定义、单位")
         pause(dwell)
         if scrollTo("是否入 ICU", maxSwipes: 10), tap("是否入 ICU") {
             pause(short)
+            if isPad { column = 0.78 }
             mark("field_icu", "派生变量：是否入 ICU（由转科记录自动计算）")
             pause(dwell)
-            app.swipeUp(velocity: .slow)
+            scroll()
             pause(short)
             mark("field_icu_rule", "派生规则、完整度、缺此项的患者")
             pause(dwell)
             backToList()
+            column = isPad ? 0.38 : 0.5
         } else { fail("field 是否入 ICU") }
         if scrollTo("入 ICU 24 小时内 CRP 最高值", maxSwipes: 6), tap("入 ICU 24 小时内 CRP 最高值") {
             pause(short)
             mark("field_crp", "时间规则：入 ICU 后 24 小时内 CRP 最高值")
             pause(dwell)
-            app.swipeUp(velocity: .slow)
+            scroll()
             pause(dwell)
             backToList()
         } else { fail("field CRP 24h") }
@@ -258,6 +265,7 @@ final class Walk {
     }
 
     func export() {
+        column = isPad ? 0.38 : 0.5
         openSection("export", "导出")
         guard waitAny(["生成导出包"], timeout: 2) || scrollTo("生成导出包", maxSwipes: 0) || exists("全选") || exists("全不选") else {
             fail("export screen"); return
@@ -273,10 +281,11 @@ final class Walk {
             if !tap("保存") { _ = tap("取消") }
             pause(short)
         } else { fail("time rule button") }
-        if scrollTo("表格形态", maxSwipes: 20) {
+        if scrollTo("第二步 · 选形态", maxSwipes: 24) || scrollTo("表格形态", maxSwipes: 2) {
+            scroll()
             mark("export_shape", "第二步：选表格形态")
             pause(short)
-            if tap("表格形态") || tapValue("分析宽表 · 一人一行") {
+            if tapPrefix("表格形态") || tapValue("分析宽表 · 一人一行") {
                 pause(short)
                 mark("export_shape_menu", "宽表（一人一行/一次住院一行/一次病区停留一行）或长表")
                 pause(dwell)
@@ -284,14 +293,14 @@ final class Walk {
                 pause(short)
                 mark("export_long", "长表：一次测量一行，适合趋势分析")
                 pause(dwell)
-                if tap("表格形态") || tapValue("指标长表 · 一次测量一行") {
+                if tapPrefix("表格形态") || tapValue("指标长表 · 一次测量一行") {
                     pause(short)
                     _ = tap("分析宽表 · 一人一行")
                     pause(short)
                 }
             } else { fail("shape picker") }
         } else { fail("shape section") }
-        app.swipeUp(velocity: .slow)
+        scroll()
         mark("export_formats", "格式：CSV / Excel（含 Codebook 页）/ REDCap；缺失值写法")
         pause(dwell)
         if scrollTo("生成导出包", maxSwipes: 8), tap("生成导出包") {
@@ -315,6 +324,7 @@ final class Walk {
         let gear = app.buttons["settings.open"]
         guard gear.waitForExistence(timeout: 5) else { fail("settings gear"); return }
         gear.tap()
+        column = 0.5
         pause(short)
         mark("settings", "设置：语言（跟随系统或 5 种语言）")
         pause(dwell)
@@ -326,7 +336,7 @@ final class Walk {
             pause(short)
         } else { fail("English row") }
         if scrollTo("本机 AI 模型（可选）", maxSwipes: 8) || scrollTo("下载模型", maxSwipes: 4) {
-            app.swipeUp(velocity: .slow)
+            scroll()
             pause(short)
             mark("settings_model", "本机 AI 模型 MedGemma（可选，约 4.7 GB）：只展示，不下载")
             pause(dwell + 0.6)
@@ -360,7 +370,7 @@ final class Walk {
         goSidebar()
         let link = app.descendants(matching: .any)["section.\(id)"]
         if link.waitForExistence(timeout: 4) {
-            if !link.isHittable { app.swipeUp(velocity: .slow) }
+            if !link.isHittable { scroll() }
             link.tap()
         } else if !tap(title) {
             fail("section \(id)"); return
@@ -398,12 +408,11 @@ final class Walk {
     // MARK: element helpers
 
     func element(_ label: String) -> XCUIElement? {
-        let pred = NSPredicate(format: "label == %@", label)
-        for q in [app.buttons, app.staticTexts, app.cells, app.switches, app.links, app.otherElements] {
-            let all = q.matching(pred).allElementsBoundByIndex
-            if let hit = all.first(where: { $0.exists && $0.isHittable }) { return hit }
-        }
-        return nil
+        // one snapshot per lookup (six typed queries made every lookup slow on the Intel runner)
+        let pred = NSPredicate(format: "label == %@ AND elementType IN %@", label,
+                               [XCUIElement.ElementType.button, .staticText, .cell, .switch, .link, .menuItem].map(\.rawValue))
+        let all = app.descendants(matching: .any).matching(pred).allElementsBoundByIndex
+        return all.prefix(6).first(where: { $0.isHittable })
     }
 
     func exists(_ label: String) -> Bool { element(label) != nil }
@@ -441,13 +450,33 @@ final class Walk {
     func scrollTo(_ label: String, maxSwipes: Int) -> Bool {
         if exists(label) { return true }
         for _ in 0..<maxSwipes {
-            app.swipeUp(velocity: .slow)
+            scroll()
             if exists(label) { return true }
         }
         return false
     }
 
     func pause(_ s: TimeInterval) { Thread.sleep(forTimeInterval: s) }
+
+    /// Horizontal position of the column being scrolled (iPad landscape: 0.38 = list column, 0.78 = detail).
+    var column: CGFloat = 0.5
+
+    /// Gentle scroll by about a third of the screen (a fling overshoots the row we look for).
+    func scroll(down: Bool = false) {
+        let a = app.coordinate(withNormalizedOffset: CGVector(dx: column, dy: down ? 0.32 : 0.70))
+        let b = app.coordinate(withNormalizedOffset: CGVector(dx: column, dy: down ? 0.66 : 0.36))
+        a.press(forDuration: 0.05, thenDragTo: b, withVelocity: .slow, thenHoldForDuration: 0.15)
+        pause(0.3)
+    }
+
+    /// Taps a button whose label starts with `prefix` (menu pickers read "title、value").
+    func tapPrefix(_ prefix: String) -> Bool {
+        let e = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+        guard e.waitForExistence(timeout: 3) else { return false }
+        if !e.isHittable { scroll(down: true) }
+        guard e.isHittable else { return false }
+        e.tap(); return true
+    }
 
     // MARK: scene markers
 
