@@ -66,4 +66,15 @@ final class CohortAtlasTests: XCTestCase {
                              FittingPDFView.zoom(for: SourceBox(x: 0.1, y: 0.5, width: 0.8, height: 0.02)))
         XCTAssertLessThanOrEqual(FittingPDFView.zoom(for: SourceBox(x: 0.5, y: 0.5, width: 0.01, height: 0.02)), 2.2)
     }
+
+    /// The bundled synthetic evaluation sample: 18 PDFs and a gold standard that names each of them (b3).
+    func testSyntheticEvalSampleIsBundled() throws {
+        let pdfs = (Bundle.main.urls(forResourcesWithExtension: "pdf", subdirectory: nil) ?? []).filter { $0.lastPathComponent.hasPrefix("SYN-") }
+        XCTAssertEqual(pdfs.count, 18)
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "synthetic_eval_gold", withExtension: "json"))
+        let gold = try GoldStandard.parse(Data(contentsOf: url))
+        XCTAssertEqual(gold.documents.count, 18)
+        XCTAssertEqual(Set(gold.documents.map(\.file)), Set(pdfs.map(\.lastPathComponent)))
+        XCTAssertGreaterThan(gold.documents.reduce(0) { $0 + $1.labs.count }, 50)
+    }
 }

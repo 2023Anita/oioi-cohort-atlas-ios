@@ -2941,6 +2941,41 @@
         }
       }
     },
+    "documents.addSynthetic": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synthetisches Evaluationsbeispiel hinzufügen (3 Patienten, mit Goldstandard)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add synthetic evaluation sample (3 patients, with gold standard)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合成評価サンプルを追加（3 名・正解付き）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加合成评测样本（3 位患者，含金标准）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加合成評測樣本（3 位患者，含金標準）"
+          }
+        }
+      }
+    },
     "documents.choosePatient": {
       "extractionState": "manual",
       "localizations": {
@@ -3812,6 +3847,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "設定臨牀日期"
+          }
+        }
+      }
+    },
+    "documents.syntheticAdded": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld synthetische Dokumente hinzugefügt; Goldstandard in „Evaluation“ geladen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added %lld synthetic documents; gold standard loaded in Evaluation"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合成文書 %lld 件を追加し、正解を「評価」に読み込みました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已添加 %lld 份合成文档，金标准已载入“评测”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已添加 %lld 份合成文檔，金標準已載入「評測」"
           }
         }
       }

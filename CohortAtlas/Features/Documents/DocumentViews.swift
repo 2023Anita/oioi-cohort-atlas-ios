@@ -63,6 +63,7 @@ struct DocumentListView: View {
                     }
                     if model.project?.isDemo == true {
                         Button(L("documents.addDemo"), systemImage: "sparkles") { addDemoReports() }
+                        Button(L("documents.addSynthetic"), systemImage: "testtube.2") { addSyntheticEvalSet() }
                     }
                     Divider()
                     Button(L("documents.extractAll"), systemImage: "wand.and.stars") { extractAll() }
@@ -144,6 +145,41 @@ struct DocumentListView: View {
                 }
             }
             model.busy = nil
+        }
+    }
+
+    /// Synthetic evaluation sample bundled with the app (3 patients, 18 PDFs incl. scans, from the synthetic test set)
+    /// plus its gold standard, so the Evaluation page can be tried on the device. All content is synthetic.
+    private func addSyntheticEvalSet() {
+        guard let s = model.snapshot else { return }
+        model.busy = L("documents.reading")
+        Task {
+            let urls = (Bundle.main.urls(forResourcesWithExtension: "pdf", subdirectory: nil) ?? [])
+                .filter { $0.lastPathComponent.hasPrefix("SYN-") }
+                .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            var patients = Dictionary(s.patients.map { ($0.studyCode, $0.id) }, uniquingKeysWith: { a, _ in a })
+            let existing = Set(s.documents.map(\.fileName))
+            var added = 0
+            for url in urls where !existing.contains(url.lastPathComponent) {
+                let code = String(url.lastPathComponent.prefix(7))   // "SYN-001"
+                let pid: String
+                if let id = patients[code] { pid = id } else {
+                    let p = Patient(projectId: s.project.id, studyCode: code, dateShiftDays: 0, sourceRecordId: code)
+                    model.perform({ try $0.addPatient(p, actor: model.reviewer) })
+                    patients[code] = p.id
+                    pid = p.id
+                }
+                guard let data = try? Data(contentsOf: url),
+                      let imported = try? await DocumentPipeline.store(pdfData: data, fileName: url.lastPathComponent, projectId: s.project.id, patientId: pid)
+                else { continue }
+                model.perform({ try $0.addDocument(imported.document, actor: model.reviewer) })
+                added += 1
+            }
+            if let g = Bundle.main.url(forResource: "synthetic_eval_gold", withExtension: "json"), let d = try? Data(contentsOf: g) {
+                model.perform({ try $0.setGoldStandard(projectId: s.project.id, data: d, name: "synthetic_eval_gold.json") })
+            }
+            model.busy = nil
+            model.toast = LF("documents.syntheticAdded", added)
         }
     }
 

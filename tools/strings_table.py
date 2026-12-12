@@ -650,6 +650,8 @@ T = {
     "transferImport.role.dischargeAt": ("出院时间", "Discharge time", "退院時刻", "Entlassungszeit"),
 
     # b3 (2026-12-13): evaluation, MedGemma, date shift, readable QC
+    "documents.addSynthetic": ("添加合成评测样本（3 位患者，含金标准）", "Add synthetic evaluation sample (3 patients, with gold standard)", "合成評価サンプルを追加（3 名・正解付き）", "Synthetisches Evaluationsbeispiel hinzufügen (3 Patienten, mit Goldstandard)"),
+    "documents.syntheticAdded": ("已添加 %lld 份合成文档，金标准已载入“评测”", "Added %lld synthetic documents; gold standard loaded in Evaluation", "合成文書 %lld 件を追加し、正解を「評価」に読み込みました", "%lld synthetische Dokumente hinzugefügt; Goldstandard in „Evaluation“ geladen"),
     "section.evaluation": ("评测", "Evaluation", "評価", "Evaluation"),
     "event.allergy": ("过敏", "Allergy", "アレルギー", "Allergie"),
     "project.dateShift": ("日期平移", "Date shifting", "日付シフト", "Datumsverschiebung"),

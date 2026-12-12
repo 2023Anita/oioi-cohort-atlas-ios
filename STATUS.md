@@ -5,6 +5,51 @@
 1.0.0 (1) from 2026-12-12 ~21:00 CST is also still VALID in the group.
 Public repo https://github.com/2023Anita/oioi-cohort-atlas-ios; CI green. No App Review submission, no external testing.
 
+## b3 (P0 finish, 2026-12-13) — see "b3 build" line above for TestFlight state
+
+- **MedGemma 2 E4B on device (LiteRT-LM v0.20.1 Swift package, product LiteRTLM, prebuilt CLiteRTLM.xcframework
+  ios-arm64 + ios-arm64-simulator).** Compiled into TestFlight builds (`COHORT_MEDGEMMA=YES xcodegen generate` includes
+  `project-medgemma.yml`); CI job `ios-medgemma` builds the device app with it. The Intel CI host keeps simulator tests
+  without it (no x86_64 simulator slice). Resolve with `GIT_LFS_SKIP_SMUDGE=1`.
+  `MedGemmaEngine` (actor): EngineConfig(.gpu, maxNumTokens 8192) → per page-chunk (≤ 4 500 chars) a facts prompt
+  (`ModelFacts`, prompt version medgemma-facts-1) with constrained JSON decoding (`ResponseFormat.json`, falls back to
+  free text), thinking off, ≤ 1 500 answer tokens; then the research-field prompt (`LLMExtraction`).
+  Output: diagnoses / procedures / medications (dose, route, frequency) / allergies (new `ClinicalEventKind.allergy`;
+  negated allergy statements dropped) + corrections of rule-read lab rows (OCR literal kept in `valueRaw`,
+  method = model, ruleVersion `lab-parser-2+medgemma-facts-1`). Evidence must be found in the document (else
+  confidence ≤ 0.3); the evidence line gives page + highlight box; everything lands **pending review**.
+  Settings: HAI-DEF terms acknowledgement toggle, HF token in Keychain (this device only), download with progress,
+  pause / resume (resume data survives relaunch), import from Files, ≥ 11 × 10⁹ bytes RAM gate (else rules only with an
+  explanation), model file excluded from backup (protection: until first unlock). **Never run on a device yet**: load
+  time, memory, tokens/s and answer quality unmeasured; Increased Memory Limit entitlement present, Extended Virtual
+  Addressing not requested.
+- **Evaluation (new section 评测, docs/evaluation.md).** Every extraction stores an `ExtractionRun` (migration
+  `v4_evaluation`): read / rules / model / total seconds, pages, text source, engine, model status, and the output frozen
+  before review. Reference = reviewer (accept = exact, edit = corrected, added by hand = missed, reject = added;
+  documents with pending items excluded) or an imported gold-standard JSON (canonical schema, or the synthetic set's
+  per-document `mentions` files; matched by SHA-256 or file name). Per-field precision / recall / F1, differences list,
+  latency mean / median / P90 / per page; CSV zip (field_accuracy, comparisons, document_latency). Review screen: “补录漏提取”
+  (missed lab / event). Demo project: “添加合成评测样本” loads 18 bundled synthetic PDFs (SYN-001, SYN-008, SYN-011) +
+  gold standard.
+- **Synthetic set, OCR + rules (Linux harness `SyntheticEvalTests`, text-layer PDFs only — 220 of 328; the 108
+  scans need Apple Vision OCR and were not run):** all fact types: precision 0.83, recall 0.20 (narrative vitals /
+  observations are not a rules target: 4 008 missed). Lab rows on lab reports: exact 1 371, corrected 59, missed 770,
+  added 104 → **precision 0.89, recall 0.62**. Main misses: two-column CBC / chemistry tables; corrected: units like
+  “mg/L FEU”, T-SPOT “SFCs/2.5×10^5 PBMC”, some 李凡他 qualitative results; ~20 ms per document for rules.
+- **Date shift on import (P1 pulled in).** `Project.dateShiftPolicy` (new projects: applyOnImport; existing projects
+  migrated as alreadyShifted; demo: alreadyShifted). Extraction output, spreadsheet date / datetime fields, admissions /
+  ward stays import move by the patient's private `dateShiftDays`; the review screen shows the shift, the lab editor
+  explains which dates it shows. New-project sheet asks for the policy.
+- **UI:** QC shows readable sentences in 5 languages (`QCExplain` → `qc.msg.*`, field and code labels filled in);
+  iPad/Mac: sidebar + one wide area (pages full width, list sections list | detail; review focus hides the list);
+  original-PDF view fits the width (also in the iPhone sheet), zooms narrow highlights up to 2.2× and centres the line,
+  stronger highlight with an accent frame; events from the model highlight their source line too; first-launch screen
+  keeps the “我已了解” toggle and stays open on a language switch (sheet + state moved outside the language rebuild).
+- **Rules:** report footers (“第 1 页 / 共 2 页”) are no longer read as lab rows; a lab report's 临床诊断 is not a
+  diagnosis; a diagnosis ends at the next “label:” on the line.
+- Tests: core 89 on Linux (incl. B3Tests, B3StoreTests; synthetic harness skipped unless SYNTH_* set); hosted tests
+  add QC strings in every language, highlight zoom, bundled synthetic sample.
+
 ## Verified here (Linux, Swift 6.2.1)
 
 - `Packages/CohortCore`: `swift test` → **72/72 pass on CI core-linux (2026-12-13, 4a7eb41)**; earlier 68/68 locally (incl. MimicAlignmentTests, MimicStoreTests, StayTests,
@@ -37,7 +82,7 @@ Public repo https://github.com/2023Anita/oioi-cohort-atlas-ios; CI green. No App
 - Nothing tapped through on a real device or simulator UI yet.
 - Liquid Glass (`glassEffect`, iOS 26 SDK), PDFKit line boxes, Vision OCR quality on real Chinese reports, VisionKit
   scanner, file importers, layout on iPhone / iPad / Mac — all unseen.
-- MedGemma adapter (`#if COHORT_MEDGEMMA`) written against the published LiteRT-LM Swift guide; never compiled.
+- MedGemma: compiles and links in the device build (b3); never run on a device.
 
 ## Architecture
 
@@ -171,14 +216,12 @@ refill of the original Excel template) · demo mode (24 synthetic patients, 3 sy
 
 ## Stubbed / limited
 
-- **MedGemma:** adapter behind `COHORT_MEDGEMMA` (off). Official Swift package confirmed (LiteRT-LM v0.20.1,
-  "Early Preview"); HF repo is **gated** → user's own token or Files import. Model output is validated (known keys,
-  codes, evidence grounding) and always pending review. Not evaluated on real reports.
+- **MedGemma:** compiled into TestFlight builds since b3 (LiteRT-LM v0.20.1, "Early Preview"); HF repo is **gated** →
+  user's own token or Files import. Output validated and always pending review. Not run or evaluated on a device yet.
 - **Legacy .xls** (some hospital master tables are .xls) is not read: the app asks to save as .xlsx/.csv. The 总表 has a 3-row header —
   the auto header detector picks one row; check the mapping screen on the real file.
 - Unlabelled personal names inside narrative text are not detectable by rules (labelled ones, ID numbers and phones are).
-- Date shifting: per-patient shift is generated and stored, but imported dates are not yet shifted automatically
-  (data that went through an external deid pipeline is already date-shifted). Apply-on-import is a P1 item.
+- Date shifting: applied on import since b3 (project policy); facts stored before b3 are not shifted retroactively.
 - Not in P0 (per proposal): Parquet, OMOP CDM, department spaces / invite codes / E2E sync, field-dictionary editor
   UI beyond rule editing, template library, patient timeline charts. Lab dictionary LOINC filled only for unambiguous
   serum items.
