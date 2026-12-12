@@ -1,6 +1,7 @@
 # STATUS — OiOi Cohort Atlas v1 (P0) · 2026-12-12
 
-Local code only so far (repo / ASC / TestFlight steps are tracked at the bottom of this file).
+**TestFlight 1.0.0 (1): VALID, internal group "Internal" (tester 524607986@qq.com), Ready to Test** — 2026-12-12 ~21:00 CST.
+Public repo https://github.com/2023Anita/oioi-cohort-atlas-ios; CI green. No App Review submission, no external testing.
 
 ## Verified here (Linux, Swift 6.2.1)
 
@@ -15,10 +16,23 @@ Local code only so far (repo / ASC / TestFlight steps are tracked at the bottom 
   (every key used in Swift exists, placeholders match, L()/LF() usage consistent).
 - All app Swift files pass `swiftc -parse` (syntax only), incl. the new `Features/Patients/StayViews.swift`.
 
-## NOT verified (no Xcode / Apple SDK in this sandbox)
+## Verified on macOS CI (2026-12-12, Xcode 26.6, macos-26 image)
 
-- **The SwiftUI app target has never been type-checked or compiled.** Expect a round of compile fixes on the first
-  macOS CI run (Swift 6 strict concurrency, SwiftUI API details). Hosted tests in `CohortAtlasTests/` never ran.
+- App target builds (Debug simulator iPhone + generic iOS Simulator for iPad, Release device archive), Swift 6 language
+  mode, strict concurrency complete. Hosted tests 3/3 pass (string bundles, demo PDF → PDFKit → rule engine, backup
+  exclusion). core-linux job: 68/68.
+- Fixes needed for the first compile: CohortCore `Observation` → `ClinicalObservation` (the type shadowed the
+  `Observation` module, so every `@Observable` macro expansion failed; DB table name stays `observation`);
+  `CohortCore.Table` explicit (SwiftUI.Table); VisionKit scanner coordinator `@preconcurrency` delegate;
+  `Section { } header: { } footer: { }` in the lab editor; two slow-to-type-check expressions split; hosted test
+  methods `@MainActor`. CI: SwiftPM resolve into build/SourcePackages with retries (runner cache flake), XcodeGen from
+  the release zip.
+- First launch: FirstRunView sheet (acknowledge toggle) → "Start with demo" calls `installDemo` and selects the demo
+  project (code path reviewed; not yet tapped through on a device).
+
+## NOT verified yet
+
+- Nothing tapped through on a real device or simulator UI yet.
 - Liquid Glass (`glassEffect`, iOS 26 SDK), PDFKit line boxes, Vision OCR quality on real Chinese reports, VisionKit
   scanner, file importers, layout on iPhone / iPad / Mac — all unseen.
 - MedGemma adapter (`#if COHORT_MEDGEMMA`) written against the published LiteRT-LM Swift guide; never compiled.
@@ -115,9 +129,8 @@ Local code only so far (repo / ASC / TestFlight steps are tracked at the bottom 
 - Upgrade from a v2 database tested (`testUpgradeFromV2DatabaseMigratesEverything`). Demo carries specimens,
   observations and outcomes.
 
-## Open items (before / at the first macOS build)
+## Open items
 
-- App target and hosted tests never compiled under Xcode (expected round of Swift 6 / SwiftUI fixes).
 - Not built yet from mimic-alignment.md: 30/90-day mortality and admission-age derivations, Light criteria pairing,
   P1-1 microbiology, P1-3 orders/administration, P1-4 typed diagnoses + ICD dictionary, P1-5 document versions,
   P1-6 fact-layer snapshot hash.
@@ -156,13 +169,13 @@ refill of the original Excel template) · demo mode (24 synthetic patients, 3 sy
 
 ## Steps to TestFlight
 
-1. Create the GitHub repo; move `ci-drafts/workflows/*.yml` to `.github/workflows/`; add the 6 secrets.
-2. First CI run on `macos-26-intel`: fix compile errors in the app target until build + hosted tests are green.
+1. ~~Create the GitHub repo; add the 6 secrets.~~ Done (public repo oioi-cohort-atlas-ios).
+2. ~~First CI run: fix compile errors until build + hosted tests are green.~~ Done 2026-12-12.
 3. Developer portal: App ID `com.oioiacademy.cohortatlas` with **Data Protection (Complete)** and **Increased Memory
    Limit** (fastlane tries to enable both). App Store Connect: create the app record (Productivity).
 4. Decide account type for 5.1.1(ix) (organisation vs. individual + non-clinical positioning); publish privacy/support pages.
 5. Device check: demo flow, real PDF text layer, OCR on 20–30 de-identified reports, iPad split view, Mac.
-6. Tag `ios-v1.0.0-b1` → fastlane `beta` → TestFlight internal only (no review submission).
+6. ~~Tag `ios-v1.0.0-b1` → TestFlight internal only.~~ Done: 1.0.0 (1) VALID, Ready to Test. Next build: tag ios-v1.0.0-b2 (build number = run number of ios-testflight.yml).
 7. Optional: enable LiteRT-LM, measure on a 12 GB device, evaluate accuracy before turning the model on.
 
 ## Release setup progress — internal TestFlight only, no review submission
@@ -184,3 +197,8 @@ refill of the original Excel template) · demo mode (24 synthetic patients, 3 sy
 - **Apple:** App ID com.oioiacademy.cohortatlas (portal id 2P98QSLT5D) with Data Protection = Complete + Increased
   Memory Limit. ASC app "OiOi Cohort Atlas", **Apple ID 6846394040**, SKU oioi-cohort-atlas, primary language
   Chinese (Simplified), category Productivity, 1.0 Prepare for Submission (nothing else filled).
+- **CI / TestFlight (2026-12-12):** CI run on b6b9780 green. Tag `ios-v1.0.0-b1` → ios-testflight.yml run 48974587964
+  → **1.0.0 (1)** uploaded 20:55 CST; testflight-status (run 48976889102): processing **VALID**, internal
+  **IN_BETA_TESTING**, in group "Internal" (created by the workflow, all builds) with tester 524607986@qq.com.
+  External state READY_FOR_BETA_SUBMISSION only means nothing was submitted — do not submit.
+
