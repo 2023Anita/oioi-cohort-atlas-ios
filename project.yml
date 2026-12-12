@@ -98,7 +98,33 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TARGETED_DEVICE_FAMILY: "1,2"
 
+  # UI walkthrough (demo video + first-use smoke test). Own scheme so CI and the TestFlight archive stay unchanged.
+  CohortAtlasUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: CohortAtlasUITests
+    dependencies:
+      - target: CohortAtlas
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.oioiacademy.cohortatlas.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        TEST_TARGET_NAME: CohortAtlas
+
 schemes:
+  CohortAtlasDemo:
+    build:
+      targets:
+        CohortAtlas: all
+        CohortAtlasUITests: [test]
+    test:
+      config: Debug
+      gatherCoverageData: false
+      targets:
+        - CohortAtlasUITests
   CohortAtlas:
     build:
       targets:

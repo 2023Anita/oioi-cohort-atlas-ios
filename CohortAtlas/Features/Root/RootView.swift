@@ -96,6 +96,7 @@ struct Sidebar: View {
                                 badge(for: s)
                             }
                         }
+                        .accessibilityIdentifier("section.\(s.rawValue)")
                     }
                 } header: {
                     Overline(text: model.project?.name ?? "")
@@ -108,6 +109,7 @@ struct Sidebar: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showSettings = true } label: { Image(systemName: "gearshape") }
                     .accessibilityLabel(L("settings.title"))
+                    .accessibilityIdentifier("settings.open")
             }
         }
     }

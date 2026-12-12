@@ -1,0 +1,122 @@
+# Manual: record the first-use walkthrough (UI test DemoWalkthroughUITests, synthetic demo data only) on an
+# iPhone (and optionally iPad) simulator. Uploads the screen recording, per-step screenshots, step timestamps and
+# the xcresult attachments. Never signs, uploads or submits anything.
+name: Demo video (simulator walkthrough)
+
+on:
+  workflow_dispatch:
+    inputs:
+      devices:
+        description: "iphone, ipad or both"
+        required: false
+        default: "iphone"
+      runner:
+        description: "macOS runner label"
+        required: false
+        default: "macos-26-intel"
+
+jobs:
+  record:
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [iphone, ipad]
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    timeout-minutes: 75
+    steps:
+      - name: Skip device not requested
+        id: gate
+        run: |
+          want="${{ inputs.devices || 'iphone' }}"
+          if [ "$want" = "both" ] || [ "$want" = "${{ matrix.kind }}" ]; then echo "run=1" >> "$GITHUB_OUTPUT"; else echo "run=0" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.run == '1'
+      - uses: maxim-lobanov/setup-xcode@v1
+        if: steps.gate.outputs.run == '1'
+        with:
+          xcode-version: latest-stable
+      - name: Install XcodeGen
+        if: steps.gate.outputs.run == '1'
+        run: |
+          curl -fsSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip \
+            && unzip -q -o /tmp/xcodegen.zip -d /tmp/xg && sudo cp -R /tmp/xg/xcodegen/* /usr/local/ \
+            && xcodegen --version || brew install xcodegen
+      - name: Generate project
+        if: steps.gate.outputs.run == '1'
+        run: xcodegen generate
+      - name: Resolve Swift packages
+        if: steps.gate.outputs.run == '1'
+        run: |
+          for i in 1 2 3; do
+            rm -rf ~/Library/Caches/org.swift.swiftpm/repositories
+            xcodebuild -resolvePackageDependencies -project CohortAtlas.xcodeproj -scheme CohortAtlasDemo \
+              -clonedSourcePackagesDirPath build/SourcePackages -scmProvider system && exit 0
+            echo "resolve attempt $i failed"; rm -rf build/SourcePackages; sleep 15
+          done
+          exit 1
+      - name: Pick and prepare simulator (zh-Hans, clean status bar)
+        if: steps.gate.outputs.run == '1'
+        id: sim
+        run: |
+          python3 - "${{ matrix.kind }}" > /tmp/udid <<'PY'
+          import json, subprocess, sys
+          kind = sys.argv[1]
+          d = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
+          devs = [x for rt, xs in d["devices"].items() if "iOS" in rt for x in xs]
+          prefs = ["iPhone 17 Pro", "iPhone 17", "iPhone 16 Pro"] if kind == "iphone" else ["iPad Pro 11-inch (M5)", "iPad Pro 11-inch (M4)", "iPad Air 11-inch (M3)", "iPad (A16)"]
+          fam = "iPhone" if kind == "iphone" else "iPad"
+          pick = next((x for p in prefs for x in devs if x["name"] == p), None) or next(x for x in devs if x["name"].startswith(fam))
+          print(pick["udid"]); print(pick["name"], file=sys.stderr)
+          PY
+          UDID=$(cat /tmp/udid); echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl spawn "$UDID" defaults write -g AppleLanguages -array zh-Hans en
+          xcrun simctl spawn "$UDID" defaults write -g AppleLocale -string zh_CN
+          xcrun simctl shutdown "$UDID"; xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 \
+            --cellularMode active --cellularBars 4 --wifiBars 3 || true
+          xcrun simctl ui "$UDID" appearance light || true
+      - name: Build for testing
+        if: steps.gate.outputs.run == '1'
+        run: |
+          set -o pipefail
+          mkdir -p build/logs
+          xcodebuild build-for-testing -project CohortAtlas.xcodeproj -scheme CohortAtlasDemo -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build/DerivedData \
+            -clonedSourcePackagesDirPath build/SourcePackages CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee build/logs/build.log | grep -E "error:|BUILD|warning: .*UITests" || true
+          grep -q "TEST BUILD SUCCEEDED" build/logs/build.log
+      - name: Record walkthrough
+        if: steps.gate.outputs.run == '1'
+        run: |
+          OUT="$PWD/demo_out"; mkdir -p "$OUT/steps"
+          UDID="${{ steps.sim.outputs.udid }}"
+          xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$OUT/walkthrough.mov" > "$OUT/record.log" 2>&1 &
+          REC=$!
+          sleep 3
+          python3 -c 'import time;print(time.time())' > "$OUT/record_start.txt"
+          set +e
+          TEST_RUNNER_DEMO_OUT="$OUT" xcodebuild test-without-building -project CohortAtlas.xcodeproj -scheme CohortAtlasDemo \
+            -destination "id=$UDID" -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
+            -resultBundlePath build/demo.xcresult CODE_SIGNING_ALLOWED=NO > build/logs/test.log 2>&1
+          echo "test exit $?" | tee "$OUT/test_exit.txt"
+          python3 -c 'import time;print(time.time())' > "$OUT/record_end.txt"
+          sleep 2
+          kill -INT $REC; wait $REC
+          grep -E "DEMOSTEP|DEMOFAIL|DEMOSUMMARY|error:|Test Case|failed|passed" build/logs/test.log > "$OUT/test_summary.txt" || true
+          cat "$OUT/test_summary.txt"
+          ls -la "$OUT" "$OUT/steps" || true
+      - name: Export xcresult attachments
+        if: always() && steps.gate.outputs.run == '1'
+        continue-on-error: true
+        run: |
+          mkdir -p demo_out/attachments
+          xcrun xcresulttool export attachments --path build/demo.xcresult --output-path demo_out/attachments || true
+          cp build/logs/*.log demo_out/ || true
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.gate.outputs.run == '1'
+        with:
+          name: demo-${{ matrix.kind }}
+          path: demo_out/
+          if-no-files-found: warn
+          retention-days: 14
