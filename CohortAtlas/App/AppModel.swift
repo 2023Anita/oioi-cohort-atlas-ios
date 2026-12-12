@@ -42,6 +42,8 @@ final class AppModel {
     var labDictionary: LabDictionary = .builtIn
     var busy: String?
     var toast: String?
+    /// Settings sheet; lives here so it survives the RootView rebuild on a language switch.
+    var showSettings = false
     var errorMessage: String?
 
     /// Who reviews (stored locally; written into the audit log). Defaults to the device owner placeholder.

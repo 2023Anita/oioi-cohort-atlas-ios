@@ -15,13 +15,18 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @State private var detail: DetailSelection?
     @State private var columns: NavigationSplitViewVisibility = .all
-    @State private var showSettings = false
     @State private var showNewProject = false
     @State private var showIntro = false
 
+    /// Kept in the model and presented from CohortAtlasApp, outside the `.id(language.code)` rebuild, so a
+    /// language switch does not close Settings while the user is choosing a language.
+    private var settingsShown: Binding<Bool> {
+        Binding(get: { model.showSettings }, set: { model.showSettings = $0 })
+    }
+
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
-            Sidebar(showSettings: $showSettings, showNewProject: $showNewProject)
+            Sidebar(showSettings: settingsShown, showNewProject: $showNewProject)
                 .navigationSplitViewColumnWidth(min: 240, ideal: 270, max: 320)
         } content: {
             SectionContent(detail: $detail, columns: $columns)
@@ -34,7 +39,6 @@ struct RootView: View {
         .navigationSplitViewStyle(.balanced)
         .onChange(of: model.section) { _, _ in detail = nil }
         .onChange(of: model.selectedProjectId) { _, _ in detail = nil }
-        .sheet(isPresented: $showSettings) { SettingsView().appLanguage() }
         .sheet(isPresented: $showNewProject) { NewProjectSheet().appLanguage() }
         .sheet(isPresented: $showIntro) { FirstRunView { showIntro = false }.appLanguage().interactiveDismissDisabled() }
         .alert(L("common.error"), isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {

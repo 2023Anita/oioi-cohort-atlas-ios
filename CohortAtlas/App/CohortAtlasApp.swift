@@ -15,6 +15,15 @@ struct CohortAtlasApp: App {
                 .environment(language)
                 .appLanguage()
                 .id(language.code)                       // rebuild navigation titles on a language switch
+                // Settings is presented outside the rebuilt subtree, so switching language keeps it open.
+                .sheet(isPresented: $model.showSettings) {
+                    SettingsView()
+                        .environment(model)
+                        .environment(language)
+                        .appLanguage()
+                        .tint(Theme.accent)
+                        .dynamicTypeSize(.xSmall ... .xxLarge)
+                }
                 .tint(Theme.accent)
                 .dynamicTypeSize(.xSmall ... .xxLarge)  // restrained type, still accessible
         }

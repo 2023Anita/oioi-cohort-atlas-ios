@@ -196,11 +196,12 @@ final class Walk {
             pause(short)
             mark("review_edit", "点“修改”：改对应项目、数值、单位、采样时间")
             pause(dwell)
-            let tf = app.textFields["数值或文字结果"]
+            let byLabel = app.textFields["数值或文字结果"]
+            let tf = byLabel.exists ? byLabel : app.textFields.firstMatch   // first field = 报告原文 (literal value)
             if tf.waitForExistence(timeout: 3) {
                 tf.tap()
                 let current = (tf.value as? String) ?? ""
-                if !current.isEmpty && current != "数值或文字结果" {
+                if !current.isEmpty && current != "数值或文字结果" && current != "报告原文" {
                     tf.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 1))
                     tf.typeText(current)   // retype the same synthetic value: shows the edit without changing data
                 }
@@ -239,7 +240,7 @@ final class Walk {
             backToList()
             column = isPad ? 0.38 : 0.5
         } else { fail("field 是否入 ICU") }
-        if scrollTo("入 ICU 24 小时内 CRP 最高值", maxSwipes: 6), tap("入 ICU 24 小时内 CRP 最高值") {
+        if scrollTo("入 ICU 24 小时内 CRP 最高值", maxSwipes: 4, bothWays: true), tap("入 ICU 24 小时内 CRP 最高值") {
             pause(short)
             mark("field_crp", "时间规则：入 ICU 后 24 小时内 CRP 最高值")
             pause(dwell)
@@ -247,7 +248,7 @@ final class Walk {
             pause(dwell)
             backToList()
         } else { fail("field CRP 24h") }
-        if scrollTo("院内死亡", maxSwipes: 6), tap("院内死亡") {
+        if scrollTo("院内死亡", maxSwipes: 4, bothWays: true), tap("院内死亡") {
             pause(short)
             mark("field_death", "结局变量：院内死亡、自动出院")
             pause(dwell)
@@ -330,10 +331,12 @@ final class Walk {
         pause(dwell)
         if tap("English") {
             pause(dwell)
+            _ = waitAny(["English", "Done"], timeout: 8)
             mark("settings_en", "切换为 English，界面立即改变")
             pause(short)
-            if !tap("简体中文") { fail("back to 简体中文") }
+            if !tap("简体中文", timeout: 8) { fail("back to 简体中文") }
             pause(short)
+            _ = waitAny(["完成", "语言"], timeout: 8)
         } else { fail("English row") }
         if scrollTo("本机 AI 模型（可选）", maxSwipes: 8) || scrollTo("下载模型", maxSwipes: 4) {
             scroll()
@@ -447,11 +450,17 @@ final class Walk {
         while Date() < end && app.staticTexts[label].exists { Thread.sleep(forTimeInterval: 0.5) }
     }
 
-    func scrollTo(_ label: String, maxSwipes: Int) -> Bool {
+    func scrollTo(_ label: String, maxSwipes: Int, bothWays: Bool = false) -> Bool {
         if exists(label) { return true }
         for _ in 0..<maxSwipes {
             scroll()
             if exists(label) { return true }
+        }
+        if bothWays {
+            for _ in 0..<(maxSwipes + 2) {
+                scroll(down: true)
+                if exists(label) { return true }
+            }
         }
         return false
     }
