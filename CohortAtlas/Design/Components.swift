@@ -149,11 +149,22 @@ struct EmptyStateView: View {
     let symbol: String
     let title: String
     let message: String
+    /// b10: the one thing to do next (what appears here, why it is empty, one primary action).
+    var actionTitle: String? = nil
+    var actionId: String? = nil
+    var action: (() -> Void)? = nil
     var body: some View {
         VStack(spacing: 10) {
             Image(systemName: symbol).font(.system(size: 30, weight: .light)).foregroundStyle(Theme.textTertiary)
-            Text(title).font(Theme.headline).foregroundStyle(Theme.textPrimary)
+            Text(title).font(Theme.headline).foregroundStyle(Theme.textPrimary).multilineTextAlignment(.center)
             Text(message).font(Theme.body).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if let actionTitle, let action {
+                Button(actionTitle, action: action)
+                    .buttonStyle(.primary)
+                    .padding(.top, 6)
+                    .accessibilityIdentifier(actionId ?? "empty.action")
+            }
         }
         .frame(maxWidth: 360)
         .padding(32)

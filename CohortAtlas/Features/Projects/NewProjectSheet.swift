@@ -25,40 +25,62 @@ struct NewProjectSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                // b10: a guided three-step form — 1 name → 2 starting template (with a variable preview) →
+                // 3 date shift (recommended default + one line). Steps 2 and 3 open once the project has a name.
                 Section {
                     TextField(L("project.name"), text: $name).accessibilityIdentifier("newProject.name")
                     TextField(L("project.centerCode"), text: $center)
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
                     TextField(L("project.ethicsRef"), text: $ethics)
-                } footer: {
-                    Text(L("project.ethicsFooter")).font(Theme.caption)
-                }
-                Section {
-                    Picker(L("project.template"), selection: Binding(get: { libraryId ?? template.rawValue }, set: { v in
-                        if let t = Template(rawValue: v) { template = t; libraryId = nil } else { libraryId = v }
-                    })) {
-                        ForEach(Template.allCases) { t in Text(L("project.template.\(t.rawValue)")).tag(t.rawValue) }
-                        ForEach(library) { t in Text(t.displayName(AppLanguage.shared.code)).tag(t.id) }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
                 } header: {
-                    Text(L("project.template"))
+                    stepHeader(1, L("newProject.step.name"))
                 } footer: {
-                    Text(libraryId.flatMap { id in library.first { $0.id == id }?.displaySummary(AppLanguage.shared.code) }
-                         ?? L("project.template.\(template.rawValue).footer")).font(Theme.caption)
+                    Text(hasName ? L("project.ethicsFooter") : L("newProject.step.name.hint")).font(Theme.caption)
                 }
-                Section {
-                    Picker(L("project.dateShift"), selection: $shiftPolicy) {
-                        ForEach(DateShiftPolicy.allCases, id: \.self) { p in Text(L("dateShift.\(p.rawValue)")).tag(p) }
+                if hasName {
+                    Section {
+                        Picker(L("project.template"), selection: Binding(get: { libraryId ?? template.rawValue }, set: { v in
+                            if let t = Template(rawValue: v) { template = t; libraryId = nil } else { libraryId = v }
+                        })) {
+                            ForEach(Template.allCases) { t in Text(L("project.template.\(t.rawValue)")).tag(t.rawValue) }
+                            ForEach(library) { t in Text(t.displayName(AppLanguage.shared.code)).tag(t.id) }
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                        let preview = previewLabels
+                        if !preview.isEmpty {
+                            DisclosureGroup(LF("newProject.preview", preview.count)) {
+                                ForEach(Array(preview.enumerated()), id: \.offset) { _, label in
+                                    Text(label).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                            .font(Theme.body)
+                            .accessibilityIdentifier("newProject.preview")
+                        }
+                    } header: {
+                        stepHeader(2, L("newProject.step.template"))
+                    } footer: {
+                        Text(libraryId.flatMap { id in library.first { $0.id == id }?.displaySummary(AppLanguage.shared.code) }
+                             ?? L("project.template.\(template.rawValue).footer")).font(Theme.caption)
                     }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                } header: {
-                    Text(L("project.dateShift"))
-                } footer: {
-                    Text(L("dateShift.\(shiftPolicy.rawValue).footer")).font(Theme.caption)
+                    Section {
+                        Picker(L("project.dateShift"), selection: $shiftPolicy) {
+                            ForEach(DateShiftPolicy.allCases, id: \.self) { p in Text(L("dateShift.\(p.rawValue)")).tag(p) }
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                        DisclosureGroup(L("newProject.dateShift.more")) {
+                            Text(L("dateShift.\(shiftPolicy.rawValue).footer")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .font(Theme.body)
+                    } header: {
+                        stepHeader(3, L("newProject.step.dateShift"))
+                    } footer: {
+                        Text(L("newProject.dateShift.short")).font(Theme.caption)
+                    }
                 }
             }
             .canvas()
@@ -76,6 +98,29 @@ struct NewProjectSheet: View {
     }
 
     private var library: [ProjectTemplate] { TemplateLibrary.builtIn + stored }
+
+    private var hasName: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    private func stepHeader(_ n: Int, _ title: String) -> some View {
+        Text(LF("newProject.step", n, 3) + " · " + title)
+    }
+
+    /// Variable labels of the chosen starting point (preview before creating the project).
+    private var previewLabels: [String] {
+        let fields: [FieldDefinition]
+        if let id = libraryId, let t = library.first(where: { $0.id == id }) { fields = t.fields }
+        else {
+            switch template {
+            case .empty: fields = []
+            case .wang: fields = StudyTemplates.pleuralWang(projectId: "")
+            case .supplement:
+                if let url = Bundle.main.url(forResource: "pleural_supplement_field_dictionary", withExtension: "json"),
+                   let data = try? Data(contentsOf: url),
+                   let dict = try? FieldDictionaryLoader.load(json: data, projectId: "") { fields = dict.fields } else { fields = [] }
+            }
+        }
+        return fields.map { "F\($0.fieldNumber)  \($0.displayLabel)" }
+    }
 
     private func create() {
         if let id = libraryId, let t = library.first(where: { $0.id == id }) {

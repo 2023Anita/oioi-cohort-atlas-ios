@@ -170,7 +170,7 @@ jobs:
           xcrun simctl launch "$U" com.apple.Preferences || true
           sleep 45
           xcrun simctl terminate "$U" com.apple.Preferences || true
-      - name: UI tests (P1UITests + B7UITests + B9UITests)
+      - name: UI tests (P1UITests + B7UITests + B9UITests + B10UITests)
         run: |
           set -o pipefail
           mkdir -p build/logs
@@ -183,7 +183,7 @@ jobs:
                 -destination "id=$U" -derivedDataPath build/DerivedData \
                 -clonedSourcePackagesDirPath build/SourcePackages -resultBundlePath build/ui.xcresult \
                 -only-testing:CohortAtlasUITests/P1UITests -only-testing:CohortAtlasUITests/B7UITests \
-                -only-testing:CohortAtlasUITests/B9UITests \
+                -only-testing:CohortAtlasUITests/B9UITests -only-testing:CohortAtlasUITests/B10UITests \
                 CODE_SIGNING_ALLOWED=NO > build/logs/ui.log 2>&1 ) &
             pid=$!; ( sleep 1800; pkill -f "xcodebuild test" ) & watchdog=$!
             wait $pid || true

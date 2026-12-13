@@ -56,6 +56,21 @@ final class AppModel {
     /// toggle lives here, so switching the language on that screen neither resets the toggle nor re-presents it.
     var showIntro = false
     var introAcknowledged = false
+    /// b10: page the welcome opens on (0 = first of three). UI tests start on the last page (notices + start
+    /// buttons, as before b10) unless launched with -CA_WELCOME; Settings → 使用指南 replays from page 0.
+    var introStartPage = (AppModel.isUITest && !ProcessInfo.processInfo.arguments.contains("-CA_WELCOME")) ? 2 : 0
+    /// b10: unified 添加病历 sheet, the patient it was opened for (nil = decide after import) and the running import.
+    var showAddRecords = false
+    /// b10: new-project form (opened from the welcome as well as from the project list).
+    var showNewProject = false
+    var addRecordsPatientId: String?
+    var importRun: ImportRun?
+    /// b10: the 上手清单 card is hidden for this project set (Settings → 使用指南 shows it again).
+    var checklistHidden: Bool {
+        get { _ = checklistRevision; return UserDefaults.standard.bool(forKey: "ca.checklist.hidden") }
+        set { UserDefaults.standard.set(newValue, forKey: "ca.checklist.hidden"); checklistRevision += 1 }
+    }
+    var checklistRevision = 0
     var errorMessage: String?
 
     /// Who reviews (stored locally; written into the audit log). Defaults to the device owner placeholder.

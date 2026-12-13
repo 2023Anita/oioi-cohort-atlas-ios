@@ -50,6 +50,7 @@ extension AppModel {
 
     func installUITestFixture(_ name: String) {
         if name == "b9" { installB9Fixture(); return }
+        if name == "b10" { installB10Fixture(); return }
         guard let repo = repository, let owner = try? Self.makeSyntheticOwner(name: name) else { return }
         do {
             let inv = try owner.repo.makeInvite(spaceId: owner.space.id, role: name == "viewer" ? .viewer : .editor, validDays: 1, maxUses: 1, me: owner.me)
@@ -94,6 +95,31 @@ extension AppModel {
             try repo.setValue(projectId: b.id, patientId: pt.id, fieldKey: "age_years", value: "61", missing: nil, actor: "UI 测试")
             reloadProjects()
             select(b.id)
+            section = .overview
+            hasSeenIntro = true
+            introAcknowledged = true
+        } catch {
+            errorMessage = AppErrorText.message(error)
+        }
+    }
+}
+
+extension AppModel {
+    /// b10 UI test (-CA_UITEST_FIXTURE b10): one synthetic project with two patients and three documents waiting
+    /// in 待归档 (one named after a research ID, two camera-roll names). Rows only; no real files.
+    func installB10Fixture() {
+        guard let repo = repository, let t = TemplateLibrary.builtIn(id: TemplateLibrary.periopId) else { return }
+        do {
+            let p = Project(name: "合成队列（上手）", centerCode: "S01", templateKey: t.id, dateShiftPolicy: .alreadyShifted)
+            let inst = t.instantiate(projectId: p.id)
+            try repo.createProject(p, fields: inst.fields, rules: inst.rules, qc: inst.qc, actor: "UI 测试")
+            for i in 1...2 { try repo.addPatient(Patient(projectId: p.id, studyCode: "S01-000\(i)", dateShiftDays: 0), actor: "UI 测试") }
+            for (i, name) in ["S01-0002_血常规_合成.pdf", "IMG_0001.HEIC", "IMG_0002.HEIC"].enumerated() {
+                try repo.addDocument(Document(projectId: p.id, fileName: name, storedPath: "Files/b10-\(i).pdf", kind: .labReport,
+                                              pageCount: 1, sha256: "b10synthetic\(i)"), actor: "UI 测试")
+            }
+            reloadProjects()
+            select(p.id)
             section = .overview
             hasSeenIntro = true
             introAcknowledged = true

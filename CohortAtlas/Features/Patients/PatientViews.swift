@@ -34,9 +34,11 @@ struct PatientListView: View {
                 }
                 .padding(.vertical, 4)
                 .tag(p.id)
+                .recordDrop(model: model, patientId: p.id)   // b10 iPad: drop files onto a patient
             }
         }
         .listStyle(.insetGrouped)
+        .recordDrop(model: model)
         .searchable(text: $query, prompt: L("patients.search"))
         .navigationTitle(L("section.patients"))
         .toolbar {
@@ -44,9 +46,17 @@ struct PatientListView: View {
                 Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel(L("patients.add"))
                     .accessibilityIdentifier("patients.add").editAction()
             }
+            ToolbarItem(placement: .primaryAction) {
+                Button { model.addRecordsPatientId = nil; model.showAddRecords = true } label: { Image(systemName: "doc.badge.plus") }
+                    .accessibilityLabel(L("addRecords.title"))
+                    .accessibilityIdentifier("patients.addRecords").editAction()
+            }
         }
         .overlay {
-            if patients.isEmpty { EmptyStateView(symbol: "person.2", title: L("patients.empty.title"), message: L("patients.empty.message")) }
+            if patients.isEmpty {
+                EmptyStateView(symbol: "person.2", title: L("patients.empty.title"), message: L("patients.empty.message"),
+                               actionTitle: model.readOnly || !query.isEmpty ? nil : L("patients.add"), actionId: "empty.addPatient") { adding = true }
+            }
         }
         .alert(L("patients.add"), isPresented: $adding) {
             Button(L("common.create")) { addPatient() }
@@ -113,6 +123,14 @@ struct PatientDetailView: View {
             .listStyle(.insetGrouped)
             .canvas()
             .navigationTitle(p.studyCode)
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { model.addRecordsPatientId = p.id; model.showAddRecords = true } label: { Image(systemName: "doc.badge.plus") }
+                        .accessibilityLabel(L("addRecords.forThisPatient"))
+                        .accessibilityIdentifier("patient.addRecords").editAction()
+                }
+            }
+            .recordDrop(model: model, patientId: p.id)
             .sheet(item: $editingField) { f in
                 ValueEditor(patient: p, field: f, current: values.first { $0.fieldKey == f.key && $0.instance == 0 && $0.arrayIndex == 0 })
                     .appLanguage()

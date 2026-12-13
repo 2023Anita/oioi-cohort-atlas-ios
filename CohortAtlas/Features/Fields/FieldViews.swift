@@ -103,7 +103,8 @@ struct FieldCatalogView: View {
         .sheet(item: $newField) { f in FieldEditorView(field: f, isNew: true).appLanguage() }
         .sheet(isPresented: $showTemplates) { TemplateLibraryView().appLanguage() }
         .sheet(isPresented: $showSynonyms) { NavigationStack { SynonymListView() }.appLanguage() }
-        .overlay { if fields.isEmpty && deprecated.isEmpty { EmptyStateView(symbol: "list.bullet.rectangle", title: L("fields.empty.title"), message: L("fields.empty.message")) } }
+        .overlay { if fields.isEmpty && deprecated.isEmpty { EmptyStateView(symbol: "list.bullet.rectangle", title: L("fields.empty.title"), message: L("fields.empty.message"),
+                                                 actionTitle: model.readOnly ? nil : L("workflow.dictionary"), actionId: "empty.importDictionary") { showDictionary = true } } }
     }
 
     private func startNewField() {

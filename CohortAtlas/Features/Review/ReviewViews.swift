@@ -44,7 +44,8 @@ struct ReviewQueueView: View {
                 .accessibilityIdentifier("review.noSource")
             }
             if queue.isEmpty && orphanCount == 0 {
-                EmptyStateView(symbol: "checkmark.seal", title: L("review.empty.title"), message: L("review.empty.message"))
+                EmptyStateView(symbol: "checkmark.seal", title: L("review.empty.title"), message: L("review.empty.message"),
+                               actionTitle: L("review.empty.action"), actionId: "empty.toDocuments") { model.section = .documents }
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
             }

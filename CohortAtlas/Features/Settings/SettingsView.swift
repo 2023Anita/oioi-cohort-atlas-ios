@@ -26,6 +26,7 @@ struct SettingsView: View {
                     .pickerStyle(.inline)
                     .labelsHidden()
                 }
+                GuideSettingsSection()
                 Section {
                     TextField(L("settings.reviewer"), text: $reviewer)
                         .onSubmit { model.reviewer = reviewer }

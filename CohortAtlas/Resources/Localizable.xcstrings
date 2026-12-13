@@ -316,6 +316,846 @@
         }
       }
     },
+    "addRecords.assign.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorschläge stammen aus einer Studien-ID im Dateinamen oder Text; nur eingeschaltete werden zugeordnet. Der Rest wartet im Eingang auf eine Sammelzuordnung."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggestions come from a research ID in the file name or text; only switched-on ones are assigned. The rest go to the inbox for batch assignment later."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "候補はファイル名や本文の研究番号に基づきます。オンにしたものだけを割り当て、残りは「未振り分け」に入り、後でまとめて割り当てられます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建议来自文件名或内容里的研究编号，打开的开关才会归属；其余进入“待归档”，之后可批量归属。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建議來自文件名或內容裡的研究編號，打開的開關纔會歸屬；其餘進入「待歸檔」，之後可批量歸屬。"
+          }
+        }
+      }
+    },
+    "addRecords.assign.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Patienten zuordnen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assign to patients"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "患者への割り当て"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归属患者"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歸屬患者"
+          }
+        }
+      }
+    },
+    "addRecords.autoExtract": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach dem Import extrahieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extract after import"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取り込み後に自動抽出"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入后自动抽取"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匯入後自動抽取"
+          }
+        }
+      }
+    },
+    "addRecords.autoExtract.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur für Unterlagen mit Patient; Ergebnisse müssen weiterhin geprüft werden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runs only on records that belong to a patient; results still need human review."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "患者に割り当て済みの記録だけが対象で、結果は人の確認が必要です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只对已归属患者的病历运行；结果仍需人工核对。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只對已歸屬患者的病歷運行；結果仍需人工核對。"
+          }
+        }
+      }
+    },
+    "addRecords.duplicates": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Dateien haben denselben Inhalt wie bereits importierte (oder doppelt in dieser Auswahl) und werden übersprungen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld files have the same content as records already imported (or repeat in this batch) and will be skipped."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 件のファイルは取り込み済みの内容と同一（または今回の重複）のため、スキップします。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有 %lld 个文件和已导入的内容相同（或本次重复），将跳过。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有 %lld 個文件和已匯入的內容相同（或本次重複），將跳過。"
+          }
+        }
+      }
+    },
+    "addRecords.duplicates.continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duplikate überspringen, die übrigen %lld importieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip duplicates, import the other %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重複をスキップして残り %lld 件を取り込む"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳过重复，导入其余 %lld 个"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳過重複，匯入其餘 %lld 個"
+          }
+        }
+      }
+    },
+    "addRecords.duplicates.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle gewählten Dateien wurden bereits importiert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All selected files were imported before; nothing to add."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択したファイルはすべて取り込み済みです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所选文件都已导入过，无需再导入。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所選文件都已匯入過，無需再匯入。"
+          }
+        }
+      }
+    },
+    "addRecords.files": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dateien"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイル"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件"
+          }
+        }
+      }
+    },
+    "addRecords.files.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDFs oder Bilder aus der Dateien-App, mehrere auf einmal."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDFs or images from the Files app, several at once."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「ファイル」App から PDF や画像を複数選択。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从“文件”App 选 PDF 或图片，可多选。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從「文件」App 選 PDF 或圖片，可多選。"
+          }
+        }
+      }
+    },
+    "addRecords.forPatient": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für Patient: %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For patient: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "割り当て先：%@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将归属到：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將歸屬到：%@"
+          }
+        }
+      }
+    },
+    "addRecords.forThisPatient": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unterlagen für diesen Patienten hinzufügen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add records for this patient"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この患者に記録を追加"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为该患者添加病历"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "為該患者添加病歷"
+          }
+        }
+      }
+    },
+    "addRecords.intro": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erst das Material wählen, danach Patienten zuordnen: Dateien mit Studien-ID im Namen oder Text bekommen einen Vorschlag zur Bestätigung; der Rest wartet im Eingang."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick the material first and assign patients afterwards: files with a research ID in the name or text get a suggestion for you to confirm; the rest wait in the inbox."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先に資料を選び、取り込み後に患者へ割り当てます。名前や本文に研究番号があれば候補を示し、確認はあなたが行います。それ以外は「未振り分け」に入ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先选资料，导入后再归属到患者：文件名或内容里有研究编号的会给出建议，由你确认；其余进入“待归档”。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先選資料，匯入後再歸屬到患者：文件名或內容裡有研究編號的會給出建議，由你確認；其餘進入「待歸檔」。"
+          }
+        }
+      }
+    },
+    "addRecords.photos": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotomediathek"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo library"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真ライブラリ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "照片图库"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "照片圖庫"
+          }
+        }
+      }
+    },
+    "addRecords.photos.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos von Befunden oder Akten, mehrere auf einmal; HEIC wird umgewandelt; kein voller Mediathekzugriff nötig."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos of lab reports or records, several at once; HEIC is converted; no full library access needed."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "検査票や記録の写真を複数選択。HEIC は自動変換し、ライブラリ全体へのアクセスは不要です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拍下的化验单、病历照片，可多选；HEIC 自动转换，不需要相册完整权限。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拍下的化驗單、病歷照片，可多選；HEIC 自動轉換，不需要相冊完整權限。"
+          }
+        }
+      }
+    },
+    "addRecords.progress": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importiere %1$lld von %2$lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importing %1$lld of %2$lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取り込み中 %1$lld/%2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在导入 %1$lld/%2$lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在匯入 %1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "addRecords.result": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld importiert, %2$lld Duplikate übersprungen, %3$lld nicht lesbar."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld imported, %2$lld duplicates skipped, %3$lld unreadable."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 件取り込み、重複 %2$lld 件をスキップ、読み取り不可 %3$lld 件。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已导入 %1$lld 份，跳过重复 %2$lld 份，无法读取 %3$lld 份。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已匯入 %1$lld 份，跳過重複 %2$lld 份，無法讀取 %3$lld 份。"
+          }
+        }
+      }
+    },
+    "addRecords.scan": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scannen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキャン"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扫描"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "掃描"
+          }
+        }
+      }
+    },
+    "addRecords.scan.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papierbefunde und Akten mit der Kamera scannen; Ränder werden automatisch zugeschnitten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan paper reports and records with the camera; edges are cropped automatically."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラで紙の検査票や記録をスキャン。端は自動で切り取ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用相机扫描纸质化验单和病历，自动裁边。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用相機掃描紙質化驗單和病歷，自動裁邊。"
+          }
+        }
+      }
+    },
+    "addRecords.scan.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf diesem Gerät ist keine Dokumentkamera verfügbar."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No document camera is available on this device."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末ではドキュメントスキャンを使用できません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备没有可用的文档扫描相机。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此設備沒有可用的文檔掃描相機。"
+          }
+        }
+      }
+    },
+    "addRecords.suggest.fileName": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ zuordnen (aus dem Dateinamen)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assign to %@ (from the file name)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ に割り当て（ファイル名から）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归属到 %@（按文件名）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歸屬到 %@（按文件名）"
+          }
+        }
+      }
+    },
+    "addRecords.suggest.text": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ zuordnen (ID im Text gefunden)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assign to %@ (ID found in the text)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ に割り当て（本文の番号から）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归属到 %@（按内容中的编号）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歸屬到 %@（按內容中的編號）"
+          }
+        }
+      }
+    },
+    "addRecords.summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld Unterlagen hinzugefügt, %2$lld im Eingang, %3$lld Duplikate übersprungen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added %1$lld records, %2$lld in the inbox, %3$lld duplicates skipped"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録 %1$lld 件を追加、未振り分け %2$lld 件、重複 %3$lld 件をスキップ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已添加 %1$lld 份病历，%2$lld 份待归档，跳过重复 %3$lld 份"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已添加 %1$lld 份病歷，%2$lld 份待歸檔，跳過重複 %3$lld 份"
+          }
+        }
+      }
+    },
+    "addRecords.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unterlagen hinzufügen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add records"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録を追加"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加病历"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加病歷"
+          }
+        }
+      }
+    },
+    "addRecords.toInbox": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Patient erkannt; kommt in den Eingang"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No patient recognised; goes to the inbox"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "患者を特定できず「未振り分け」へ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未识别患者，进入待归档"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未識別患者，進入待歸檔"
+          }
+        }
+      }
+    },
     "admitSource.emergency": {
       "extractionState": "manual",
       "localizations": {
@@ -3357,6 +4197,426 @@
           "stringUnit": {
             "state": "translated",
             "value": "多中心（第二中心）"
+          }
+        }
+      }
+    },
+    "checklist.allDone": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles erledigt. Die Liste lässt sich ausblenden und unter Einstellungen → Anleitung wieder öffnen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All done. You can hide the list and reopen it any time in Settings → Guide."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべて完了しました。リストは閉じても、設定 → ガイドからいつでも開けます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部完成。可以收起清单，之后在设置 → 使用指南里重新打开。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部完成。可以收起清單，之後在設定 → 使用指南里重新打開。"
+          }
+        }
+      }
+    },
+    "checklist.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erledigt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完了"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成"
+          }
+        }
+      }
+    },
+    "checklist.hide": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checkliste ausblenden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide the checklist"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リストを閉じる"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收起清单"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收起清單"
+          }
+        }
+      }
+    },
+    "checklist.progress": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld von %2$lld Schritten erledigt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld steps done"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld ステップ中 %1$lld 完了"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成 %1$lld/%2$lld 步"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成 %1$lld/%2$lld 步"
+          }
+        }
+      }
+    },
+    "checklist.review.count": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld von %2$lld geprüft"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld reviewed"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld 件中 %1$lld 件確認済み"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已核对 %1$lld/%2$lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已核對 %1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "checklist.step.document": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die erste Unterlage hinzufügen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add the first record"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最初の記録を追加"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加第一份病历"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加第一份病歷"
+          }
+        }
+      }
+    },
+    "checklist.step.export": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einmal exportieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export once"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 回書き出す"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出一次"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匯出一次"
+          }
+        }
+      }
+    },
+    "checklist.step.extraction": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einmal extrahieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run one extraction"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抽出を 1 回実行"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跑一次抽取"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跑一次抽取"
+          }
+        }
+      }
+    },
+    "checklist.step.patient": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den ersten Patienten anlegen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add the first patient"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最初の患者を追加"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加第一位患者"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加第一位患者"
+          }
+        }
+      }
+    },
+    "checklist.step.project": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Projekt anlegen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create a project"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトを作る"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建一个项目"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建一個項目"
+          }
+        }
+      }
+    },
+    "checklist.step.review": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "10 Werte prüfen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review 10 values"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "10 件の値を確認"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核对 10 个数值"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核對 10 個數值"
+          }
+        }
+      }
+    },
+    "checklist.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erste Schritte"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getting started"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "はじめの一歩"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上手清单"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上手清單"
           }
         }
       }
@@ -16206,6 +17466,671 @@
         }
       }
     },
+    "guide.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Anleitung zeigt nur den Weg; sie bestätigt oder ändert keine Daten für Sie."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guidance only shows the way; it never confirms or changes data for you."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ガイドは道案内だけで、データを代わりに確定・変更することはありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "引导只指路，不会替你确认或修改任何数据。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "引導只指路，不會替你確認或修改任何數據。"
+          }
+        }
+      }
+    },
+    "guide.replayWelcome": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Begrüßung erneut ansehen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replay the welcome"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ようこそ画面をもう一度見る"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重看欢迎介绍"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重看歡迎介紹"
+          }
+        }
+      }
+    },
+    "guide.showChecklist": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checkliste und Hinweise wieder zeigen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show the checklist and screen tips again"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "はじめの一歩と画面ヒントを再表示"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新打开上手清单和页面提示"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新打開上手清單和頁面提示"
+          }
+        }
+      }
+    },
+    "guide.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anleitung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guide"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ガイド"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用指南"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用指南"
+          }
+        }
+      }
+    },
+    "help.button": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Über diese Seite"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About this screen"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この画面について"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本页说明"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本頁說明"
+          }
+        }
+      }
+    },
+    "help.cohort": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bedingungen auf Variablen (Field IDs) hinzufügen; jeder Schritt zeigt die Restzahl – ein berichtbarer Auswahlfluss. Ergebnis als breite Tabelle exportieren, Abfrage speichern oder als Datei teilen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add conditions on variables (Field IDs); each step shows how many remain, giving a reportable selection flow. Export the result as a wide table, save the query or share it as a file."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変数（Field ID）に条件を加えると、各段階の該当人数が表示され、報告できる選択フローになります。結果は横持ち表として書き出し、検索を保存またはファイルで共有できます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按变量（Field ID）添加条件，每一步显示命中人数，形成可报告的筛选流程。结果可导出宽表、保存检索或分享为文件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按變量（Field ID）添加條件，每一步顯示命中人數，形成可報告的篩選流程。結果可匯出寬表、保存檢索或分享為文件。"
+          }
+        }
+      }
+    },
+    "help.documents": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unterlagen werden auf dem Gerät gelesen und ohne Identifikatoren gespeichert. „Unterlagen hinzufügen“ für Fotos, Dateien oder Scans; ohne Patient landen sie im Eingang zur Sammelzuordnung. Nur Unterlagen mit Patient werden extrahiert; die Ergebnisse gehen in die Prüfung."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Records are read on this device and stored with identifiers removed. Use “Add records” for photos, files or scans; records without a patient go to the inbox for batch assignment. Only records with a patient can be extracted; results go to review."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録は端末内で読み取り、識別情報を除いて保存します。「記録を追加」で写真・ファイル・スキャンを取り込みます。患者のない記録は「未振り分け」に入り、まとめて割り当てられます。抽出できるのは患者のある記録だけで、結果は確認に回ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "病历在本机读取文字，去除可识别信息后保存。用“＋ 添加病历”从照片、文件或扫描导入；没有归属患者的进入“待归档”，可批量归属。只有归属了患者的病历才能抽取，抽取结果进入核对。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "病歷在本機讀取文字，去除可識別資訊後保存。用「＋ 添加病歷」從照片、文件或掃描匯入；沒有歸屬患者的進入「待歸檔」，可批量歸屬。只有歸屬了患者的病歷才能抽取，抽取結果進入核對。"
+          }
+        }
+      }
+    },
+    "help.evaluation": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Evaluation vergleicht die Extraktion mit einem Goldstandard (oder der Prüfung) – Präzision, Recall und Fehlerarten zeigen, wie verlässlich sie ist."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The evaluation compares extraction with a gold standard (or human review), with precision, recall and error types, to judge whether extraction can be trusted."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "評価では抽出結果を正解データ（または人の確認結果）と比べ、適合率・再現率・誤りの種類を示し、抽出の信頼性を判断します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "评测页把抽取结果与金标准（或人工核对结果）对比，给出准确率、召回率和错误类型，帮助判断抽取规则是否可靠。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "評測頁把抽取結果與金標準（或人工核對結果）對比，給出準確率、召回率和錯誤類型，幫助判斷抽取規則是否可靠。"
+          }
+        }
+      }
+    },
+    "help.export": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version, Variablen, Tabellenform (eine Zeile je Patient, je Instanz, lang …) und Darstellung fehlender Werte wählen; nur geprüfte Werte möglich. Exporte enthalten Codebook und README und werden protokolliert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the version, variables, table shape (one row per patient, per instance, long …) and how missing values are written; you can export reviewed values only. Exports include a codebook and README and are logged in the audit trail."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "書き出し前にバージョン・変数・表の形（患者ごと、回ごと、縦持ちなど）・欠測の表し方を選びます。確認済みの値だけを書き出すこともできます。変数説明と README を含み、監査記録に残ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出前选择版本、变量、表的形状（每人一行、每次一行、长表等）和缺失表示方式，可只导出已核对的值。导出包含变量说明和 README，并记录在审计里。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匯出前選擇版本、變量、表的形狀（每人一行、每次一行、長表等）和缺失表示方式，可只匯出已核對的值。匯出包含變量說明和 README，並記錄在審計裡。"
+          }
+        }
+      }
+    },
+    "help.fields": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jede Variable hat einen festen Namen und eine Field ID, Typ, Einheit, Codeliste, Pflichtregel und Definition; Änderungen erzeugen eine neue Revision, Variablen einer eingefrorenen Version lassen sich nicht umbenennen. Variablen aus der Vorlagenbibliothek hinzufügen, JSON-/REDCap-Verzeichnis importieren oder Codebook exportieren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every variable has a stable name and Field ID, type, unit, code list, requirement and definition; changes create a new definition revision, and variables in a frozen version cannot be renamed. Add variables from the template library, import a JSON / REDCap dictionary or export a codebook."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各変数には固定の変数名と Field ID、型・単位・コード表・必須条件・定義があります。変更すると定義の新しい版が作られ、凍結版で使った変数は改名できません。テンプレートライブラリからの追加、JSON / REDCap 辞書の取り込み、Codebook の書き出しができます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每个变量有稳定的变量名和 Field ID、类型、单位、编码表、必填规则和定义；修改会生成新的定义版本，已用于冻结版本的变量不能改名。可从模板库追加变量、导入 JSON / REDCap 字典或导出 Codebook。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每個變量有穩定的變量名和 Field ID、類型、單位、編碼表、必填規則和定義；修改會生成新的定義版本，已用於凍結版本的變量不能改名。可從範本庫追加變量、匯入 JSON / REDCap 字典或匯出 Codebook。"
+          }
+        }
+      }
+    },
+    "help.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Daten bleiben auf dem Gerät; extrahierte Ergebnisse gehen erst nach menschlicher Prüfung in die Analyse."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All data stays on this device; extracted results enter the analysis only after human review."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データはすべて端末内です。抽出結果は人の確認を経て初めて解析に入ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有数据只在本机；抽取结果须经人工核对才进入分析。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有數據只在本機；抽取結果須經人工核對才進入分析。"
+          }
+        }
+      }
+    },
+    "help.missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fehlende Werte je Variable, getrennt nach solchen, die noch aus Unterlagen gefüllt werden können, und solchen, die einen Fehlgrund brauchen (nicht erfolgt, nicht dokumentiert, nicht zutreffend, unbekannt). Eine Variable antippen zeigt die Patienten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing data is listed by variable, separating values that unextracted records may still fill from those that need a reason code (not done, not recorded, not applicable, unknown). Tap a variable to see the patients."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "欠測は変数ごとに一覧され、未抽出の記録から補えるものと、理由コード（未実施・未記録・該当なし・不明）が必要なものを区別します。変数をタップすると該当患者を表示します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "缺失页按变量列出缺失人数，区分还能从未抽取病历补上的和需要标注原因（未做、未记录、不适用、未知）的。点变量可看到具体患者。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "缺失頁按變量列出缺失人數，區分還能從未抽取病歷補上的和需要標註原因（未做、未記錄、不適用、未知）的。點變量可看到具體患者。"
+          }
+        }
+      }
+    },
+    "help.overview": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Übersicht zeigt Patienten, Variablen, Vollständigkeit, offene Prüfungen und die letzte Version. Die Checkliste nennt die sechs Hauptschritte; ein Tipp öffnet die passende Seite – sie zeigt nur den Fortschritt und erledigt nichts für Sie. Das Menü importiert Felderverzeichnis, Tabellen und Verlegungen oder öffnet die Projekteinstellungen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The overview sums up patients, variables, completeness, values waiting for review and the latest version. The checklist lists the six main steps; tap one to open its page — it only shows progress and never completes a step for you. The menu imports a field dictionary, tables and ward transfers, or opens project settings."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "概要には患者数・変数数・完全性・確認待ち・最新バージョンがまとまっています。はじめの一歩は 6 つの手順を示し、タップで該当画面へ移動します。進み具合を示すだけで、代わりに作業を完了することはありません。メニューから項目辞書・表・転棟記録の取り込みやプロジェクト設定を開けます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "概览汇总项目的患者数、变量数、完整度、待核对数量和最新版本。上手清单列出主线的六步，点任一步直接跳到对应页面；清单只显示进度，不会替你完成任何步骤。右上角菜单可导入字段字典、表格和转科记录，或打开项目设置。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "概覽彙總項目的患者數、變量數、完整度、待核對數量和最新版本。上手清單列出主線的六步，點任一步直接跳到對應頁面；清單隻顯示進度，不會替你完成任何步驟。右上角菜單可匯入字段字典、表格和轉科記錄，或打開項目設定。"
+          }
+        }
+      }
+    },
+    "help.patients": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Liste zeigt nur Studien-ID, Geschlecht, Geburtsjahr und Vollständigkeit – keine Namen, Aktennummern, Ausweise oder Telefonnummern. Einen Patienten öffnen, um Werte zu bearbeiten, Fehlgründe zu codieren und Aufenthalte, Verlegungen und Zeitverlauf zu sehen. Auf dem iPad PDFs oder Fotos auf einen Patienten ziehen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The list shows only research ID, sex, birth year and completeness — no names, record numbers, ID cards or phone numbers are stored. Open a patient to edit values, code missing reasons and see admissions, ward stays and the timeline. On iPad, drop PDFs or photos onto a patient to add records for them."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一覧には研究番号・性別・生年・完全性のみを表示し、氏名・カルテ番号・身分証・電話番号は保存しません。患者を開くと値の編集、欠測理由の入力、入院・転棟・経過タイムラインを確認できます。iPad では PDF や写真を患者にドロップして記録を追加できます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "患者列表只显示研究编号、性别、出生年和变量完整度，不保存姓名、病历号、身份证或电话。点开患者可编辑变量值、标注缺失原因，查看住院、转科和病程时间轴。在 iPad 上可把 PDF 或照片直接拖到某位患者上，为其添加病历。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "患者列表只顯示研究編號、性別、出生年和變量完整度，不保存姓名、病歷號、身份證或電話。點開患者可編輯變量值、標註缺失原因，查看住院、轉科和病程時間軸。在 iPad 上可把 PDF 或照片直接拖到某位患者上，為其添加病歷。"
+          }
+        }
+      }
+    },
+    "help.qc": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die QS prüft Werte außerhalb des Bereichs, Codes außerhalb der Liste, falsche Typen, Logikwidersprüche, Zeitfolge, Duplikatkonflikte, ungeprüfte unsichere Werte und Fakten außerhalb von Aufenthalten. Nach Schwere sortiert; antippen führt hin."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QC checks out-of-range values, codes outside the list, wrong types, logic contradictions, time order, duplicate conflicts, unreviewed low-confidence values and facts outside stays. Issues are sorted by severity; tap one to go there."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "品質管理は範囲外の値、コード表外、型の誤り、論理矛盾、時系列、重複の衝突、未確認の低信頼度値、入院期間外の事実を確認します。問題は重大度順で、タップで移動します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "质控自动检查超出范围、不在编码表、类型错误、逻辑矛盾、时间顺序、重复冲突、未核对的低置信度值和住院时间外的事实。问题按严重程度排列，点开可直达。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "品管自動檢查超出範圍、不在編碼表、類型錯誤、邏輯矛盾、時間順序、重複衝突、未核對的低置信度值和住院時間外的事實。問題按嚴重程度排列，點開可直達。"
+          }
+        }
+      }
+    },
+    "help.review": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Prüfliste ist nach Unterlagen gruppiert, unsichere zuerst. Jeden Wert an seiner markierten Stelle im Original bestätigen, korrigieren oder verwerfen; wer und wann steht im Prüfprotokoll. Ungeprüfte Werte lassen sich vom Export ausschließen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The review queue is grouped by record, lowest confidence first. Check each value against its highlighted place in the source and confirm, correct or reject it; who and when go into the audit trail. Unreviewed values can be excluded from exports."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認キューは記録ごとにまとまり、信頼度の低いものが先です。原文の強調位置と照らして値を確定・修正・不採用にし、担当者と時刻は監査記録に残ります。未確認の値は書き出しから除外できます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核对队列按病历分组，低置信度优先。每个数值对照原文高亮位置确认、修改或不采用，操作人和时间写入审计记录。未经核对的数值可在导出时排除。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核對隊列按病歷分組，低置信度優先。每個數值對照原文高亮位置確認、修改或不採用，操作人和時間寫入審計記錄。未經核對的數值可在匯出時排除。"
+          }
+        }
+      }
+    },
+    "help.sharing": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Abteilungsbereich verbindet mehrere Geräte über verschlüsselte Dateien oder Nahbereichssync: Die Leitung lädt ein, Rollen regeln das Bearbeiten, Nur-Lese-Geräte können nicht schreiben. Die Multicenter-Seiten ordnen Variablen eines zweiten Zentrums zu und fassen zusammen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A department space lets several devices work together through encrypted files or nearby sync: the owner invites members, roles decide who may edit, read-only devices cannot write. The multi-centre pages map a second centre's variables and combine results."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "診療科スペースでは暗号化ファイルや近くの同期で複数端末が協力します。責任者がメンバーを招待し、役割が編集可否を決め、閲覧専用端末は書き込めません。多施設ページでは第二施設の変数を対応付けて集計できます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科室空间让多台设备通过加密文件或附近同步协作：负责人邀请成员，角色决定能否修改，只读设备无法写入。多中心页可映射第二中心的变量并汇总。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科室空間讓多臺設備通過加密文件或附近同步協作：負責人邀請成員，角色決定能否修改，只讀設備無法寫入。多中心頁可映射第二中心的變量並彙總。"
+          }
+        }
+      }
+    },
+    "help.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hilfe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Help"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "説明"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "说明"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "說明"
+          }
+        }
+      }
+    },
+    "help.versions": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine eingefrorene Version bewahrt alle Daten, Felddefinitionen und Regelversionen dieses Moments; spätere Änderungen betreffen sie nicht. Jede Version hat eine ID für Exporte und Publikationen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A frozen version keeps all data, field definitions and rule versions of that moment; later edits do not change it. Each version has an ID that exports and papers can cite."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "凍結したバージョンはその時点のデータ・項目定義・ルール版をすべて保持し、その後の変更の影響を受けません。各版の番号を書き出しや論文で引用できます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "冻结版本保存当时的全部数据、字段定义和规则版本，之后的修改不影响它。每个版本有编号，导出和论文可引用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "凍結版本保存當時的全部數據、字段定義和規則版本，之後的修改不影響它。每個版本有編號，匯出和論文可引用。"
+          }
+        }
+      }
+    },
     "identifier.address": {
       "extractionState": "manual",
       "localizations": {
@@ -17042,6 +18967,391 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法讀取該文件。"
+          }
+        }
+      }
+    },
+    "inbox.applySuggestions": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie vorgeschlagen zuordnen (%lld)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assign as suggested (%lld)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "候補どおり割り当て（%lld 件）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按建议归属（%lld 份）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按建議歸屬（%lld 份）"
+          }
+        }
+      }
+    },
+    "inbox.assign": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einem Patienten zuordnen… (%lld gewählt)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assign to a patient… (%lld selected)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "患者に割り当て…（%lld 件選択）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归属到患者…（已选 %lld 份）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歸屬到患者…（已選 %lld 份）"
+          }
+        }
+      }
+    },
+    "inbox.assigned": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Unterlagen zugeordnet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld records assigned"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 件の記録を割り当てました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已归属 %lld 份病历"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已歸屬 %lld 份病歷"
+          }
+        }
+      }
+    },
+    "inbox.empty.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unterlagen ohne Patient erscheinen hier."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Records without a patient appear here."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "患者のない記録がここに表示されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有归属患者的病历会出现在这里。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有歸屬患者的病歷會出現在這裡。"
+          }
+        }
+      }
+    },
+    "inbox.empty.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Eingang ist leer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The inbox is empty"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未振り分けはありません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待归档是空的"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待歸檔是空的"
+          }
+        }
+      }
+    },
+    "inbox.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auswählen und gemeinsam zuordnen; nur Unterlagen mit Patient können extrahiert werden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select records to assign them together; only records with a patient can be extracted."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択してまとめて割り当てます。患者のある記録だけが抽出できます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "勾选后批量归属；只有归属了患者的病历才能抽取。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "勾選後批量歸屬；只有歸屬了患者的病歷才能抽取。"
+          }
+        }
+      }
+    },
+    "inbox.row": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Unterlagen noch ohne Patient"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld records not assigned to a patient yet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "患者未割り当ての記録 %lld 件"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 份病历还没有归属患者"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 份病歷還沒有歸屬患者"
+          }
+        }
+      }
+    },
+    "inbox.selectAll": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle wählen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select all"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべて選択"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全选"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全選"
+          }
+        }
+      }
+    },
+    "inbox.selectNone": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine wählen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select none"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択解除"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全不选"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全不選"
+          }
+        }
+      }
+    },
+    "inbox.suggested": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorschlag: %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggested: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "候補：%@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建议：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建議：%@"
+          }
+        }
+      }
+    },
+    "inbox.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eingang"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inbox"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未振り分け"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待归档"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待歸檔"
           }
         }
       }
@@ -21942,6 +24252,286 @@
           "stringUnit": {
             "state": "translated",
             "value": "自動同步（同一 Wi‑Fi 或附近）"
+          }
+        }
+      }
+    },
+    "newProject.dateShift.more": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehr dazu"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More detail"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "詳しい説明"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "详细说明"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "詳細說明"
+          }
+        }
+      }
+    },
+    "newProject.dateShift.short": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empfohlen: Daten beim Import pro Patient verschieben; Abstände innerhalb eines Patienten bleiben. Nach dem Import nicht mehr änderbar."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommended default: shift dates per patient on import; intervals within a patient stay exact. Cannot be changed once data is imported."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推奨：取り込み時に患者ごとに日付をずらします（患者内の間隔は保持）。データ取り込み後は変更できません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推荐默认：导入时按患者平移日期，同一患者内的间隔不变。导入数据后不能再改。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推薦預設：匯入時按患者平移日期，同一患者內的間隔不變。匯入數據後不能再改。"
+          }
+        }
+      }
+    },
+    "newProject.preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Variablen ansehen (%lld)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview variables (%lld)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変数をプレビュー（%lld 件）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预览变量（%lld 个）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "預覽變量（%lld 個）"
+          }
+        }
+      }
+    },
+    "newProject.step": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schritt %1$lld von %2$lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Step %1$lld of %2$lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ステップ %1$lld/%2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %1$lld/%2$lld 步"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %1$lld/%2$lld 步"
+          }
+        }
+      }
+    },
+    "newProject.step.dateShift": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datumsverschiebung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date shifting"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日付シフト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日期平移"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日期平移"
+          }
+        }
+      }
+    },
+    "newProject.step.name": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名称"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名稱"
+          }
+        }
+      }
+    },
+    "newProject.step.name.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuerst einen Namen eingeben; darunter erscheinen Startvorlage und Datumsverschiebung."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Give it a name first; the starting template and date-shift steps appear below."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まず名前を付けると、下に開始テンプレートと日付シフトの手順が表示されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先起个名字，下面会出现起点模板和日期平移两步。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先起個名字，下面會出現起點範本和日期平移兩步。"
+          }
+        }
+      }
+    },
+    "newProject.step.template": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Startvorlage"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting template"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始テンプレート"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "起点模板"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "起點範本"
           }
         }
       }
@@ -28137,6 +30727,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "修改"
+          }
+        }
+      }
+    },
+    "review.empty.action": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unterlagen hinzufügen oder extrahieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add or extract records"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文書で追加・抽出する"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去文档页添加或抽取"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去文檔頁添加或抽取"
           }
         }
       }
@@ -40076,6 +42701,461 @@
         }
       }
     },
+    "tip.cohort": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kohorte nach Variablenbedingungen filtern und nach jeder Bedingung die Restzahl sehen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter the cohort by variable conditions and see how many remain after each one."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変数の条件でコホートを絞り込み、条件ごとの残り人数を確認できます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按变量条件筛选队列，每加一个条件都能看到剩下多少人。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按變量條件篩選隊列，每加一個條件都能看到剩下多少人。"
+          }
+        }
+      }
+    },
+    "tip.documents": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hier liegen alle Unterlagen; solche ohne Patient warten im Eingang."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All records live here; ones without a patient wait in the inbox for batch assignment."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべての記録がここにあります。患者のないものは「未振り分け」でまとめて処理します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有病历都在这里；没有归属患者的在“待归档”里批量处理。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有病歷都在這裡；沒有歸屬患者的在「待歸檔」裡批量處理。"
+          }
+        }
+      }
+    },
+    "tip.evaluation": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extraktion mit einem Goldstandard vergleichen: Genauigkeit und typische Fehler."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compare extraction results with a gold standard to see accuracy and common errors."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抽出結果を正解データと比べ、精度とよくある誤りを確認します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把抽取结果和金标准对比，看准确率和常见错误。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把抽取結果和金標準對比，看準確率和常見錯誤。"
+          }
+        }
+      }
+    },
+    "tip.export": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Variablen und Tabellenform wählen; CSV / Excel / REDCap samt Codebook exportieren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose variables and table shape; export CSV / Excel / REDCap with a codebook."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変数と表の形を選び、CSV / Excel / REDCap と変数説明を書き出します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择变量和表的形状，导出 CSV / Excel / REDCap 和变量说明。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇變量和表的形狀，匯出 CSV / Excel / REDCap 和變量說明。"
+          }
+        }
+      }
+    },
+    "tip.fields": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Katalog ist das Felderverzeichnis: jede Variable mit fester Field ID, Definition und Historie."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The catalog is the field dictionary: every variable has a fixed Field ID, definition and history."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変数カタログは項目辞書です。各変数に固定の Field ID・定義・履歴があります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "变量目录就是字段字典：每个变量有固定的 Field ID、定义和版本历史。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "變量目錄就是字段字典：每個變量有固定的 Field ID、定義和版本歷史。"
+          }
+        }
+      }
+    },
+    "tip.missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fehlende Werte je Variable: was sich aus Unterlagen füllen lässt und was einen Fehlgrund braucht."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing data by variable: what can be filled from records and what needs a missing-reason code."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変数ごとの欠測：記録から補えるものと、欠測理由が必要なものを確認します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按变量看缺失：哪些能从已有病历补、哪些需要标注缺失原因。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按變量看缺失：哪些能從已有病歷補、哪些需要標註缺失原因。"
+          }
+        }
+      }
+    },
+    "tip.ok": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verstanden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Got it"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "了解"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "知道了"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "知道了"
+          }
+        }
+      }
+    },
+    "tip.overview": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Projekt auf einen Blick: Die Checkliste führt durch den Ablauf, die Kacheln zeigen den Stand."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The whole project at a glance: the checklist walks you through the main line; the tiles show progress."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトの全体像です。はじめの一歩が流れを案内し、タイルが進み具合を示します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这里是项目的全貌：上手清单带你走完主线，数字卡片显示当前进度。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這裡是項目的全貌：上手清單帶你走完主線，數字卡片顯示當前進度。"
+          }
+        }
+      }
+    },
+    "tip.patients": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Patienten erscheinen nur mit Studien-ID; Dateien auf einen Patienten ziehen, um Unterlagen hinzuzufügen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each patient is shown only by research ID; drop files on a patient to add records for them."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "患者は研究番号だけで表示されます。ファイルを患者にドロップすると記録を追加できます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每位患者只用研究编号显示；把文件拖到某位患者上即可为其添加病历。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每位患者只用研究編號顯示；把文件拖到某位患者上即可為其添加病歷。"
+          }
+        }
+      }
+    },
+    "tip.qc": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QS prüft Bereiche, Codes, Logik und Zeitfolge; ein Problem antippen öffnet den Patienten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QC checks ranges, codes, logic and time order; tap an issue to open the patient."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "品質管理は範囲・コード・論理・時系列を確認します。問題をタップすると患者を開きます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "质控按范围、编码、逻辑和时序检查数据，点问题直达对应患者。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "品管按範圍、編碼、邏輯和時序檢查數據，點問題直達對應患者。"
+          }
+        }
+      }
+    },
+    "tip.review": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original und Werte nebeneinander: einzeln bestätigen, korrigieren oder verwerfen; unsichere zuerst."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source on one side, values on the other: confirm, correct or reject each; low confidence first."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原文と値を並べて、1 件ずつ確定・修正・不採用にします。信頼度の低いものが先です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左边原文、右边数值：逐条确认、修改或不采用，低置信度排在前面。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左邊原文、右邊數值：逐條確認、修改或不採用，低置信度排在前面。"
+          }
+        }
+      }
+    },
+    "tip.sharing": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abteilungsbereich: verschlüsselte Synchronisierung zwischen Geräten, Rollen regeln, wer bearbeiten darf."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Department space: encrypted sync between devices, with roles that control who can edit."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "診療科スペース：端末間で暗号化同期し、役割で編集権限を管理します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科室空间：在本机之间加密同步，按角色控制谁能修改。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科室空間：在本機之間加密同步，按角色控制誰能修改。"
+          }
+        }
+      }
+    },
+    "tip.versions": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Version einfrieren, damit Exporte und Publikationen dieselben Daten meinen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeze a version so exports and papers refer to the same data."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バージョンを凍結すると、書き出しや論文が同じデータを指します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "冻结一个版本，导出和论文就能对应到同一份数据。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "凍結一個版本，匯出和論文就能對應到同一份數據。"
+          }
+        }
+      }
+    },
     "transferImport.columns": {
       "extractionState": "manual",
       "localizations": {
@@ -41332,6 +44412,531 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 個推導值由舊版規則算出"
+          }
+        }
+      }
+    },
+    "welcome.back": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zurück"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "戻る"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一步"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一步"
+          }
+        }
+      }
+    },
+    "welcome.choose": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach der Bestätigung wählen: Beispiel ansehen (synthetische Daten) oder eigenes Projekt anlegen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once confirmed, choose: look at the example (synthetic data) or create your own project."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認したら、サンプル（合成データ）を見るか、自分のプロジェクトを作るかを選びます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认后选择：先看示例（合成数据），或新建我的项目。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認後選擇：先看示例（合成數據），或新建我的項目。"
+          }
+        }
+      }
+    },
+    "welcome.mainLine.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeder Schritt lässt sich später ändern; die Checkliste „Erste Schritte“ in der Übersicht führt Sie durch."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can go back to any step; the getting-started checklist on the overview walks you through."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "どのステップにも戻れます。概要の「はじめの一歩」が案内します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每一步都可以回头修改；概览页的“上手清单”会带你走一遍。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每一步都可以回頭修改；概覽頁的「上手清單」會帶你走一遍。"
+          }
+        }
+      }
+    },
+    "welcome.mainLine.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein roter Faden, vier Schritte"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One main line, four steps"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一本の流れ、4 ステップ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一条主线，四步走完"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一條主線，四步走完"
+          }
+        }
+      }
+    },
+    "welcome.next": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weiter"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次へ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一步"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一步"
+          }
+        }
+      }
+    },
+    "welcome.notDiagnosis": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es ist kein Diagnosewerkzeug: keine Diagnose- oder Therapieempfehlungen, und jeder extrahierte Wert zählt erst, wenn ein Mensch ihn geprüft hat."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It is not a diagnostic tool: it gives no diagnosis or treatment advice, and every extracted value counts only after a person has checked it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "診断ツールではありません。診断や治療の助言は行わず、抽出した値は人が確認して初めて確定します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它不是诊断工具：不给出诊断或治疗建议，抽取的每个数值都要由人核对后才算数。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它不是診斷工具：不給出診斷或治療建議，抽取的每個數值都要由人核對後纔算數。"
+          }
+        }
+      }
+    },
+    "welcome.pageOf": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seite %1$lld von %2$lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page %1$lld of %2$lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld ページ中 %1$lld ページ目"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %1$lld 页，共 %2$lld 页"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %1$lld 頁，共 %2$lld 頁"
+          }
+        }
+      }
+    },
+    "welcome.step.export": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "書き出し"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匯出"
+          }
+        }
+      }
+    },
+    "welcome.step.export.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version einfrieren und reproduzierbare Analysetabellen samt Codebook exportieren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeze a version and export reproducible analysis tables with a codebook."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バージョンを凍結し、再現可能な解析表と変数説明を書き出します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "冻结版本，导出可复现的分析表和变量说明。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "凍結版本，匯出可復現的分析表和變量說明。"
+          }
+        }
+      }
+    },
+    "welcome.step.project": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projekt anlegen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create a project"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトを作る"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建项目"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建項目"
+          }
+        }
+      }
+    },
+    "welcome.step.project.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Namen vergeben, Startvorlage wählen (Variablen ansehen) und Datumsverschiebung festlegen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name it, pick a starting template (preview its variables) and choose how dates are shifted."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前を付け、開始テンプレート（変数をプレビュー可）と日付シフトを選びます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "起个名字，选起点模板（变量可预览），确定日期平移方式。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "起個名字，選起點範本（變量可預覽），確定日期平移方式。"
+          }
+        }
+      }
+    },
+    "welcome.step.records": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unterlagen hinzufügen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add records"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録を追加"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加病历"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加病歷"
+          }
+        }
+      }
+    },
+    "welcome.step.records.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos, PDFs oder Scans; erst das Material wählen, dann einem Patienten zuordnen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos, PDFs or scans; pick the material first, then assign it to a patient."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真・PDF・スキャン。先に資料を選び、あとで患者に割り当てます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "照片、PDF 或扫描；先选资料，再归属到患者。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "照片、PDF 或掃描；先選資料，再歸屬到患者。"
+          }
+        }
+      }
+    },
+    "welcome.step.review": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核对"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核對"
+          }
+        }
+      }
+    },
+    "welcome.step.review.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeden extrahierten Wert am Original bestätigen, korrigieren oder verwerfen – lückenlos protokolliert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm, correct or reject each extracted value against the source, with a full audit trail."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原文と照らして抽出値を確定・修正・不採用にします。すべて記録されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对照原文确认、修改或不采用每个抽取的数值，全程留痕。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "對照原文確認、修改或不採用每個抽取的數值，全程留痕。"
           }
         }
       }

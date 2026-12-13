@@ -32,6 +32,17 @@ struct OverviewView: View {
                 }
 
                 ReadOnlyBanner()
+                // b10: one entry for adding records (photos, files, scan), and the getting-started checklist.
+                Button {
+                    model.addRecordsPatientId = nil
+                    model.showAddRecords = true
+                } label: {
+                    Label(L("addRecords.title"), systemImage: "plus.circle.fill").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.primary)
+                .editAction()
+                .accessibilityIdentifier("overview.addRecords")
+                OnboardingCard()
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Theme.gap)], spacing: Theme.gap) {
                     StatTile(label: L("overview.patients"), value: "\(s?.patients.count ?? 0)")
                     StatTile(label: L("overview.fields"), value: "\(s?.fields.count ?? 0)")

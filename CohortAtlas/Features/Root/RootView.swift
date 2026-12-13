@@ -19,7 +19,6 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @State private var detail: DetailSelection?
     @State private var columns: NavigationSplitViewVisibility = .all
-    @State private var showNewProject = false
     @State private var showJoin = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -31,6 +30,10 @@ struct RootView: View {
 
     @Environment(\.horizontalSizeClass) private var hSize
 
+    private var showNewProject: Binding<Bool> {
+        Binding(get: { model.showNewProject }, set: { model.showNewProject = $0 })
+    }
+
     var body: some View {
         Group {
             if hSize == .regular {
@@ -38,7 +41,7 @@ struct RootView: View {
                 // area; list sections show their list beside the detail. (A fixed 3-column split squeezed the pages
                 // into the middle column next to an empty "Nothing selected" column.)
                 NavigationSplitView(columnVisibility: $columns) {
-                    Sidebar(showSettings: settingsShown, showNewProject: $showNewProject)
+                    Sidebar(showSettings: settingsShown, showNewProject: showNewProject)
                         .navigationSplitViewColumnWidth(min: 240, ideal: 270, max: 320)
                 } detail: {
                     RegularSectionArea(detail: $detail, columns: $columns)
@@ -46,7 +49,7 @@ struct RootView: View {
                 .navigationSplitViewStyle(.balanced)
             } else {
                 NavigationSplitView(columnVisibility: $columns) {
-                    Sidebar(showSettings: settingsShown, showNewProject: $showNewProject)
+                    Sidebar(showSettings: settingsShown, showNewProject: showNewProject)
                         .navigationSplitViewColumnWidth(min: 240, ideal: 270, max: 320)
                 } content: {
                     SectionContent(detail: $detail, columns: $columns)
@@ -61,7 +64,10 @@ struct RootView: View {
         }
         .onChange(of: model.section) { _, _ in detail = nil }
         .onChange(of: model.selectedProjectId) { _, _ in detail = nil }
-        .sheet(isPresented: $showNewProject) { NewProjectSheet().appLanguage() }
+        .sheet(isPresented: showNewProject) { NewProjectSheet().appLanguage() }
+        .sheet(isPresented: Binding(get: { model.showAddRecords }, set: { model.showAddRecords = $0 })) {
+            AddRecordsSheet().appLanguage()
+        }
         .sheet(isPresented: $showJoin) { JoinSpaceSheet(initialCode: model.pendingInviteCode ?? "").appLanguage() }
         .onChange(of: model.pendingInviteCode) { _, code in if code != nil { showJoin = true } }
         .onChange(of: showJoin) { _, open in if !open { model.pendingInviteCode = nil } }
@@ -256,6 +262,14 @@ extension View {
     }
 }
 
+/// b10: tip + "?" help for the shown section (none on the empty "no project" page).
+struct GuideIfProject: ViewModifier {
+    let section: ProjectSection?
+    @ViewBuilder func body(content: Content) -> some View {
+        if let section { content.screenGuide(section) } else { content }
+    }
+}
+
 /// Middle column: the page or list of the chosen section.
 struct SectionContent: View {
     @Environment(AppModel.self) private var model
@@ -265,7 +279,8 @@ struct SectionContent: View {
     var body: some View {
         Group {
             if model.snapshot == nil {
-                EmptyStateView(symbol: "folder.badge.plus", title: L("projects.empty.title"), message: L("projects.empty.message"))
+                EmptyStateView(symbol: "folder.badge.plus", title: L("projects.empty.title"), message: L("projects.empty.message"),
+                               actionTitle: L("projects.new"), actionId: "empty.newProject") { model.showNewProject = true }
             } else {
                 switch model.section ?? .overview {
                 case .overview: OverviewView()
@@ -283,6 +298,7 @@ struct SectionContent: View {
                 }
             }
         }
+        .modifier(GuideIfProject(section: model.snapshot == nil ? nil : (model.section ?? .overview)))
         .canvas()
     }
 }

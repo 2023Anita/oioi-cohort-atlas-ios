@@ -3,6 +3,36 @@
 **b8 = polish + extractor generalisation + guide video (branch polish-b8).** See "b8" below. Internal TestFlight only;
 no App Review, no external testing, no release.
 
+## b10 (2026-12-14, branch b10-onboarding from b9-project-settings — not merged, not tagged, no TestFlight)
+
+Principle: nothing reduced (field dictionary, human review, audit trail, version freeze, de-identification all
+kept); guidance never confirms, edits or assigns data by itself.
+- **Welcome**: three pages — what it is / is not (not a diagnostic tool) → main line 建项目 → 加病历 → 核对 → 导出 →
+  the unchanged notices + acknowledgement + 看演示 / 新建项目. UI tests open on page 3 (as before) unless `-CA_WELCOME`.
+- **New project** as a guided 3-step form (第 1/3 步 name → 第 2/3 步 starting template with a variable preview →
+  第 3/3 步 date shift, recommended default + one line, detail on demand). Steps 2–3 appear once a name is typed; the
+  same screen and identifiers as before, so existing UI tests and the story flow are unchanged.
+- **上手清单** on the overview: 6 steps with progress (project, first patient, first record, one extraction, 10 values
+  reviewed — counted from the audit trail —, one export); each step opens its page; collapsible / hideable;
+  Settings → 使用指南 shows it (and all screen tips) again and replays the welcome.
+- **Tips and help**: one-time tip per main screen (one line + 知道了; off in UI tests unless `-CA_TIPS`) and a "?" help
+  sheet on every section (12 sections × 5 languages).
+- **Empty states** with one primary action (projects → 新建项目, patients → 添加患者, documents → 添加病历, review → 文档,
+  fields → 导入字段字典).
+- **添加病历** (overview button, patients toolbar, patient detail, documents menu + empty state): photo library
+  (PhotosPicker multi-select, HEIC → PDF, no library permission), Files (PDF + images, multi-select), scan
+  (VisionKit). Duplicates (same SHA-256 as a stored record or repeated in the batch) are listed and skipped after a
+  prompt; progress per file; optional 导入后自动抽取 (only records with a patient; results still reviewed).
+- **Material first, patient after**: suggestion from a research ID in the file name (then the de-identified text);
+  each suggestion is a switch the person keeps or turns off; the rest go to **待归档** (inbox in Documents) with
+  select-all, 按建议归属 and 归属到患者…; assignment is audited and never moves a record that already has a patient.
+- **iPad drag & drop**: PDFs / images onto the patient list, a patient row, a patient page or the document list.
+- The older patient-first import ("从“文件”导入" / "扫描" in the documents menu) stays for the story walkthrough.
+- Core: `Onboarding.swift` (OnboardingChecklist, PatientSuggester, ImportBatch), `B10Store` (onboarding counts,
+  inbox, documentHashes, assignDocuments); tests B10OnboardingTests, B10InboxStoreTests; UI test B10UITests.
+- Not in b10: share extension (needs separate approval); b11 (sidebar groups, 下一步 board, review shortcuts, undo,
+  global search).
+
 ## b9 (2026-12-14, branch b9-project-settings — not merged, not tagged, no TestFlight)
 
 - **Project settings** for an existing project (long-press a project in the list → 项目设置, or 概览 → 项目设置):
