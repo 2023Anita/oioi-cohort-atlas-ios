@@ -26,6 +26,8 @@ final class AppLanguage {
 
     private init() {
         let d = UserDefaults.standard
+        // UI tests start from the system language given on the command line (-AppleLanguages).
+        if ProcessInfo.processInfo.arguments.contains("-CA_UITEST") { d.removeObject(forKey: Self.storeKey) }
         let stored = d.string(forKey: Self.storeKey).flatMap { AppLanguages.all.contains($0) ? $0 : nil }
         selection = stored
         let c = stored ?? Self.systemCode()

@@ -496,6 +496,18 @@ public final class CohortRepository: Sendable {
             let pids = Array(Set(out.labs.map(\.patientId) + out.observations.map(\.patientId)))
             let others = try LabResult.filter(pids.contains(Column("patientId")) && Column("sourceDocumentId") != document.id).fetchAll(db)
             let otherKeys = Set(others.filter(\.isUsable).map(dedupeKey))
+            // A reviewed row that had no dictionary item takes the item the new run found for the same line (a synonym
+            // added since): the reviewer's decision and value stay, only the mapping is filled in.
+            var remapped = 0
+            for l in out.labs {
+                guard let item = l.itemId,
+                      var k = kept.first(where: { $0.itemId == nil && "\($0.sourcePage ?? 0)|\($0.rawName)|\($0.displayValue)" == "\(l.sourcePage ?? 0)|\(l.rawName)|\(l.displayValue)" })
+                else { continue }
+                k.itemId = item
+                if k.unit.isEmpty { k.unit = l.unit }
+                try k.update(db)
+                remapped += 1
+            }
             for var l in out.labs where !keptKeys.contains("\(l.sourcePage ?? 0)|\(l.rawName)|\(l.displayValue)") {
                 if otherKeys.contains(dedupeKey(l)) { summary.duplicatesSkipped += 1; continue }
                 if let sid = l.specimenId { l.specimenId = specimenMap[sid] ?? sid }
@@ -532,7 +544,7 @@ public final class CohortRepository: Sendable {
             try reassign(patientIds: Set(out.labs.map(\.patientId) + out.events.map(\.patientId) + out.observations.map(\.patientId)
                                          + [document.patientId].compactMap { $0 }), db: db)
             try AuditEntry(projectId: document.projectId, actor: actor, action: .extract, entity: "document", entityId: document.id,
-                           note: "\(out.engine): \(summary.labsInserted) labs, \(summary.observationsInserted) observations, \(out.events.count) events, \(out.fieldValues.count) values, \(summary.duplicatesSkipped) duplicates skipped").insert(db)
+                           note: "\(out.engine): \(summary.labsInserted) labs\(remapped > 0 ? " (\(remapped) reviewed rows mapped to an item)" : ""), \(summary.observationsInserted) observations, \(out.events.count) events, \(out.fieldValues.count) values, \(summary.duplicatesSkipped) duplicates skipped").insert(db)
             return summary
         }
     }

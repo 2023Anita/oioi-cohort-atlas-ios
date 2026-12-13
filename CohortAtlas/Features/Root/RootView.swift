@@ -5,6 +5,10 @@
 import SwiftUI
 import CohortCore
 
+extension Notification.Name {
+    static let cohortJoinSpace = Notification.Name("cohortJoinSpace")
+}
+
 enum DetailSelection: Hashable {
     case patient(String)
     case field(String)
@@ -16,6 +20,8 @@ struct RootView: View {
     @State private var detail: DetailSelection?
     @State private var columns: NavigationSplitViewVisibility = .all
     @State private var showNewProject = false
+    @State private var showJoin = false
+    @Environment(\.scenePhase) private var scenePhase
 
     /// Kept in the model and presented from CohortAtlasApp, outside the `.id(language.code)` rebuild, so a
     /// language switch does not close Settings while the user is choosing a language.
@@ -56,6 +62,16 @@ struct RootView: View {
         .onChange(of: model.section) { _, _ in detail = nil }
         .onChange(of: model.selectedProjectId) { _, _ in detail = nil }
         .sheet(isPresented: $showNewProject) { NewProjectSheet().appLanguage() }
+        .sheet(isPresented: $showJoin) { JoinSpaceSheet(initialCode: model.pendingInviteCode ?? "").appLanguage() }
+        .onChange(of: model.pendingInviteCode) { _, code in if code != nil { showJoin = true } }
+        .onChange(of: showJoin) { _, open in if !open { model.pendingInviteCode = nil } }
+        .onReceive(NotificationCenter.default.publisher(for: .cohortJoinSpace)) { _ in showJoin = true }
+        // Nearby auto-sync runs while the app is in the foreground only.
+        .onChange(of: scenePhase) { _, phase in
+            if AppModel.isUITest { return }
+            if phase == .active { model.nearby.refresh() } else if phase == .background { model.nearby.stop() }
+        }
+        .onOpenURL { url in model.open(url: url) }
         .alert(L("common.error"), isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button(L("common.ok"), role: .cancel) { model.errorMessage = nil }
         } message: {
@@ -136,6 +152,12 @@ struct Sidebar: View {
                     Label(L("projects.new"), systemImage: "plus").font(Theme.body)
                 }
                 .foregroundStyle(Theme.accent)
+                .accessibilityIdentifier("projects.new")
+                Button { NotificationCenter.default.post(name: .cohortJoinSpace, object: nil) } label: {
+                    Label(L("projects.join"), systemImage: "person.2.badge.key").font(Theme.body)
+                }
+                .foregroundStyle(Theme.accent)
+                .accessibilityIdentifier("projects.join")
             } header: {
                 Overline(text: L("projects.title"))
             }
@@ -204,6 +226,7 @@ struct SectionContent: View {
                 case .versions: VersionsView()
                 case .export: ExportView()
                 case .evaluation: EvaluationView()
+                case .sharing: SharingView()
                 }
             }
         }

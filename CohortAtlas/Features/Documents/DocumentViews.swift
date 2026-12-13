@@ -16,6 +16,11 @@ struct DocumentListView: View {
     @State private var choosePatient = false
     @State private var pendingAction: PendingAction?
     @State private var datingDocument: Document?
+    /// Shared projects: who added each document (department space).
+    private var authors: [String: String] {
+        _ = model.syncRevision
+        return model.project.flatMap { try? model.repository?.documentAuthors(projectId: $0.id) } ?? [:]
+    }
 
     enum PendingAction { case files, scan }
 
@@ -31,6 +36,12 @@ struct DocumentListView: View {
                             Text(L("docKind.\(d.kind.rawValue)")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                             Text(LF("documents.pages", d.pageCount)).font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary)
                             if let p = d.patientId.flatMap({ model.patient($0) }) { Text(p.studyCode).font(Theme.mono(.caption)).foregroundStyle(Theme.textSecondary) }
+                        }
+                        if let who = authors[d.id] {
+                            Label(LF("documents.from", who), systemImage: "person.2").font(Theme.caption).foregroundStyle(Theme.accent)
+                        }
+                        if authors[d.id] != nil, DocumentPipeline.fileURL(d).map({ !FileManager.default.fileExists(atPath: $0.path) }) ?? true {
+                            Text(L("documents.fileMissing")).font(Theme.caption).foregroundStyle(Theme.caution)
                         }
                         if let date = d.documentDate {
                             Text(LF("documents.clinicalDate.value", DayMath.iso(date, precision: d.documentDatePrecision)))

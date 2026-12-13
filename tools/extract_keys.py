@@ -8,7 +8,7 @@ SRC = os.path.join(ROOT, "CohortAtlas")
 PAT = re.compile(r'\bLF?\(\s*"([a-zA-Z0-9_.]+)"')
 
 ENUMS = {
-    "section": ["overview", "patients", "fields", "missing", "documents", "review", "qc", "versions", "export", "evaluation"],
+    "section": ["overview", "patients", "fields", "missing", "documents", "review", "qc", "versions", "export", "evaluation", "sharing"],
     "missing": ["ND", "NR", "NA", "UV"],
     "sex": ["male", "female", "other", "unknown"],
     "origin": ["imported", "manual", "extracted", "derived"],
@@ -49,6 +49,13 @@ ENUMS = {
     "synonymKind": ["labItem", "unit", "drug"],
     "synonymSource": ["builtIn", "user", "learned"],
     "field.history": ["created", "edited", "deprecated", "restored", "imported", "baseline"],
+    "space.role": ["owner", "editor", "viewer"],
+    "nearby.phase": ["found", "handshake", "sending", "importing", "done", "error", "lost"],
+    "sync.log": ["export", "import", "nearby", "invite", "join", "create", "member", "resolve"],
+    "sync.entity": ["project", "projectSettings", "reviewer", "patient", "encounter", "transfer", "document", "specimen", "fieldDefinition",
+                    "fieldRevision", "derivationRule", "fieldValue", "labResult", "clinicalEvent", "observation", "auditEntry"],
+    "center.mismatch": ["missingInRemote", "extraInRemote", "fieldIdKeyDiffer", "keyFieldIdDiffer", "typeDiffers", "unitDiffers", "codesDiffer",
+                        "definitionChanged", "outOfRange", "unknownCode"],
     "field.change": ["key", "labels", "type", "unit", "codes", "range", "definition", "hint", "requirement", "group", "source", "instances", "status"],
 }
 DYNAMIC = [f"{p}.{v}" for p, vs in ENUMS.items() for v in vs]

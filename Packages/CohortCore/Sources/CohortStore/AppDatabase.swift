@@ -327,11 +327,12 @@ public final class AppDatabase: Sendable {
         // v6 · catalog (P1, b5): field labels in 5 languages, extraction hint, revisions + history, deprecation;
         // device-wide synonym table (learned synonyms move here from labItem rows of built-in items); saved templates.
         m.registerMigration("v6_catalog") { db in try Self.migrateV6(db) }
+        m.registerMigration("v7_sync") { db in try Self.migrateV7(db) }
         return m
     }
 
     /// Name of the newest migration (recorded in frozen releases).
-    public static let schemaVersion = "v6_catalog"
+    public static let schemaVersion = "v7_sync"
 
     static func migrateV6(_ db: Database) throws {
         try db.alter(table: "fieldDefinition") { t in

@@ -70,6 +70,41 @@
           }
         }
       }
+    },
+    "NSLocalNetworkUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Synchronisieren verschlüsselter Daten mit Mitgliedern Ihres Abteilungsbereichs im selben WLAN oder in der Nähe. Es wird kein Server kontaktiert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used to sync encrypted data with members of your department space on the same Wi‑Fi or nearby. No server is contacted."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同じ Wi‑Fi または近くにいる診療科スペースのメンバーと暗号化データを同期するために使います。サーバーには接続しません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用于在同一 Wi‑Fi 或附近与本科室空间的成员同步加密数据，不连接任何服务器。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用於在同一 Wi‑Fi 或附近與本科室空間的成員同步加密資料，不連接任何伺服器。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

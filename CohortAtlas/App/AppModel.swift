@@ -9,10 +9,10 @@ import CohortCore
 import CohortStore
 
 enum ProjectSection: String, CaseIterable, Identifiable, Hashable {
-    case overview, patients, fields, missing, documents, review, qc, versions, export, evaluation
+    case overview, patients, fields, missing, documents, review, qc, versions, export, evaluation, sharing
     var id: String { rawValue }
     /// Sections that are one page (no list → detail).
-    var isPage: Bool { self == .overview || self == .versions || self == .export || self == .evaluation }
+    var isPage: Bool { self == .overview || self == .versions || self == .export || self == .evaluation || self == .sharing }
     var symbol: String {
         switch self {
         case .overview: "square.grid.2x2"
@@ -25,6 +25,7 @@ enum ProjectSection: String, CaseIterable, Identifiable, Hashable {
         case .versions: "clock.arrow.circlepath"
         case .export: "square.and.arrow.up"
         case .evaluation: "gauge.with.dots.needle.33percent"
+        case .sharing: "person.2.wave.2"
         }
     }
     @MainActor var title: String { L("section.\(rawValue)") }
@@ -64,7 +65,34 @@ final class AppModel {
         set { UserDefaults.standard.set(newValue, forKey: "ca.introSeen") }
     }
 
+    /// UI tests: fresh in-memory database and first-run screen on every launch (launch argument -CA_UITEST).
+    nonisolated static let isUITest = ProcessInfo.processInfo.arguments.contains("-CA_UITEST")
+
+    // MARK: P2 department space
+    /// This device's identity (Keychain, this device only).
+    @ObservationIgnored let device: DeviceIdentity = DeviceKeychain.identity()
+    @ObservationIgnored let files: DirectoryFileStore = AppFileStore.make()
+    @ObservationIgnored private var nearbyService: NearbySyncService?
+    /// Nearby auto-sync (Multipeer Connectivity), started while the app is in the foreground.
+    var nearby: NearbySyncService {
+        if let n = nearbyService { return n }
+        let n = NearbySyncService(model: self)
+        nearbyService = n
+        return n
+    }
+    /// Bumped after any sync change so space screens reload.
+    var syncRevision = 0
+    /// Invite code opened from a QR / link (oioicohortatlas://join?c=…), shown in the join sheet.
+    var pendingInviteCode: String?
+
     init() {
+        if Self.isUITest {
+            repository = try? CohortRepository(AppDatabase.inMemory())
+            startupError = nil
+            UserDefaults.standard.set(false, forKey: "ca.introSeen")
+            reloadProjects()
+            return
+        }
         do {
             let url = try StorageLocation.databaseURL()
             repository = CohortRepository(try AppDatabase.open(at: url))
@@ -88,6 +116,58 @@ final class AppModel {
     }
 
     var project: Project? { snapshot?.project }
+
+    /// New project from a library template (bundled or stored): fields with their Field IDs, rules, QC, synonyms.
+    @discardableResult
+    func createProject(from t: ProjectTemplate, name: String, centerCode: String, ethics: String, policy: DateShiftPolicy) -> Project {
+        let p = Project(name: name.trimmingCharacters(in: .whitespaces), ethicsApprovalRef: ethics,
+                        centerCode: centerCode.trimmingCharacters(in: .whitespaces).uppercased(), templateKey: t.id, dateShiftPolicy: policy)
+        let inst = t.instantiate(projectId: p.id)
+        perform({ repo in
+            try repo.createProject(p, fields: inst.fields, rules: inst.rules, qc: inst.qc, actor: reviewer)
+            for e in t.synonyms { try? repo.saveSynonym(SynonymEntry(kind: e.kind, term: e.term, target: e.target, note: e.note)) }
+        }, toast: L("project.created"))
+        select(p.id)
+        section = .overview
+        return p
+    }
+
+    // MARK: sync helpers
+
+    var space: SyncSpace? { project.flatMap { try? repository?.space(projectId: $0.id) } }
+
+    func spaceInfo(_ spaceId: String) -> SpaceInfo? { try? repository?.spaceInfo(spaceId: spaceId, me: device) }
+
+    /// Import a sealed package (AirDrop / Files / opened document). Returns the summary, or nil on error.
+    @discardableResult
+    func importSyncPackage(_ data: Data) -> SyncImportSummary? {
+        guard let repo = repository else { return nil }
+        do {
+            let s = try repo.importPackage(data, me: device, files: files)
+            if let pid = s.projectId { _ = try? repo.runDerivations(projectId: pid, actor: "rule") }
+            reloadProjects()
+            if selectedProjectId == nil || s.projectId == selectedProjectId { select(s.projectId ?? selectedProjectId) } else { reload() }
+            syncRevision += 1
+            toast = s.alreadyImported ? L("sync.import.already") : LF("sync.import.done", s.authorName, s.changed, s.files, s.conflicts)
+            return s
+        } catch {
+            errorMessage = SyncText.error(error)
+            return nil
+        }
+    }
+
+    func importSyncPackage(url: URL) {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url) else { errorMessage = L("sync.error.unreadable"); return }
+        importSyncPackage(data)
+    }
+
+    /// A link opened from outside: a join QR (oioicohortatlas://join?c=…) or a .cohortsync package.
+    func open(url: URL) {
+        if url.scheme == QRCode.joinScheme { pendingInviteCode = QRCode.inviteCode(from: url.absoluteString); return }
+        if url.pathExtension == SealedPackage.fileExtension { importSyncPackage(url: url) }
+    }
 
     func reloadProjects() {
         projects = (try? repository?.projects()) ?? []

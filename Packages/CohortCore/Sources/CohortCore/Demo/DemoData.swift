@@ -10,6 +10,9 @@ public struct DemoReport: Sendable {
     /// Lines drawn on the PDF page (the app renders them with UIGraphicsPDFRenderer so PDFKit gets a text layer).
     public var lines: [String]
     public var patientIndex: Int
+    public init(fileName: String, title: String, lines: [String], patientIndex: Int) {
+        self.fileName = fileName; self.title = title; self.lines = lines; self.patientIndex = patientIndex
+    }
 }
 
 public struct DemoDataset: Sendable {

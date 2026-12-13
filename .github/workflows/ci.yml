@@ -92,6 +92,91 @@ jobs:
             build/DerivedData/Logs/
           if-no-files-found: ignore
 
+  # P1 / P2 UI smoke tests (XCUITest P1UITests: 5-language launch, perioperative template → catalog menu →
+  # department space + invite) and the hosted tests on an iPhone and an iPad simulator. Synthetic data only.
+  ios-ui:
+    needs: [strings]
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [iphone, ipad]
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Install XcodeGen (release zip)
+        run: |
+          curl -fsSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip \
+            && unzip -q -o /tmp/xcodegen.zip -d /tmp/xg && sudo cp -R /tmp/xg/xcodegen/* /usr/local/ \
+            && xcodegen --version || brew install xcodegen
+      - name: Generate project
+        run: COHORT_MEDGEMMA=NO xcodegen generate
+      - name: Resolve Swift packages (retry, 4 min watchdog per attempt)
+        run: |
+          for i in 1 2 3; do
+            rm -rf ~/Library/Caches/org.swift.swiftpm/repositories
+            xcodebuild -resolvePackageDependencies -project CohortAtlas.xcodeproj -scheme CohortAtlasDemo \
+              -clonedSourcePackagesDirPath build/SourcePackages -scmProvider system &
+            pid=$!; ( sleep 240; kill $pid 2>/dev/null ) & watchdog=$!
+            if wait $pid; then kill $watchdog 2>/dev/null; exit 0; fi
+            kill $watchdog 2>/dev/null
+            echo "resolve attempt $i failed or timed out"; rm -rf build/SourcePackages; sleep 15
+          done
+          exit 1
+      - name: Pick simulator
+        id: sim
+        run: |
+          python3 - "${{ matrix.kind }}" > /tmp/udid <<'PY'
+          import json, subprocess, sys
+          kind = sys.argv[1]
+          d = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
+          devs = [x for rt, xs in d["devices"].items() if "iOS" in rt for x in xs]
+          prefs = ["iPhone 17 Pro", "iPhone 17", "iPhone 16 Pro"] if kind == "iphone" else ["iPad Pro 11-inch (M5)", "iPad Pro 11-inch (M4)", "iPad Air 11-inch (M3)", "iPad (A16)"]
+          fam = "iPhone" if kind == "iphone" else "iPad"
+          pick = next((x for p in prefs for x in devs if x["name"] == p), None) or next(x for x in devs if x["name"].startswith(fam))
+          print(pick["udid"]); print(pick["name"], file=sys.stderr)
+          PY
+          echo "udid=$(cat /tmp/udid)" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$(cat /tmp/udid)" || true
+          xcrun simctl bootstatus "$(cat /tmp/udid)" -b
+      - name: Hosted tests (iPad only; the ios job runs them on iPhone)
+        if: matrix.kind == 'ipad'
+        run: |
+          set -o pipefail
+          mkdir -p build/logs
+          xcodebuild test -project CohortAtlas.xcodeproj -scheme CohortAtlas -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build/DerivedData \
+            -clonedSourcePackagesDirPath build/SourcePackages -resultBundlePath build/hosted.xcresult \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/logs/hosted.log | grep -E "Test Case|error:|\*\* TEST" || true
+          grep -q "\*\* TEST SUCCEEDED \*\*" build/logs/hosted.log
+      - name: UI tests (P1UITests)
+        run: |
+          set -o pipefail
+          mkdir -p build/logs
+          xcodebuild test -project CohortAtlas.xcodeproj -scheme CohortAtlasDemo -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build/DerivedData \
+            -clonedSourcePackagesDirPath build/SourcePackages -resultBundlePath build/ui.xcresult \
+            -only-testing:CohortAtlasUITests/P1UITests \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/logs/ui.log | grep -E "Test Case|error:|\*\* TEST|XCTAssert" || true
+          grep -q "\*\* TEST SUCCEEDED \*\*" build/logs/ui.log
+      - name: Show failures
+        if: failure()
+        run: |
+          grep -E "error:|failed|XCTAssert" build/logs/*.log | head -n 80 || true
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-${{ matrix.kind }}
+          path: |
+            build/logs/
+            build/ui.xcresult
+            build/hosted.xcresult
+          if-no-files-found: ignore
+
   # Device build with MedGemma (LiteRT-LM) compiled in — the configuration TestFlight ships. Unsigned, arm64.
   ios-medgemma:
     needs: [strings]

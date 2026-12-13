@@ -170,7 +170,7 @@ final class MimicStoreTests: XCTestCase {
         let m = try XCTUnwrap(v.metadata)
         XCTAssertEqual(m.appVersion, "1.0 (7)")
         XCTAssertEqual(m.dictionaryVersion, LabDictionary.version)
-        XCTAssertEqual(m.schemaVersion, "v6_catalog")
+        XCTAssertEqual(m.schemaVersion, "v7_sync")
         XCTAssertEqual(m.staleDerivedValues, 0)
         XCTAssertTrue(m.rules.contains { $0.ruleKey == "wang.serum_cea" && $0.version == 2 })
         XCTAssertTrue(m.modelVersions.contains("demo"))

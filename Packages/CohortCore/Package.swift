@@ -15,9 +15,13 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.0.0"),
+        // CryptoKit on Linux (tests): swift-crypto has the same API. Apple platforms use CryptoKit itself.
+        .package(url: "https://github.com/apple/swift-crypto.git", "3.0.0"..<"5.0.0"),
     ],
     targets: [
-        .target(name: "CohortCore"),
+        .target(name: "CohortCore", dependencies: [
+            .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
+        ]),
         .target(name: "CohortStore", dependencies: [
             "CohortCore",
             .product(name: "GRDB", package: "GRDB.swift"),

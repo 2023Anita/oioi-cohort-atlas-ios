@@ -103,13 +103,7 @@ struct FieldCatalogView: View {
     /// Variable catalog as a Codebook: codebook.md (one page per field) + codebook.csv, zipped for the share sheet.
     private func exportCodebook() {
         guard let s = model.snapshot else { return }
-        let entries = VariableCatalog.build(fields: s.fields, rules: s.rules, patients: s.patients, values: s.values)
-        let base = Exporter.safeFileName(s.project.name) + "_codebook_" + DayMath.iso(Date(), time: false)
-        let files = [
-            ZipEntry(name: base + "/codebook.md", data: Data(VariableCatalog.markdown(entries, projectName: s.project.name, dictionary: model.labDictionary).utf8)),
-            ZipEntry(name: base + "/codebook.csv", data: Data(VariableCatalog.csv(entries, dictionary: model.labDictionary).utf8)),
-        ]
-        do { codebookURL = try ExportService.write(Zip.write(files), name: base + ".zip") } catch { model.errorMessage = error.localizedDescription }
+        do { codebookURL = try CodebookExport.make(snapshot: s, dictionary: model.labDictionary) } catch { model.errorMessage = error.localizedDescription }
     }
 
 }

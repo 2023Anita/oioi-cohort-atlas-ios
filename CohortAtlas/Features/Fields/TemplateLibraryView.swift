@@ -122,7 +122,7 @@ struct TemplateLibraryView: View {
     }
 
     private func export(_ t: ProjectTemplate) {
-        do { shareURL = try ExportService.write(t.json(), name: Exporter.safeFileName(t.displayName(AppLanguage.shared.code)) + ".cohort-template.json") }
+        do { shareURL = try TemplateIO.exportFile(t) }
         catch { model.errorMessage = error.localizedDescription }
     }
 
@@ -145,10 +145,8 @@ struct TemplateLibraryView: View {
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         guard let data = try? Data(contentsOf: url) else { message = L("templates.invalid"); return }
         do {
-            var t = try ProjectTemplate.decode(data)
-            if t.source == .builtIn || TemplateLibrary.builtIn(id: t.id) != nil { t.id = NewID.make() }
-            t.source = .imported
-            try model.repository?.saveTemplate(t)
+            guard let repo = model.repository else { return }
+            let t = try TemplateIO.importData(data, repository: repo)
             reload()
             message = LF("templates.imported", t.name)
         } catch {

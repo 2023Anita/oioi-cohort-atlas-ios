@@ -32,7 +32,66 @@
 	<!-- VisionKit document camera (scan a paper lab report). Images stay on the device. -->
 	<key>NSCameraUsageDescription</key>
 	<string>用于扫描纸质化验单和病历，图像只保存在本设备上，不会上传。</string>
-	<!-- Only HTTPS from the OS (optional model download): exempt from export compliance documentation. -->
+	<!-- P2 nearby auto-sync (Multipeer Connectivity) with members of a department space; no server. -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>用于在同一 Wi‑Fi 或附近与本科室空间的成员同步加密数据，不连接任何服务器。</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_oioi-cohortsync._tcp</string>
+		<string>_oioi-cohortsync._udp</string>
+	</array>
+	<!-- Invite QR codes open the app: oioicohortatlas://join?c=… -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.oioiacademy.cohortatlas.join</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>oioicohortatlas</string>
+			</array>
+		</dict>
+	</array>
+	<!-- Encrypted change packages (.cohortsync) received by AirDrop / Files open in the app. -->
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.oioiacademy.cohortatlas.syncpackage</string>
+			<key>UTTypeDescription</key>
+			<string>Cohort Atlas sync package</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>cohortsync</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Cohort Atlas sync package</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.oioiacademy.cohortatlas.syncpackage</string>
+			</array>
+		</dict>
+	</array>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<false/>
+	<!-- Encryption: HTTPS from the OS (model download) and, since b6, end-to-end encryption of department-space
+	     packages with CryptoKit (OS-provided, standard algorithms: ChaCha20-Poly1305, Ed25519, X25519, HKDF).
+	     Kept false for internal TestFlight builds; the export-compliance answer must be reviewed before any
+	     App Store submission (see STATUS.md). -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<!-- Productivity, not Medical: a research data curation tool (see docs/APP_REVIEW_NOTES.md). -->

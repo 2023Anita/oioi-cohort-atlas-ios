@@ -39,6 +39,7 @@ struct FirstRunView: View {
                         Text(L("intro.acknowledge")).font(Theme.body)
                     }
                     .tint(Theme.accent)
+                    .accessibilityIdentifier("intro.ack")
 
                     HStack(spacing: 10) {
                         Button(L("intro.startDemo")) {
@@ -48,6 +49,7 @@ struct FirstRunView: View {
                         }
                         .buttonStyle(.secondary)
                         Button(L("intro.startEmpty")) { finish() }
+                            .accessibilityIdentifier("intro.startEmpty")
                             .buttonStyle(.primary)
                     }
                     .disabled(!model.introAcknowledged)

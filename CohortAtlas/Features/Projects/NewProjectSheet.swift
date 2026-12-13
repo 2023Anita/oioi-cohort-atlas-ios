@@ -26,7 +26,7 @@ struct NewProjectSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField(L("project.name"), text: $name)
+                    TextField(L("project.name"), text: $name).accessibilityIdentifier("newProject.name")
                     TextField(L("project.centerCode"), text: $center)
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
@@ -69,6 +69,7 @@ struct NewProjectSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button(L("common.cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L("common.create")) { create() }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .accessibilityIdentifier("newProject.create")
                 }
             }
         }
@@ -78,16 +79,7 @@ struct NewProjectSheet: View {
 
     private func create() {
         if let id = libraryId, let t = library.first(where: { $0.id == id }) {
-            let p = Project(name: name.trimmingCharacters(in: .whitespaces), ethicsApprovalRef: ethics,
-                            centerCode: center.trimmingCharacters(in: .whitespaces).uppercased(), templateKey: t.id,
-                            dateShiftPolicy: shiftPolicy)
-            let inst = t.instantiate(projectId: p.id)
-            model.perform({ repo in
-                try repo.createProject(p, fields: inst.fields, rules: inst.rules, qc: inst.qc, actor: model.reviewer)
-                for e in t.synonyms { try? repo.saveSynonym(SynonymEntry(kind: e.kind, term: e.term, target: e.target, note: e.note)) }
-            }, toast: L("project.created"))
-            model.select(p.id)
-            model.section = .overview
+            model.createProject(from: t, name: name, centerCode: center, ethics: ethics, policy: shiftPolicy)
             dismiss()
             return
         }
