@@ -99,15 +99,16 @@ struct DocumentListView: View {
         .sheet(isPresented: $choosePatient) {
             PatientPicker(selection: $patientForImport) {
                 choosePatient = false
-                let open = {
-                    switch pendingAction {
+                let action = pendingAction
+                // Story mode presents its file list as a sheet, which must wait for the patient sheet to close.
+                Task { @MainActor in
+                    if StoryMode.isOn { try? await Task.sleep(for: .milliseconds(800)) }
+                    switch action {
                     case .files: picking = true
                     case .scan: scanning = true
                     case nil: break
                     }
                 }
-                // Story mode presents its file list as a sheet, which must wait for the patient sheet to close.
-                if StoryMode.isOn { DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: open) } else { open() }
             }
             .appLanguage()
             .presentationDetents([.medium, .large])

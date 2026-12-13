@@ -300,8 +300,8 @@ func groupFields(_ fields: [FieldDefinition]) -> [FieldGroup] {
 struct PendingDelete: Identifiable {
     let id = UUID()
     let title: String
-    var message: String = L("confirm.delete.message")
-    var button: String = L("common.delete")
+    var message: String? = nil      // nil = L("confirm.delete.message")
+    var button: String? = nil       // nil = L("common.delete")
     let action: () -> Void
 }
 
@@ -311,10 +311,10 @@ extension View {
         confirmationDialog(pending.wrappedValue?.title ?? "", isPresented: Binding(get: { pending.wrappedValue != nil },
                                                                                   set: { if !$0 { pending.wrappedValue = nil } }),
                            titleVisibility: .visible, presenting: pending.wrappedValue) { p in
-            Button(p.button, role: .destructive) { p.action(); pending.wrappedValue = nil }
+            Button(p.button ?? L("common.delete"), role: .destructive) { p.action(); pending.wrappedValue = nil }
             Button(L("common.cancel"), role: .cancel) { pending.wrappedValue = nil }
         } message: { p in
-            Text(p.message)
+            Text(p.message ?? L("confirm.delete.message"))
         }
     }
 }

@@ -70,7 +70,7 @@ enum StoryMode {
     static func syntheticID(year: Int, seq: Int) -> String {
         let body = "999999\(year)0101\(String(format: "%03d", seq))"
         let w = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2]
-        let sum = zip(body.compactMap { $0.wholeNumberValue }, w).map(*).reduce(0, +)
+        let sum = zip(body.compactMap { $0.wholeNumberValue }, w).map { $0 * $1 }.reduce(0, +)
         return body + String(Array("10X98765432")[sum % 11])
     }
 
