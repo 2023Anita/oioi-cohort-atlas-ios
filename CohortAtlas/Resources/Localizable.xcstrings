@@ -27861,6 +27861,41 @@
         }
       }
     },
+    "projectSettings.template.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Startvorlage"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting template"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始テンプレート"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "起点模板"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "起點範本"
+          }
+        }
+      }
+    },
     "projectSettings.template.nothingToAdd": {
       "extractionState": "manual",
       "localizations": {
@@ -31356,7 +31391,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "另有 %lld 項待核對的數值沒有原始文件（如匯入的表格），點此在「質控」中查看。"
+            "value": "另有 %lld 項待核對的數值沒有原始文檔（如匯入的表格），點此在「品管」中查看。"
           }
         }
       }

@@ -1231,6 +1231,7 @@ T = {
     "projectSettings.title": ("项目设置", "Project settings", "プロジェクト設定", "Projekteinstellungen"),
     "projectSettings.section.basics": ("基本信息", "Basics", "基本情報", "Grunddaten"),
     "projectSettings.name.empty": ("项目名称不能为空。", "The project title cannot be empty.", "プロジェクト名を入力してください。", "Der Projekttitel darf nicht leer sein."),
+    "projectSettings.template.header": ("起点模板", "Starting template", "開始テンプレート", "Startvorlage"),
     "projectSettings.template.current": ("当前起点模板", "Current starting template", "現在の開始テンプレート", "Aktuelle Startvorlage"),
     "projectSettings.template.switchTo": ("切换到", "Switch to", "切り替え先", "Wechseln zu"),
     "projectSettings.template.choose": ("选择模板", "Choose a template", "テンプレートを選択", "Vorlage wählen"),

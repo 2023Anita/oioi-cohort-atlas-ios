@@ -105,7 +105,7 @@ struct ProjectSettingsSheet: View {
                         }
                     }
                 } header: {
-                    Text(L("project.template"))
+                    Text(L("projectSettings.template.header"))
                 } footer: {
                     Text(L("projectSettings.template.footer")).font(Theme.caption)
                 }
