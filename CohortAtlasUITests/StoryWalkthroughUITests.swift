@@ -25,7 +25,7 @@ final class StoryWalkthroughUITests: XCTestCase {
 }
 
 @MainActor
-final class Story: Walk {
+class Story: Walk {
     let projectName = "胸腔积液 · Wang 评分验证（合成）"
 
     override func run() {
