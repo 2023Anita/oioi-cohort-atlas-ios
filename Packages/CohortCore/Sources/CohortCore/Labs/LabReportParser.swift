@@ -20,6 +20,9 @@ public struct ParsedLabRow: Sendable, Hashable {
     /// Result tokens exactly as printed ("12.35 ↑", "<0.50", "1:320", "++").
     public var valueRaw: String = ""
     public var valueKind: ValueKind = .numeric
+    /// OCR result that looks like a lost decimal point (128 printed against 3.5–15.0, where 12.8 would fit): kept as
+    /// read, confidence capped so it is reviewed first.
+    public var implausible: Bool = false
     public var page: Int
     public var box: SourceBox?
     public var confidence: Double
@@ -39,6 +42,8 @@ public struct ParsedLabReport: Sendable {
     public var priority: LabPriority = .unknown
     /// Ordering department as printed.
     public var orderDept: String = ""
+    /// Analyser time ("测定时间"), used as the sampling time when none is printed.
+    public var measuredAt: (date: Date, precision: TimePrecision)?
     public init(specimen: SpecimenType? = nil, sampledAt: Date? = nil, reportedAt: Date? = nil, rows: [ParsedLabRow] = []) {
         self.specimen = specimen; self.sampledAt = sampledAt; self.reportedAt = reportedAt; self.rows = rows
     }
@@ -78,10 +83,21 @@ public struct LabReportParser: Sendable {
                               "test", "result", "reference", "units"]
     static let identifyingLabels = ["姓名", "病人", "患者", "住院号", "住院號", "门诊号", "門診號", "病历号", "病歷號", "床号", "床號",
                                     "身份证", "身份證", "电话", "電話", "手机", "手機", "地址", "条码", "條碼", "name", "mrn", "patient"]
-    static let sampleTimeLabels = ["采样时间", "採樣時間", "采集时间", "採集時間", "送检时间", "送檢時間", "collected", "collection time", "sampled"]
+    static let sampleTimeLabels = ["采样时间", "採樣時間", "采集时间", "採集時間", "送检时间", "送檢時間", "采样日期", "採樣日期", "采集日期",
+                                   "採集日期", "取样时间", "取樣時間", "抽血时间", "抽血時間", "collected", "collection time", "sampled"]
+    /// Analyser time ("测定时间" on a blood-gas slip): the sampling time only when the report prints no other.
+    static let measuredTimeLabels = ["测定时间", "測定時間", "检测时间", "檢測時間", "分析时间", "分析時間", "measured", "analysed"]
+    /// Header labels printed without a colon ("科室 呼吸科  标本类型 胸水  标本编号 2196…"): a line with two or more of
+    /// these as whole words is header metadata, never a result row.
+    static let bareHeaderLabels: Set<String> = ["姓名", "性别", "性別", "年龄", "年齡", "科室", "病区", "病區", "床号", "床號", "住院号", "住院號",
+                                                "门诊号", "門診號", "病历号", "病歷號", "标本类型", "標本類型", "样本类型", "樣本類型", "标本", "標本",
+                                                "标本编号", "標本編號", "样本号", "樣本號", "条码号", "條碼號", "申请科室", "申請科室", "送检科室", "送檢科室",
+                                                "临床诊断", "臨床診斷", "诊断", "診斷", "申请医生", "申請醫生", "送检医生", "送檢醫生", "检验者", "檢驗者",
+                                                "审核者", "審核者", "报告时间", "報告時間", "采样时间", "採樣時間", "接收时间", "接收時間", "测定时间",
+                                                "測定時間", "仪器", "儀器", "备注", "備註"]
     static let receivedTimeLabels = ["接收时间", "接收時間", "签收时间", "簽收時間", "received"]
     static let reportNoLabels = ["报告单号", "報告單號", "检验单号", "檢驗單號", "标本号", "標本號", "样本号", "樣本號", "条码号", "條碼號",
-                                 "条码", "條碼", "申请单号", "申請單號", "barcode", "reportno", "sampleno", "specimenno", "specimenid", "sampleid"]
+                                 "条码", "條碼", "申请单号", "申請單號", "标本编号", "標本編號", "样本编号", "樣本編號", "barcode", "reportno", "sampleno", "specimenno", "specimenid", "sampleid"]
     static let priorityLabels = ["优先级", "優先級", "急诊标志", "急診標誌", "检验类别", "檢驗類別", "类别", "類別", "priority"]
     static let orderDeptLabels = ["申请科室", "申請科室", "送检科室", "送檢科室", "开单科室", "開單科室", "科室", "department", "dept"]
     static let reportTimeLabels = ["报告时间", "報告時間", "审核时间", "審核時間", "报告日期", "報告日期", "reported", "report time"]
@@ -122,6 +138,7 @@ public struct LabReportParser: Sendable {
         // Specimen printed in the header applies to rows whose item has a serum/fluid twin.
         return reports.map { rep in
             var rep = rep
+            if rep.sampledAt == nil, let m = rep.measuredAt { rep.sampledAt = m.date; rep.sampledPrecision = m.precision }
             if let sp = rep.specimen {
                 rep.rows = rep.rows.map { r in
                     var r = r
@@ -142,7 +159,8 @@ public struct LabReportParser: Sendable {
             report.priority = .stat
         }
         // Several "label: value" pairs can share one header line: handle each segment.
-        let segments = splitLabelled(text)
+        var segments = splitLabelled(text)
+        if segments.isEmpty, let bare = splitBareLabelled(text) { segments = bare }
         var consumed = false
         for (label, value) in segments {
             let l = label.lowercased()
@@ -157,6 +175,10 @@ public struct LabReportParser: Sendable {
                 if report.sampledAt == nil, let p = DayMath.parseWithPrecision(firstDateTime(in: value) ?? value) {
                     report.sampledAt = p.date; report.sampledPrecision = p.precision
                 }
+                consumed = true; continue
+            }
+            if Self.measuredTimeLabels.contains(where: { l.contains($0) }) {
+                if report.measuredAt == nil, let p = DayMath.parseWithPrecision(firstDateTime(in: value) ?? value) { report.measuredAt = p }
                 consumed = true; continue
             }
             if Self.receivedTimeLabels.contains(where: { l.contains($0) }) {
@@ -186,6 +208,12 @@ public struct LabReportParser: Sendable {
             if !label.isEmpty { consumed = true }   // other "科室: 呼吸科" style header
         }
         if consumed { return true }
+        // Report title naming the specimen ("胸水生化检验报告单", "胸腔积液常规"): specimen context for the rows below.
+        if report.specimen == nil, text.range(of: #"\d"#, options: .regularExpression) == nil,
+           text.range(of: #"报告|報告|检验单|檢驗單|化验单|化驗單|生化|常规|常規|检验|檢驗"#, options: .regularExpression) != nil {
+            let sp = SpecimenType.parse(text)
+            if sp != .unknown && sp != .other { report.specimen = sp; return true }
+        }
         // Table header row.
         let hits = Self.headerWords.filter { lower.contains($0) }.count
         return hits >= 2
@@ -206,6 +234,21 @@ public struct LabReportParser: Sendable {
             let end = i + 1 < labels.count ? labels[i + 1].range.location : ns.length
             let value = end > start ? ns.substring(with: NSRange(location: start, length: end - start)) : ""
             out.append((ns.substring(with: m.range(at: 1)), value.trimmingCharacters(in: .whitespaces)))
+        }
+        return out
+    }
+
+    /// "科室 呼吸科  标本类型 胸水  标本编号 2196" → [(科室,呼吸科),(标本类型,胸水),(标本编号,2196)] when at least two
+    /// whole words are known header labels (`bareHeaderLabels`); nil otherwise.
+    func splitBareLabelled(_ text: String) -> [(String, String)]? {
+        let toks = text.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
+        let isLabel = toks.map { Self.bareHeaderLabels.contains(TextNorm.key($0)) || Self.bareHeaderLabels.contains($0) }
+        guard isLabel.filter({ $0 }).count >= 2 else { return nil }
+        var out: [(String, String)] = []
+        for (i, t) in toks.enumerated() where isLabel[i] {
+            var j = i + 1, vals: [String] = []
+            while j < toks.count, !isLabel[j] { vals.append(toks[j]); j += 1 }
+            out.append((t, vals.joined(separator: " ")))
         }
         return out
     }
@@ -258,6 +301,17 @@ public struct LabReportParser: Sendable {
         return nil
     }
 
+    /// "总蛋白(g/L)" → ("总蛋白", "g/L"); "白细胞计数 WBC (10^9/L)" → ("白细胞计数 WBC", "10^9/L"). A bracket that is not a
+    /// unit ("CEA(化学发光)") stays part of the name.
+    func splitUnitFromName(_ name: String) -> (name: String, unit: String?) {
+        let t = TextNorm.halfWidth(name)
+        guard let m = t.range(of: #"\s*\(\s*[^()]+?\s*\)$"#, options: .regularExpression) else { return (name, nil) }
+        let inner = t[m].trimmingCharacters(in: CharacterSet(charactersIn: " ()"))
+        let head = String(t[..<m.lowerBound]).trimmingCharacters(in: .whitespaces)
+        guard !head.isEmpty, looksLikeUnit(inner) else { return (name, nil) }
+        return (head, inner)
+    }
+
     func looksLikeUnit(_ tok: String) -> Bool {
         if dictionary.synonymTable.unit(tok) != nil { return true }
         let u = Units.normalize(tok)
@@ -286,7 +340,7 @@ public struct LabReportParser: Sendable {
         // Candidate split points: name = toks[0..<k], value = toks[k].
         var best: (k: Int, item: LabItem?, conf: Double, num: NumberToken?, qual: String?)?
         for k in 1..<toks.count {
-            let name = toks[0..<k].joined(separator: " ")
+            let name = splitUnitFromName(toks[0..<k].joined(separator: " ")).name
             guard name.range(of: #"[A-Za-z\p{Han}]"#, options: .regularExpression) != nil else { continue }
             let num = numberToken(toks[k])
             let isTiter = toks[k].range(of: #"^1[:：]\d+$"#, options: .regularExpression) != nil
@@ -306,7 +360,8 @@ public struct LabReportParser: Sendable {
             if m != nil && m!.confidence >= 0.9 { break }
         }
         guard let b = best else { return nil }
-        let rawName = toks[0..<b.k].joined(separator: " ")
+        let printedName = splitUnitFromName(toks[0..<b.k].joined(separator: " "))
+        let rawName = printedName.name
         var flag = b.num?.trailingFlag
         var unit = ""
         var refText = ""
@@ -344,6 +399,8 @@ public struct LabReportParser: Sendable {
             if let q = rest.first, Self.unitQualifiers.contains(q.uppercased()) { unit += " " + q; rest.removeFirst() }
         }
         _ = joined
+        // Unit printed inside the item name ("总蛋白(g/L)", "白细胞计数 WBC (10^9/L)") when the row has no unit column.
+        if unit.isEmpty, let u = printedName.unit { unit = dictionary.canonicalUnit(u) }
 
         // Derive the flag when not printed.
         if flag == nil, let v = b.num?.value, b.num?.comparator == .eq {
@@ -359,6 +416,16 @@ public struct LabReportParser: Sendable {
         if refLow != nil || refHigh != nil { conf += 0.05 }
         if !rest.isEmpty { conf -= 0.05 }                        // unexplained trailing tokens
         conf = min(0.99, max(0.05, conf * (0.6 + 0.4 * line.confidence)))
+        // OCR decimal loss: an integer read where the printed two-sided range (low bound > 0, so not a tumour marker
+        // or other "0–x" analyte that is really often far above) has decimals, the value far above the range, while
+        // value ÷ 10 (or ÷ 100) would sit near it. Never changed, only sent to review first.
+        var implausible = false
+        if line.confidence < 1, let n = b.num, n.comparator == .eq, !toks[b.k].contains("."), let hi = refHigh, let lo = refLow,
+           lo > 0, hi > lo, refText.contains("."), n.value > hi * 5 {
+            if [10.0, 100.0].contains(where: { n.value / $0 >= lo * 0.5 && n.value / $0 <= hi * 2 }) {
+                implausible = true; conf = min(conf, 0.5)
+            }
+        }
 
         // Value semantics from the literal: number / censored / titre / grade / qualitative.
         let parsed = ResultValueParser.parse(toks[b.k])
@@ -372,7 +439,7 @@ public struct LabReportParser: Sendable {
         let kind: ValueKind = b.num != nil ? (b.num!.comparator == .eq ? .numeric : .censored) : parsed.kind
         return ParsedLabRow(rawName: rawName, item: b.item, comparator: b.num?.comparator ?? .eq, value: value,
                             valueText: valueText, unit: unit, refLow: refLow, refHigh: refHigh, refText: refText,
-                            flag: flag, valueRaw: valueRaw, valueKind: kind, page: line.page, box: line.box,
+                            flag: flag, valueRaw: valueRaw, valueKind: kind, implausible: implausible, page: line.page, box: line.box,
                             confidence: (conf * 100).rounded() / 100, lineText: line.text)
     }
 }

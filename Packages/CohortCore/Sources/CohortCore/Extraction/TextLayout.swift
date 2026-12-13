@@ -47,11 +47,11 @@ public enum RowAssembler {
     /// half the median fragment height. Gaps wider than ~2 median character widths become two spaces, so
     /// "癌胚抗原  12.3" keeps the column break the parser relies on.
     ///
-    /// Two-column tables (long panels such as a blood count or chemistry printed as left | right halves, each
-    /// with its own "No / 项目 / 结果 / 单位 / 参考值" header) are split at the x where the second header copy
-    /// starts (`columnSplits`): every row of the table becomes a left line and a right line, and the right
-    /// column is emitted after the left one, in reading order. A fragment that crosses the split (a footer
-    /// such as "采样时间：… 报告时间：…") ends the table.
+    /// Multi-column tables (long panels such as a blood count or chemistry printed as 2–4 side-by-side blocks, each
+    /// with its own "No / 项目 / 结果 / 单位 / 参考值" header) are split where each further header copy starts
+    /// (`columnSplits`): every row of the table becomes one line per block, and the blocks are emitted one after
+    /// the other, in reading order. A fragment that crosses a split (a footer such as "采样时间：… 报告时间：…") ends
+    /// the table.
     public static func rows(_ fragments: [TextFragment], page: Int) -> [TextLine] {
         let frags = fragments.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }
         guard !frags.isEmpty else { return [] }
@@ -59,20 +59,27 @@ public enum RowAssembler {
         let splits = columnSplits(groups)
         guard !splits.isEmpty else { return groups.map { line($0, page: page) } }
 
+        // Multi-column tables (2, 3 … side-by-side copies of the same header, b8): every row becomes one line per
+        // column; column 1 is emitted row by row, then column 2, column 3 … in reading order.
         var out: [TextLine] = []
-        var pendingRight: [TextLine] = []
-        var active: Double?
-        func flush() { out += pendingRight; pendingRight = []; active = nil }
+        var pending: [[TextLine]] = []
+        var active: [Double]?
+        func flush() { for col in pending { out += col }; pending = []; active = nil }
         for (i, g) in groups.enumerated() {
-            if let s = splits[i] { flush(); active = s }
+            if let s = splits[i] { flush(); active = s; pending = Array(repeating: [], count: s.count) }
             guard let s = active else { out.append(line(g, page: page)); continue }
-            // A fragment across the split, or a "label：value" footer line, ends the two-column region.
-            if g.contains(where: { ($0.box.x < s - 0.005 && $0.box.x + $0.box.width > s + 0.005) || $0.text.contains("：") || $0.text.contains(":") }) {
+            // A fragment across a split, or a "label：value" footer line, ends the multi-column region.
+            let crosses = g.contains { f in s.contains { f.box.x < $0 - 0.005 && f.box.x + f.box.width > $0 + 0.005 } }
+            if crosses || g.contains(where: { $0.text.contains("：") || $0.text.contains(":") }) {
                 flush(); out.append(line(g, page: page)); continue
             }
-            let left = g.filter { $0.box.x + $0.box.width / 2 < s }, right = g.filter { $0.box.x + $0.box.width / 2 >= s }
-            if !left.isEmpty { out.append(line(left, page: page)) }
-            if !right.isEmpty { pendingRight.append(line(right, page: page)) }
+            var cols = Array(repeating: [TextFragment](), count: s.count + 1)
+            for f in g {
+                let c = f.box.x + f.box.width / 2
+                cols[s.filter { c >= $0 }.count].append(f)
+            }
+            if !cols[0].isEmpty { out.append(line(cols[0], page: page)) }
+            for j in 1..<cols.count where !cols[j].isEmpty { pending[j - 1].append(line(cols[j], page: page)) }
         }
         flush()
         return out
@@ -116,19 +123,26 @@ public enum RowAssembler {
     /// 结果) appears twice, the second copy at least 0.2 page widths right of the first. The split sits just left
     /// of the second copy's first column. Without any such header on the page (an OCR that lost it) a split is
     /// still found when ≥ 3 consecutive rows carry a row number at the same two x positions, as long panels do.
-    static func columnSplits(_ groups: [[TextFragment]]) -> [Int: Double] {
-        var out: [Int: Double] = [:]
+    static func columnSplits(_ groups: [[TextFragment]]) -> [Int: [Double]] {
+        var out: [Int: [Double]] = [:]
         for (i, g) in groups.enumerated() where g.count >= 4 {
             let kinds = g.map { headerKind($0.text) }
             guard kinds.filter({ $0 != nil }).count * 4 >= g.count * 3 else { continue }
             for kind in [0, 1, 2] {
                 let xs = zip(g, kinds).filter { $0.1 == kind }.map(\.0.box.x)
-                guard xs.count == 2, xs[1] - xs[0] > 0.2 else { continue }
-                let left = g.filter { $0.box.x < xs[1] - 0.001 }, right = g.filter { $0.box.x >= xs[1] - 0.001 }
-                guard abs(left.count - right.count) <= 1 else { continue }
-                let rightStart = right.map(\.box.x).min() ?? xs[1]
-                let leftEdge = left.map { $0.box.x + $0.box.width }.max() ?? rightStart
-                out[i] = max(leftEdge, rightStart - 0.006)
+                // 2 … 4 copies of the header, evenly far apart (each column at least 0.18 page widths wide).
+                guard xs.count >= 2, xs.count <= 4, zip(xs, xs.dropFirst()).allSatisfy({ $1 - $0 > 0.18 }) else { continue }
+                var bounds = [-Double.infinity] + xs.dropFirst().map { $0 - 0.001 } + [Double.infinity]
+                let parts = (0..<xs.count).map { c in g.filter { $0.box.x >= bounds[c] && $0.box.x < bounds[c + 1] } }
+                let counts = parts.map(\.count)
+                guard (counts.max() ?? 0) - (counts.min() ?? 0) <= 1 else { continue }
+                var cuts: [Double] = []
+                for c in 1..<parts.count {
+                    let rightStart = parts[c].map(\.box.x).min() ?? xs[c]
+                    let leftEdge = parts[c - 1].map { $0.box.x + $0.box.width }.max() ?? rightStart
+                    cuts.append(max(leftEdge, rightStart - 0.006))
+                }
+                out[i] = cuts
                 break
             }
         }
@@ -151,7 +165,7 @@ public enum RowAssembler {
                 let g = groups[st]
                 let rightStart = last[1].x
                 let leftEdge = g.filter { $0.box.x < rightStart - 0.001 }.map { $0.box.x + $0.box.width }.max() ?? rightStart
-                out[st] = max(leftEdge, rightStart - 0.006)
+                out[st] = [max(leftEdge, rightStart - 0.006)]
             }
             runStart = nil; runLen = 0
         }

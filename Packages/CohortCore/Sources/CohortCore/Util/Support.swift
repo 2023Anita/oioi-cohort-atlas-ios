@@ -46,8 +46,8 @@ public enum DayMath {
     /// Parse the date formats found on Chinese / English lab reports and spreadsheets. Times are read as UTC
     /// wall-clock (the app only ever compares dates within one patient, so a fixed zone is what we want).
     public static func parse(_ raw: String) -> Date? {
-        let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: "：", with: ":")
+        let s = padded(raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "：", with: ":"))
         guard !s.isEmpty else { return nil }
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
@@ -65,8 +65,23 @@ public enum DayMath {
 
     /// Parse and say how precise the text was: a time of day → minute, a date only → day (stored at 00:00, MIMIC
     /// `chartdate` convention), "2024-03" → month.
+    /// "2025-1-20 8:43" / "2025/3/2 08:30:15" / "2025.03.12" → zero-padded "yyyy-MM-dd[ HH:mm[:ss]]" (b8: single-digit
+    /// month, day or hour, and slash / dot dates with seconds). Anything else is returned unchanged.
+    static func padded(_ s: String) -> String {
+        guard let re = try? NSRegularExpression(pattern: #"^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$"#),
+              let m = re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) else { return s }
+        func g(_ i: Int) -> Int? { Range(m.range(at: i), in: s).flatMap { Int(s[$0]) } }
+        guard let y = g(1), let mo = g(2), let d = g(3), (1...12).contains(mo), (1...31).contains(d) else { return s }
+        var out = String(format: "%04d-%02d-%02d", y, mo, d)
+        if let h = g(4), let mi = g(5), h < 24, mi < 60 {
+            out += String(format: " %02d:%02d", h, mi)
+            if let sec = g(6), sec < 60 { out += String(format: ":%02d", sec) }
+        }
+        return out
+    }
+
     public static func parseWithPrecision(_ raw: String) -> (date: Date, precision: TimePrecision)? {
-        let s = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "：", with: ":")
+        let s = padded(raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "：", with: ":"))
         guard !s.isEmpty else { return nil }
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
