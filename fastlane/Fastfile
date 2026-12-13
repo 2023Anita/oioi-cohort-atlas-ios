@@ -25,17 +25,25 @@ platform :ios do
       end
       existing = bundle_id.get_capabilities.map(&:capability_type)
       added = false
-      [caps::DATA_PROTECTION, caps::INCREASED_MEMORY_LIMIT, caps::EXTENDED_VIRTUAL_ADDRESSING].each do |cap|
-        next if existing.include?(cap)
-        UI.message("Enabling #{cap} on #{APP_ID}")
+      # The App Store Connect API can only create DATA_PROTECTION here; Increased Memory Limit and Extended Virtual
+      # Addressing are not API capability types (enabled once in the developer portal, 2026-12-13).
+      if !existing.include?(caps::DATA_PROTECTION)
+        UI.message("Enabling DATA_PROTECTION on #{APP_ID}")
+        bundle_id.create_capability(caps::DATA_PROTECTION, settings: [{ key: "DATA_PROTECTION_PERMISSION_LEVEL", options: [{ key: "COMPLETE_PROTECTION" }] }])
         added = true
-        if cap == caps::DATA_PROTECTION
-          bundle_id.create_capability(cap, settings: [{ key: "DATA_PROTECTION_PERMISSION_LEVEL", options: [{ key: "COMPLETE_PROTECTION" }] }])
-        else
-          bundle_id.create_capability(cap)
-        end
+      end
+      %w[INCREASED_MEMORY_LIMIT EXTENDED_VIRTUAL_ADDRESSING].each do |cap|
+        UI.important("#{cap} not reported by the API for #{APP_ID} — enable it in the developer portal") unless existing.include?(cap)
       end
       UI.message("App ID capabilities: #{bundle_id.get_capabilities.map(&:capability_type).sort.join(', ')}")
+      # A capability change in the portal invalidates the profile; delete the stale copy so sigh recreates it under the
+      # same name (otherwise it appends a timestamp to the name).
+      Spaceship::ConnectAPI::Profile.all(filter: { name: PROFILE_NAME }).each do |p|
+        next if p.profile_state == "ACTIVE"
+        UI.message("Deleting #{p.profile_state} profile #{p.name}")
+        p.delete!
+        added = true
+      end
       added
     rescue => e
       UI.important("Could not verify App ID #{APP_ID}: #{e.message} — enable Data Protection (Complete), Increased Memory Limit and Extended Virtual Addressing in the developer portal.")
@@ -65,15 +73,16 @@ platform :ios do
     get_provisioning_profile(api_key: api_key, app_identifier: APP_ID, team_id: TEAM_ID, cert_id: CERT_ID,
                              provisioning_name: PROFILE_NAME, ignore_profiles_with_different_name: true,
                              force: ENV["SIGH_FORCE"] == "true" || caps_added, output_path: "build/profiles", filename: "#{APP_ID}.mobileprovision")
+    profile_name = lane_context[SharedValues::SIGH_NAME] || PROFILE_NAME
     update_code_signing_settings(use_automatic_signing: false, path: PROJECT, targets: ["CohortAtlas"], team_id: TEAM_ID,
-                                 bundle_identifier: APP_ID, profile_name: PROFILE_NAME, code_sign_identity: "Apple Distribution")
+                                 bundle_identifier: APP_ID, profile_name: profile_name, code_sign_identity: "Apple Distribution")
     build_app(
       project: PROJECT, scheme: SCHEME, configuration: "Release", clean: true,
       output_directory: "build/export", buildlog_path: "build/logs", export_method: "app-store",
       cloned_source_packages_path: "build/SourcePackages",
       xcargs: "CURRENT_PROJECT_VERSION=#{ENV.fetch('GITHUB_RUN_NUMBER', '1')} DEVELOPMENT_TEAM=#{TEAM_ID}",
       export_options: { method: "app-store", signingStyle: "manual", teamID: TEAM_ID,
-                        provisioningProfiles: { APP_ID => PROFILE_NAME }, uploadSymbols: true }
+                        provisioningProfiles: { APP_ID => profile_name }, uploadSymbols: true }
     )
     upload_to_testflight(api_key: api_key, skip_waiting_for_build_processing: true)
   end
