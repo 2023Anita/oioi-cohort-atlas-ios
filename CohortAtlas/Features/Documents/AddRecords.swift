@@ -162,6 +162,7 @@ struct AddRecordsSheet: View {
     @AppStorage("ca.autoExtract") private var autoExtract = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var pickingFiles = false
+    @State private var pickingPhotos = false
     @State private var scanning = false
     @State private var loading = false
 
@@ -191,6 +192,7 @@ struct AddRecordsSheet: View {
             }
         }
         .interactiveDismissDisabled(model.importRun != nil)
+        .photosPicker(isPresented: $pickingPhotos, selection: $photoItems, matching: .images, preferredItemEncoding: .current)
         .storyFileImporter(isPresented: $pickingFiles, allowedContentTypes: [.pdf, .image], allowsMultipleSelection: true) { result in
             guard case .success(let urls) = result else { return }
             let sources: [RecordSource] = urls.compactMap { url in
@@ -243,7 +245,8 @@ struct AddRecordsSheet: View {
                     Text(L("addRecords.intro")).font(Theme.body).foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                PhotosPicker(selection: $photoItems, matching: .images, preferredItemEncoding: .current) {
+                // The picker runs out of process: no photo-library permission is asked for.
+                Button { pickingPhotos = true } label: {
                     tile("photo.on.rectangle.angled", L("addRecords.photos"), L("addRecords.photos.detail"))
                 }
                 .buttonStyle(.plain)
