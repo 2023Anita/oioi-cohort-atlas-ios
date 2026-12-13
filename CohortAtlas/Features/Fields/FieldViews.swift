@@ -25,6 +25,15 @@ struct FieldCatalogView: View {
         let fields = all.filter { !$0.isDeprecated }
         let deprecated = all.filter(\.isDeprecated)
         List(selection: Binding<String?>(get: { if case .field(let k) = detail { k } else { nil } }, set: { detail = $0.map(DetailSelection.field) })) {
+            // Shown first: at the end of a long catalog the link was off screen after export (b6 UI test).
+            if let url = codebookURL {
+                Section {
+                    ShareLink(item: url) { Label(LF("export.share", url.lastPathComponent), systemImage: "square.and.arrow.up") }
+                        .accessibilityIdentifier("catalog.codebookShare")
+                } footer: {
+                    Text(L("catalog.export.footer")).font(Theme.caption)
+                }
+            }
             ForEach(groupFields(fields)) { g in
                 let group = g.name, fs = g.fields
                 Section(group.isEmpty ? L("fields.ungrouped") : group) {
@@ -60,13 +69,6 @@ struct FieldCatalogView: View {
                         }
                         .tag(f.key)
                     }
-                }
-            }
-            if let url = codebookURL {
-                Section {
-                    ShareLink(item: url) { Label(LF("export.share", url.lastPathComponent), systemImage: "square.and.arrow.up") }
-                } footer: {
-                    Text(L("catalog.export.footer")).font(Theme.caption)
                 }
             }
         }

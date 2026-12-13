@@ -72,8 +72,9 @@ final class P1UITests: XCTestCase {
             XCTAssertTrue(element(app, item).waitForExistence(timeout: 5), "menu item \(item)")
         }
         element(app, "导出 Codebook（变量说明页）").tap()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "分享")).firstMatch.waitForExistence(timeout: 10),
-                      "codebook zip ready to share")
+        let share = app.descendants(matching: .any)["catalog.codebookShare"]
+        if !share.waitForExistence(timeout: 10) { app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(share.waitForExistence(timeout: 10), "codebook zip ready to share (top of the catalog)")
         menu.tap()
         element(app, "新建变量").tap()
         XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 5))
