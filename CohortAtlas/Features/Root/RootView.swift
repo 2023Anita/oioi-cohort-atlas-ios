@@ -135,26 +135,40 @@ struct Sidebar: View {
     @Binding var showSettings: Bool
     @Binding var showNewProject: Bool
     @State private var pendingDelete: PendingDelete?
+    @State private var settingsFor: ProjectRef?
 
     var body: some View {
         List(selection: Binding(get: { model.section }, set: { model.section = $0 })) {
             Section {
                 ForEach(model.projects) { p in
+                    let isSelected = p.id == model.selectedProjectId
                     Button {
                         model.select(p.id)
                     } label: {
                         HStack(spacing: 10) {
-                            Image(systemName: p.isDemo ? "sparkles.rectangle.stack" : "folder")
-                                .foregroundStyle(p.id == model.selectedProjectId ? Theme.accent : Theme.textTertiary)
+                            Image(systemName: p.isDemo ? "sparkles.rectangle.stack" : (isSelected ? "folder.fill" : "folder"))
+                                .foregroundStyle(isSelected ? Theme.accent : Theme.textTertiary)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(p.name).font(Theme.body.weight(p.id == model.selectedProjectId ? .semibold : .regular))
+                                Text(p.name).font(Theme.body.weight(isSelected ? .bold : .regular))
                                     .foregroundStyle(Theme.textPrimary).lineLimit(2)
                                 if p.isDemo { Text(L("projects.demoBadge")).font(Theme.caption).foregroundStyle(Theme.textTertiary) }
                             }
+                            Spacer(minLength: 4)
+                            if isSelected {
+                                Image(systemName: "checkmark")
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(Theme.accent)
+                                    .accessibilityHidden(true)
+                            }
                         }
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    // b9: the selected project reads at a glance — accent tint, checkmark, bold title (light / dark,
+                    // iPhone list and iPad sidebar) — and VoiceOver hears "selected".
+                    .selectedProjectRow(isSelected)
                     .contextMenu {
+                        Button(L("projectSettings.title"), systemImage: "gearshape") { settingsFor = ProjectRef(id: p.id) }
                         Button(L("projects.delete"), systemImage: "trash", role: .destructive) {
                             pendingDelete = PendingDelete(title: LF("confirm.deleteProject.title", p.name),
                                                           message: L("confirm.deleteProject.message"), button: L("projects.delete")) {
@@ -197,6 +211,7 @@ struct Sidebar: View {
         }
         .listStyle(.sidebar)
         .confirmDelete($pendingDelete)
+        .sheet(item: $settingsFor) { ref in ProjectSettingsSheet(projectId: ref.id).appLanguage() }
         .navigationTitle(L("app.name"))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -217,6 +232,26 @@ struct Sidebar: View {
             if n > 0 { Text("\(n)").font(Theme.mono(.caption)).foregroundStyle(Theme.critical) }
         default:
             EmptyView()
+        }
+    }
+}
+
+/// A project id as a sheet item (project settings from the project list).
+struct ProjectRef: Identifiable, Hashable { let id: String }
+
+extension View {
+    /// b9: selected project row — soft accent background (Theme.accentSoft adapts to light / dark), .isSelected trait.
+    @ViewBuilder func selectedProjectRow(_ selected: Bool) -> some View {
+        if selected {
+            self.listRowBackground(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Theme.accentSoft)
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.accent.opacity(0.35), lineWidth: 1))
+                    .padding(.horizontal, 4).padding(.vertical, 1)
+            )
+            .accessibilityAddTraits(.isSelected)
+        } else {
+            self
         }
     }
 }

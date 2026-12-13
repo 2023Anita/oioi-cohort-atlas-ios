@@ -3,6 +3,21 @@
 **b8 = polish + extractor generalisation + guide video (branch polish-b8).** See "b8" below. Internal TestFlight only;
 no App Review, no external testing, no release.
 
+## b9 (2026-12-14, branch b9-project-settings — not merged, not tagged, no TestFlight)
+
+- **Project settings** for an existing project (long-press a project in the list → 项目设置, or 概览 → 项目设置):
+  title / centre code / ethics / summary; **starting template** — switching only appends the new template's
+  variables the project does not have yet (match by variable name or label, case-insensitive; a colliding Field ID
+  alone is not a match, the new variable is renumbered), with a confirmation that says how many will be added;
+  nothing is deleted, deprecated or redefined and values are untouched; **date shift** — editable while the project
+  has no patients and no documents, then shown locked with a one-line reason. The store enforces the lock on every
+  path (`setDateShiftPolicy`, `updateProject` → `RepositoryError.dateShiftLocked`).
+- **Selected project** in the list: soft accent background (light / dark), checkmark, bold title, filled folder
+  icon; `.isSelected` accessibility trait.
+- Core: `ProjectAdjust` (CohortCore), `B9Store` (rename, append template, lock); tests B9ProjectAdjustTests,
+  B9ProjectSettingsStoreTests; UI test B9UITests (fixture `-CA_UITEST_FIXTURE b9`, screenshots exported in CI).
+- 16 new strings × 5 languages; `project.edit` retired (the sheet is now 项目设置).
+
 ## b8 (2026-12-13) — polish, extractor, guide video
 
 ### Polish

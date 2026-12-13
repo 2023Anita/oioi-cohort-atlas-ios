@@ -49,6 +49,7 @@ extension AppModel {
     }
 
     func installUITestFixture(_ name: String) {
+        if name == "b9" { installB9Fixture(); return }
         guard let repo = repository, let owner = try? Self.makeSyntheticOwner(name: name) else { return }
         do {
             let inv = try owner.repo.makeInvite(spaceId: owner.space.id, role: name == "viewer" ? .viewer : .editor, validDays: 1, maxUses: 1, me: owner.me)
@@ -68,6 +69,32 @@ extension AppModel {
                 select(owner.project.id)
                 section = .patients
             }
+            hasSeenIntro = true
+            introAcknowledged = true
+        } catch {
+            errorMessage = AppErrorText.message(error)
+        }
+    }
+}
+
+extension AppModel {
+    /// b9 UI test (-CA_UITEST_FIXTURE b9): two local synthetic perioperative projects — A without data (date shift
+    /// still editable) and B with one synthetic patient (date shift locked). B is selected.
+    func installB9Fixture() {
+        guard let repo = repository, let t = TemplateLibrary.builtIn(id: TemplateLibrary.periopId) else { return }
+        do {
+            let a = Project(name: "合成队列 A（未导入）", centerCode: "A01", templateKey: t.id, dateShiftPolicy: .applyOnImport)
+            let ia = t.instantiate(projectId: a.id)
+            try repo.createProject(a, fields: ia.fields, rules: ia.rules, qc: ia.qc, actor: "UI 测试")
+            let b = Project(name: "合成队列 B（已导入）", centerCode: "B01", templateKey: t.id, dateShiftPolicy: .applyOnImport)
+            let ib = t.instantiate(projectId: b.id)
+            try repo.createProject(b, fields: ib.fields, rules: ib.rules, qc: ib.qc, actor: "UI 测试")
+            let pt = Patient(projectId: b.id, studyCode: "B01-0001", sex: .female, dateShiftDays: 37)
+            try repo.addPatient(pt, actor: "UI 测试")
+            try repo.setValue(projectId: b.id, patientId: pt.id, fieldKey: "age_years", value: "61", missing: nil, actor: "UI 测试")
+            reloadProjects()
+            select(b.id)
+            section = .overview
             hasSeenIntro = true
             introAcknowledged = true
         } catch {

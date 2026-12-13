@@ -23,6 +23,11 @@ struct OverviewView: View {
                             Text(p.ethicsApprovalRef.isEmpty ? L("project.ethicsMissing") : LF("project.ethicsValue", p.ethicsApprovalRef))
                                 .font(Theme.caption).foregroundStyle(p.ethicsApprovalRef.isEmpty ? Theme.caution : Theme.textSecondary)
                         }
+                        Button { editing = true } label: {
+                            Label(L("projectSettings.title"), systemImage: "gearshape").font(Theme.caption)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("overview.projectSettings")
                     }
                 }
 
@@ -78,7 +83,7 @@ struct OverviewView: View {
                     Button(L("workflow.dictionary"), systemImage: "list.bullet.rectangle") { showDictionary = true }.editAction()
                     Button(L("workflow.importTable"), systemImage: "tablecells") { showImport = true }.editAction()
                     Button(L("transferImport.title"), systemImage: "bed.double") { showTransfers = true }.editAction()
-                    Button(L("project.edit"), systemImage: "pencil") { editing = true }.editAction()
+                    Button(L("projectSettings.title"), systemImage: "gearshape") { editing = true }
                 } label: { Image(systemName: "ellipsis.circle") }
                 .accessibilityLabel(L("overview.actions"))
                 .accessibilityIdentifier("overview.menu")
@@ -87,7 +92,7 @@ struct OverviewView: View {
         .sheet(isPresented: $showImport) { TableImportView().appLanguage() }
         .sheet(isPresented: $showDictionary) { DictionaryImportView().appLanguage() }
         .sheet(isPresented: $showTransfers) { TransferImportView().appLanguage() }
-        .sheet(isPresented: $editing) { if let p = s?.project { EditProjectSheet(project: p).appLanguage() } }
+        .sheet(isPresented: $editing) { if let p = s?.project { ProjectSettingsSheet(projectId: p.id).appLanguage() } }
     }
 
     private func step(_ n: Int, _ title: String, done: Bool, action: @escaping () -> Void) -> some View {
@@ -106,34 +111,5 @@ struct OverviewView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-}
-
-struct EditProjectSheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State var project: Project
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                TextField(L("project.name"), text: $project.name)
-                TextField(L("project.centerCode"), text: $project.centerCode).textInputAutocapitalization(.characters)
-                TextField(L("project.ethicsRef"), text: $project.ethicsApprovalRef)
-                TextField(L("project.summary"), text: $project.summary, axis: .vertical).lineLimit(2...5)
-            }
-            .canvas()
-            .navigationTitle(L("project.edit"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L("common.cancel")) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(L("common.save")) {
-                        model.perform({ try $0.updateProject(project, actor: model.reviewer) })
-                        dismiss()
-                    }
-                }
-            }
-        }
     }
 }

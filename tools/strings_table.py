@@ -57,7 +57,6 @@ T = {
     "project.template.wang.footer": ("12 个分析变量，其中 6 个由化验结果按胸穿时间窗自动派生。", "12 analysis variables; 6 are derived from lab results in a window around the index thoracentesis.", "12 の解析変数。うち 6 つは指標胸腔穿刺前後の検査結果から自動派生します。", "12 Analysevariablen; 6 werden aus Laborwerten im Zeitfenster um die Indexpunktion abgeleitet."),
     "project.template.supplement.footer": ("与 Excel 补录模板一一对应，可原样回填该模板。", "Matches the Excel supplement template column by column, so the template can be refilled as is.", "Excel 補完テンプレートと列単位で対応し、そのまま書き戻せます。", "Entspricht der Excel-Vorlage Spalte für Spalte; die Vorlage kann direkt befüllt werden."),
     "project.created": ("项目已创建", "Project created", "プロジェクトを作成しました", "Projekt erstellt"),
-    "project.edit": ("编辑项目", "Edit project", "プロジェクトを編集", "Projekt bearbeiten"),
     "project.summary": ("说明", "Description", "説明", "Beschreibung"),
 
     # sections
@@ -1228,6 +1227,23 @@ T = {
     'error.repo.invalidFieldKey': ('变量名只能用英文字母、数字和下划线，且以字母开头。', 'A variable name may use letters, digits and underscores and must start with a letter.', '変数名は英字・数字・下線のみで、英字で始めてください。', 'Ein Variablenname darf Buchstaben, Ziffern und Unterstriche enthalten und muss mit einem Buchstaben beginnen.'),
     'error.repo.duplicateFieldKey': ('这个变量名在项目里已经用过了，请换一个。', 'This variable name is already used in the project; choose another.', 'この変数名はプロジェクトで使用済みです。別の名前にしてください。', 'Dieser Variablenname wird im Projekt schon verwendet; bitte einen anderen wählen.'),
     'error.repo.invalidSynonym': ('同义词和对应项目都要填写，且对应项目必须存在。', 'Fill in both the synonym and an existing target item.', '同義語と既存の対象項目の両方を入力してください。', 'Bitte Synonym und ein vorhandenes Zielelement angeben.'),
+    # b9 project settings
+    "projectSettings.title": ("项目设置", "Project settings", "プロジェクト設定", "Projekteinstellungen"),
+    "projectSettings.section.basics": ("基本信息", "Basics", "基本情報", "Grunddaten"),
+    "projectSettings.name.empty": ("项目名称不能为空。", "The project title cannot be empty.", "プロジェクト名を入力してください。", "Der Projekttitel darf nicht leer sein."),
+    "projectSettings.template.current": ("当前起点模板", "Current starting template", "現在の開始テンプレート", "Aktuelle Startvorlage"),
+    "projectSettings.template.switchTo": ("切换到", "Switch to", "切り替え先", "Wechseln zu"),
+    "projectSettings.template.choose": ("选择模板", "Choose a template", "テンプレートを選択", "Vorlage wählen"),
+    "projectSettings.template.append": ("追加 %lld 个变量", "Add %lld variables", "%lld 個の変数を追加", "%lld Variablen hinzufügen"),
+    "projectSettings.template.nothingToAdd": ("这个模板的变量都已在项目中，无需追加。", "All of this template's variables are already in the project.", "このテンプレートの変数はすべてプロジェクトにあります。", "Alle Variablen dieser Vorlage sind bereits im Projekt."),
+    "projectSettings.template.footer": ("切换模板只会追加新模板中项目还没有的变量（按变量名或名称匹配），不会删除或停用现有变量，也不会改动已录入的数据。", "Switching templates only adds the new template's variables that the project does not have yet (matched by variable name or label). Existing variables are never deleted or deactivated, and entered data is not changed.", "テンプレートを切り替えると、新しいテンプレートのうちプロジェクトにまだない変数（変数名または名称で照合）だけを追加します。既存の変数を削除・無効化することはなく、入力済みのデータも変わりません。", "Ein Vorlagenwechsel fügt nur die Variablen der neuen Vorlage hinzu, die das Projekt noch nicht hat (Abgleich über Variablenname oder Bezeichnung). Bestehende Variablen werden nie gelöscht oder deaktiviert, erfasste Daten bleiben unverändert."),
+    "projectSettings.template.confirm.title": ("追加“%@”的变量？", "Add variables from “%@”?", "「%@」の変数を追加しますか？", "Variablen aus „%@“ hinzufügen?"),
+    "projectSettings.template.confirm.message": ("将添加 %1$lld 个变量。现有的 %2$lld 个变量和已录入的数据保持不变，不会删除或停用。", "%1$lld variables will be added. The %2$lld existing variables and all entered data stay as they are; nothing is deleted or deactivated.", "%1$lld 個の変数を追加します。既存の %2$lld 個の変数と入力済みデータはそのままで、削除・無効化はされません。", "%1$lld Variablen werden hinzugefügt. Die %2$lld bestehenden Variablen und alle erfassten Daten bleiben unverändert; nichts wird gelöscht oder deaktiviert."),
+    "projectSettings.template.confirm.button": ("追加", "Add", "追加", "Hinzufügen"),
+    "projectSettings.template.appended": ("已追加 %lld 个变量", "Added %lld variables", "%lld 個の変数を追加しました", "%lld Variablen hinzugefügt"),
+    "projectSettings.dateShift.lockedBadge": ("已锁定（已导入数据）", "Locked (data imported)", "ロック中（データ取り込み済み）", "Gesperrt (Daten importiert)"),
+    "projectSettings.dateShift.locked": ("项目已有导入的数据，日期平移方式已锁定：中途更改会让同一患者的日期前后不一致。", "This project already holds imported data, so the date-shift setting is locked: changing it midway would make the same patient's dates inconsistent.", "取り込み済みのデータがあるため日付シフトはロックされています。途中で変えると同じ患者の日付が食い違います。", "Das Projekt enthält bereits importierte Daten, daher ist die Datumsverschiebung gesperrt: Eine Änderung mittendrin würde die Daten desselben Patienten widersprüchlich machen."),
+    "projectSettings.saved": ("项目设置已保存", "Project settings saved", "プロジェクト設定を保存しました", "Projekteinstellungen gesichert"),
 }
 
 # InfoPlist strings per language (columns zh-Hans, en, ja, de, zh-Hant).

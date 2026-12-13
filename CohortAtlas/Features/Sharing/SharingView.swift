@@ -46,6 +46,8 @@ enum SyncText {
             case .invalidFieldKey: return L("error.repo.invalidFieldKey")
             case .duplicateFieldKey: return L("error.repo.duplicateFieldKey")
             case .invalidSynonym: return L("error.repo.invalidSynonym")
+            case .dateShiftLocked: return L("projectSettings.dateShift.locked")
+            case .emptyProjectName: return L("projectSettings.name.empty")
             }
         }
         if let n = e as? NearbySyncError {

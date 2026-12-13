@@ -74,6 +74,10 @@ public enum RepositoryError: Error, Equatable {
     case fieldBlockPending
     /// b7: the member's block of 1 000 Field IDs is used up.
     case fieldBlockFull
+    /// b9: the date-shift policy cannot change once the project holds patients or documents.
+    case dateShiftLocked
+    /// b9: a project title cannot be empty.
+    case emptyProjectName
 }
 
 /// Counts after placing facts in admissions and ward stays.
@@ -119,9 +123,16 @@ public final class CohortRepository: Sendable {
         try writer.write { db in
             try self.ensureWritable(db, projectId: p.id)
             let old = try Project.fetchOne(db, key: p.id)
-            try p.update(db)
+            // b9: the date-shift policy is locked once data was imported (ProjectAdjust), on every write path.
+            if let old, old.dateShiftPolicy != p.dateShiftPolicy, try Self.dateShiftLocked(db, projectId: p.id) {
+                throw RepositoryError.dateShiftLocked
+            }
+            var updated = p
+            guard let name = ProjectAdjust.normalizedName(p.name) else { throw RepositoryError.emptyProjectName }
+            updated.name = name
+            try updated.update(db)
             try AuditEntry(projectId: p.id, actor: actor, action: .update, entity: "project", entityId: p.id,
-                           oldValue: old?.name ?? "", newValue: p.name).insert(db)
+                           oldValue: old?.name ?? "", newValue: updated.name).insert(db)
         }
     }
 
