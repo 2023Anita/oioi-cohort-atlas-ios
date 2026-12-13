@@ -17,6 +17,7 @@ struct TemplateLibraryView: View {
     @State private var newName = ""
     @State private var importing = false
     @State private var message: String?
+    @State private var pendingDelete: PendingDelete?
 
     var body: some View {
         NavigationStack {
@@ -42,6 +43,7 @@ struct TemplateLibraryView: View {
             }
             .listStyle(.insetGrouped)
             .canvas()
+            .confirmDelete($pendingDelete)
             .navigationTitle(L("templates.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -96,7 +98,9 @@ struct TemplateLibraryView: View {
                 Button(L("templates.export")) { export(t) }
                 if t.source != .builtIn {
                     Button(L("common.delete"), role: .destructive) {
-                        try? model.repository?.deleteTemplate(id: t.id); reload()
+                        pendingDelete = PendingDelete(title: LF("confirm.deleteTemplate.title", t.displayName(lang)), message: L("confirm.deleteTemplate.message")) {
+                            try? model.repository?.deleteTemplate(id: t.id); reload()
+                        }
                     }
                 }
             }
@@ -123,7 +127,7 @@ struct TemplateLibraryView: View {
 
     private func export(_ t: ProjectTemplate) {
         do { shareURL = try TemplateIO.exportFile(t) }
-        catch { model.errorMessage = error.localizedDescription }
+        catch { model.errorMessage = AppErrorText.message(error) }
     }
 
     private func saveCurrent() {

@@ -134,6 +134,7 @@ struct Sidebar: View {
     @Environment(AppModel.self) private var model
     @Binding var showSettings: Bool
     @Binding var showNewProject: Bool
+    @State private var pendingDelete: PendingDelete?
 
     var body: some View {
         List(selection: Binding(get: { model.section }, set: { model.section = $0 })) {
@@ -155,8 +156,11 @@ struct Sidebar: View {
                     .buttonStyle(.plain)
                     .contextMenu {
                         Button(L("projects.delete"), systemImage: "trash", role: .destructive) {
-                            model.perform({ try $0.deleteProject(id: p.id) })
-                            if model.selectedProjectId == p.id { model.select(model.projects.first?.id) }
+                            pendingDelete = PendingDelete(title: LF("confirm.deleteProject.title", p.name),
+                                                          message: L("confirm.deleteProject.message"), button: L("projects.delete")) {
+                                model.perform({ try $0.deleteProject(id: p.id) })
+                                if model.selectedProjectId == p.id { model.select(model.projects.first?.id) }
+                            }
                         }
                     }
                 }
@@ -192,6 +196,7 @@ struct Sidebar: View {
             }
         }
         .listStyle(.sidebar)
+        .confirmDelete($pendingDelete)
         .navigationTitle(L("app.name"))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

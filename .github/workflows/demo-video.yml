@@ -14,6 +14,22 @@ on:
         description: "macOS runner label"
         required: false
         default: "macos-26-intel"
+      only:
+        description: "UI test to run (DemoWalkthroughUITests, ScreenTourUITests, StoryWalkthroughUITests)"
+        required: false
+        default: "DemoWalkthroughUITests"
+      lang:
+        description: "App language for the screen tour (zh-Hans, en, ja, de, zh-Hant)"
+        required: false
+        default: "zh-Hans"
+      appearance:
+        description: "light or dark"
+        required: false
+        default: "light"
+      content_size:
+        description: "simulator text size (large = default, extra-extra-extra-large, accessibility-medium …)"
+        required: false
+        default: "large"
 
 jobs:
   record:
@@ -79,7 +95,8 @@ jobs:
           xcrun simctl shutdown "$UDID"; xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 \
             --cellularMode active --cellularBars 4 --wifiBars 3 || true
-          xcrun simctl ui "$UDID" appearance light || true
+          xcrun simctl ui "$UDID" appearance "${{ inputs.appearance || 'light' }}" || true
+          xcrun simctl ui "$UDID" content_size "${{ inputs.content_size || 'large' }}" || true
       - name: Build for testing
         if: steps.gate.outputs.run == '1'
         run: |
@@ -100,7 +117,9 @@ jobs:
           sleep 3
           python3 -c 'import time;print(time.time())' > "$OUT/record_start.txt"
           set +e
-          TEST_RUNNER_DEMO_OUT="$OUT" xcodebuild test-without-building -project CohortAtlas.xcodeproj -scheme CohortAtlasDemo \
+          TEST_RUNNER_DEMO_OUT="$OUT" TEST_RUNNER_TOUR_LANG="${{ inputs.lang || 'zh-Hans' }}" \
+          xcodebuild test-without-building -project CohortAtlas.xcodeproj -scheme CohortAtlasDemo \
+            -only-testing:"CohortAtlasUITests/${{ inputs.only || 'DemoWalkthroughUITests' }}" \
             -destination "id=$UDID" -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
             -resultBundlePath build/demo.xcresult CODE_SIGNING_ALLOWED=NO > build/logs/test.log 2>&1 &
           TP=$!; ( sleep 1500; echo "watchdog: killing test after 25 min" >> build/logs/test.log; kill $TP ) & WD=$!
@@ -108,7 +127,7 @@ jobs:
           python3 -c 'import time;print(time.time())' > "$OUT/record_end.txt"
           sleep 2
           kill -INT $REC; wait $REC
-          grep -E "DEMOSTEP|DEMOFAIL|DEMOSUMMARY|error:|Test Case|failed|passed" build/logs/test.log > "$OUT/test_summary.txt" || true
+          grep -E "DEMOSTEP|DEMOFAIL|DEMOSUMMARY|TOURMISS|error:|Test Case|failed|passed" build/logs/test.log > "$OUT/test_summary.txt" || true
           cat "$OUT/test_summary.txt"
           ls -la "$OUT" "$OUT/steps" || true
       - name: Export xcresult attachments
@@ -121,7 +140,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && steps.gate.outputs.run == '1'
         with:
-          name: demo-${{ matrix.kind }}
+          name: ${{ inputs.only || 'DemoWalkthroughUITests' }}-${{ inputs.lang || 'zh-Hans' }}-${{ inputs.appearance || 'light' }}-${{ inputs.content_size || 'large' }}-${{ matrix.kind }}
           path: demo_out/
           if-no-files-found: warn
           retention-days: 14

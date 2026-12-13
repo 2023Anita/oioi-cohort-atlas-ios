@@ -217,7 +217,7 @@ final class AppModel {
                                     observations: s.observations, patients: s.patients)
         } catch {
             snapshot = nil
-            errorMessage = error.localizedDescription
+            errorMessage = AppErrorText.message(error)
         }
     }
 

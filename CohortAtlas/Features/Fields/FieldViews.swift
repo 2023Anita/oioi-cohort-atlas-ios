@@ -118,7 +118,7 @@ struct FieldCatalogView: View {
     /// Variable catalog as a Codebook: codebook.md (one page per field) + codebook.csv, zipped for the share sheet.
     private func exportCodebook() {
         guard let s = model.snapshot else { return }
-        do { codebookURL = try CodebookExport.make(snapshot: s, dictionary: model.labDictionary) } catch { model.errorMessage = error.localizedDescription }
+        do { codebookURL = try CodebookExport.make(snapshot: s, dictionary: model.labDictionary) } catch { model.errorMessage = AppErrorText.message(error) }
     }
 
 }

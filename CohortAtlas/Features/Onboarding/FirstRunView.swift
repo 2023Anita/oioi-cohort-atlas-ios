@@ -65,6 +65,7 @@ struct FirstRunView: View {
             finish()
         }
         .buttonStyle(.secondary)
+        .accessibilityIdentifier("intro.startDemo")
         Button(L("intro.startEmpty")) { finish() }
             .accessibilityIdentifier("intro.startEmpty")
             .buttonStyle(.primary)

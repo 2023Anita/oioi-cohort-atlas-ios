@@ -36,7 +36,16 @@ enum SyncText {
             case .readOnly: return L("access.readOnly.error")
             case .fieldBlockPending: return L("access.fieldBlockPending")
             case .fieldBlockFull: return L("access.fieldBlockFull")
-            default: return String(describing: r)
+            case .projectNotFound: return L("error.repo.projectNotFound")
+            case .duplicateDocument: return L("error.repo.duplicateDocument")
+            case .frozenFieldRename: return L("error.repo.frozenFieldRename")
+            case .encounterNotFound, .patientNotFound, .documentNotFound, .fieldNotFound: return L("error.repo.notFound")
+            case .transferEncounterMismatch: return L("error.repo.transferMismatch")
+            case .invalidStayTimes: return L("error.repo.invalidStayTimes")
+            case .fieldHasData: return L("error.repo.fieldHasData")
+            case .invalidFieldKey: return L("error.repo.invalidFieldKey")
+            case .duplicateFieldKey: return L("error.repo.duplicateFieldKey")
+            case .invalidSynonym: return L("error.repo.invalidSynonym")
             }
         }
         if let n = e as? NearbySyncError {
@@ -70,7 +79,9 @@ enum SyncText {
             case .badFile: return L("center.error.badFile")
             }
         }
-        return (e as? LocalizedError)?.errorDescription ?? String(describing: e)
+        // Anything else (file system, PDF, database): one plain sentence, the system's wording as the detail.
+        let detail = (e as? LocalizedError)?.errorDescription ?? (e as NSError).localizedDescription
+        return LF("error.generic", detail)
     }
 
     @MainActor static func summary(_ s: SyncImportSummary) -> String {
@@ -90,6 +101,7 @@ struct SharingView: View {
     @State private var importing = false
     @State private var lastSummary: SyncImportSummary?
     @State private var removing: MemberRecord?
+    @State private var pendingDelete: PendingDelete?
     // centre
     @State private var centerURL: URL?
     @State private var mergedURL: URL?
@@ -119,6 +131,7 @@ struct SharingView: View {
             centerSection
         }
         .listStyle(.insetGrouped)
+        .confirmDelete($pendingDelete)
         .navigationTitle(L("section.sharing"))
         .onAppear(perform: reload)
         .onChange(of: model.syncRevision) { _, _ in reload() }
@@ -303,7 +316,11 @@ struct SharingView: View {
                             .font(Theme.caption).foregroundStyle(Theme.textSecondary)
                     }
                 }
-                .swipeActions { Button(L("common.delete"), role: .destructive) { act { try $0.deleteCenterImport(id: c.id) } } }
+                .swipeActions { Button(L("common.delete"), role: .destructive) {
+                    pendingDelete = PendingDelete(title: LF("confirm.deleteCenter.title", c.centerCode), message: L("confirm.deleteCenter.message")) {
+                        act { try $0.deleteCenterImport(id: c.id) }
+                    }
+                } }
             }
             if !centers.isEmpty {
                 NavigationLink { CenterSummaryView() } label: { Label(L("center.summary"), systemImage: "chart.bar.doc.horizontal") }

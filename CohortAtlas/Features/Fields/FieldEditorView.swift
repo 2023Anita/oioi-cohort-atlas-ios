@@ -190,7 +190,7 @@ struct FieldEditorView: View {
             default: error = String(describing: e)
             }
         } catch {
-            self.error = error.localizedDescription
+            self.error = AppErrorText.message(error)
         }
     }
 }

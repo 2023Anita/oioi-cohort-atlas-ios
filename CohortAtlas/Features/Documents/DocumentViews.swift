@@ -16,6 +16,7 @@ struct DocumentListView: View {
     @State private var choosePatient = false
     @State private var pendingAction: PendingAction?
     @State private var datingDocument: Document?
+    @State private var pendingDelete: PendingDelete?
     /// Shared projects: who added each document (department space).
     private var authors: [String: String] {
         _ = model.syncRevision
@@ -58,16 +59,20 @@ struct DocumentListView: View {
                     Button(L("documents.extract"), systemImage: "wand.and.stars") { extract(d) }.editAction()
                     Button(L("documents.setClinicalDate"), systemImage: "calendar") { datingDocument = d }.editAction()
                     Button(L("documents.delete"), systemImage: "trash", role: .destructive) {
-                        // b7: delete the row first; the file goes only when the store accepted it (read-only devices keep both).
-                        guard (try? model.repository?.access(projectId: d.projectId).readOnly) != true else { return }
-                        model.perform({ try $0.deleteDocument(id: d.id) })
-                        if let url = DocumentPipeline.fileURL(d) { try? FileManager.default.removeItem(at: url) }
+                        pendingDelete = PendingDelete(title: LF("confirm.deleteDocument.title", d.fileName),
+                                                      message: L("confirm.deleteDocument.message"), button: L("documents.delete")) {
+                            // b7: delete the row first; the file goes only when the store accepted it (read-only devices keep both).
+                            guard (try? model.repository?.access(projectId: d.projectId).readOnly) != true else { return }
+                            model.perform({ try $0.deleteDocument(id: d.id) })
+                            if let url = DocumentPipeline.fileURL(d) { try? FileManager.default.removeItem(at: url) }
+                        }
                     }
                     .editAction()
                 }
             }
         }
         .listStyle(.insetGrouped)
+        .confirmDelete($pendingDelete)
         .navigationTitle(L("section.documents"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -83,6 +88,7 @@ struct DocumentListView: View {
                     Divider()
                     Button(L("documents.extractAll"), systemImage: "wand.and.stars") { extractAll() }
                 } label: { Image(systemName: "plus") }
+                .accessibilityLabel(L("documents.addMenu"))
                 .accessibilityIdentifier("documents.add")
                 .editAction()
             }
@@ -127,7 +133,7 @@ struct DocumentListView: View {
                     model.perform({ try $0.addDocument(imported.document, actor: model.reviewer) })
                     added += 1; redactions += imported.redactions
                 } catch {
-                    model.errorMessage = error.localizedDescription
+                    model.errorMessage = AppErrorText.message(error)
                 }
             }
             model.busy = nil
@@ -144,7 +150,7 @@ struct DocumentListView: View {
                 let imported = try await DocumentPipeline.importScan(images, projectId: pid, patientId: patient)
                 model.perform({ try $0.addDocument(imported.document, actor: model.reviewer) }, toast: LF("documents.imported", 1, imported.redactions))
             } catch {
-                model.errorMessage = error.localizedDescription
+                model.errorMessage = AppErrorText.message(error)
             }
             model.busy = nil
         }
@@ -224,7 +230,7 @@ struct DocumentListView: View {
                         _ = try repo.runDerivations(projectId: s.project.id, actor: "rule")
                     })
                 } catch {
-                    model.errorMessage = error.localizedDescription
+                    model.errorMessage = AppErrorText.message(error)
                 }
             }
             model.busy = nil

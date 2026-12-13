@@ -66,7 +66,7 @@ struct NewProjectSheet: View {
             .navigationTitle(L("projects.new"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L("common.cancel")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L("common.cancel")) { dismiss() }.accessibilityIdentifier("newProject.cancel") }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L("common.create")) { create() }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                         .accessibilityIdentifier("newProject.create")

@@ -18,6 +18,7 @@ struct ExportView: View {
     @State private var useVersion = true
     @State private var recipeName = ""
     @State private var recipes: [ExportRecipe] = []
+    @State private var pendingDelete: PendingDelete?
     @State private var shareURL: URL?
     @State private var ruleField: FieldDefinition?
     @State private var overrides: [String: DerivationRule] = [:]
@@ -40,7 +41,11 @@ struct ExportView: View {
                             Spacer()
                             Button(L("export.rerun")) { load(r); run() }.buttonStyle(.secondary)
                         }
-                        .swipeActions { Button(L("common.delete"), role: .destructive) { try? model.repository?.deleteRecipe(id: r.id); loadRecipes() } }
+                        .swipeActions { Button(L("common.delete"), role: .destructive) {
+                            pendingDelete = PendingDelete(title: LF("confirm.deleteRecipe.title", r.name), message: L("confirm.deleteRecipe.message")) {
+                                try? model.repository?.deleteRecipe(id: r.id); loadRecipes()
+                            }
+                        } }
                     }
                 }
             }
@@ -179,7 +184,7 @@ struct ExportView: View {
             try model.repository?.logExport(projectId: s.project.id, recipe: r, versionId: url.deletingPathExtension().lastPathComponent, actor: model.reviewer)
             model.toast = L("export.ready")
         } catch {
-            model.errorMessage = error.localizedDescription
+            model.errorMessage = AppErrorText.message(error)
         }
     }
 
@@ -189,7 +194,7 @@ struct ExportView: View {
             shareURL = try ExportService.refill(template: t, fileName: s.settings.templateFileName ?? "template.xlsx", snapshot: s, missingStyle: missingStyle)
             model.toast = L("export.ready")
         } catch {
-            model.errorMessage = error.localizedDescription
+            model.errorMessage = AppErrorText.message(error)
         }
     }
 }

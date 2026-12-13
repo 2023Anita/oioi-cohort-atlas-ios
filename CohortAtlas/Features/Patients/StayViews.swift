@@ -12,6 +12,7 @@ struct PatientStaySections: View {
     let patient: Patient
     @State private var editingEncounter: Encounter?
     @State private var editingTransfer: Transfer?
+    @State private var pendingDelete: PendingDelete?
 
     var body: some View {
         let tl = model.timeline(patientId: patient.id)
@@ -55,6 +56,7 @@ struct PatientStaySections: View {
                 Text(L("stays.title"))
             }
         }
+        .confirmDelete($pendingDelete)
         .sheet(item: $editingEncounter) { e in
             EncounterEditor(encounter: e, isNew: model.snapshot?.encounters.contains { $0.id == e.id } != true)
                 .appLanguage().presentationDetents([.medium, .large])
@@ -92,7 +94,9 @@ struct PatientStaySections: View {
                 }
                 .editAction()
                 Button(L("common.delete"), role: .destructive) {
-                    model.perform({ try $0.deleteEncounter(id: node.encounter.id, actor: model.reviewer) })
+                    pendingDelete = PendingDelete(title: L("confirm.deleteEncounter.title"), message: L("confirm.deleteEncounter.message")) {
+                        model.perform({ try $0.deleteEncounter(id: node.encounter.id, actor: model.reviewer) })
+                    }
                 }
                 .editAction()
             }
@@ -107,7 +111,9 @@ struct PatientStaySections: View {
                         .contextMenu {
                             Button(L("stays.edit")) { editingTransfer = s.transfer }.editAction()
                             Button(L("common.delete"), role: .destructive) {
-                                model.perform({ try $0.deleteTransfer(id: s.transfer.id, actor: model.reviewer) })
+                                pendingDelete = PendingDelete(title: L("confirm.deleteTransfer.title")) {
+                                    model.perform({ try $0.deleteTransfer(id: s.transfer.id, actor: model.reviewer) })
+                                }
                             }
                             .editAction()
                         }
@@ -288,6 +294,7 @@ struct TransferEditor: View {
     let encounters: [EncounterInterval]
     let isNew: Bool
     @State private var unitTouched = false
+    @State private var pendingDelete: PendingDelete?
 
     var body: some View {
         NavigationStack {
@@ -320,13 +327,16 @@ struct TransferEditor: View {
                 if !isNew {
                     Section {
                         Button(L("common.delete"), role: .destructive) {
-                            model.perform({ try $0.deleteTransfer(id: transfer.id, actor: model.reviewer) }, toast: L("stays.saved"))
-                            dismiss()
+                            pendingDelete = PendingDelete(title: L("confirm.deleteTransfer.title")) {
+                                model.perform({ try $0.deleteTransfer(id: transfer.id, actor: model.reviewer) }, toast: L("stays.deleted"))
+                                dismiss()
+                            }
                         }
                     }
                 }
             }
             .canvas()
+            .confirmDelete($pendingDelete)
             .navigationTitle(L("stays.transfer.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -498,6 +508,7 @@ struct ObservationEditor: View {
     @State var observation: ClinicalObservation
     let isNew: Bool
     @State private var raw = ""
+    @State private var pendingDelete: PendingDelete?
 
     var body: some View {
         NavigationStack {
@@ -531,13 +542,16 @@ struct ObservationEditor: View {
                             }
                         }
                         Button(L("common.delete"), role: .destructive) {
-                            model.perform({ try $0.deleteObservation(id: observation.id, actor: model.reviewer) })
-                            dismiss()
+                            pendingDelete = PendingDelete(title: L("confirm.deleteObservation.title")) {
+                                model.perform({ try $0.deleteObservation(id: observation.id, actor: model.reviewer) })
+                                dismiss()
+                            }
                         }
                     }
                 }
             }
             .canvas()
+            .confirmDelete($pendingDelete)
             .navigationTitle(L("observations.edit"))
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {

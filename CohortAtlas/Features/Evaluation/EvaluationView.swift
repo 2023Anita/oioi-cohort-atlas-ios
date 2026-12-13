@@ -223,7 +223,7 @@ struct EvaluationView: View {
             ZipEntry(name: base + "/comparisons.csv", data: Data(ExtractionEvaluator.rowsCSV(r.rows, documentName: docName, label: label).utf8)),
             ZipEntry(name: base + "/document_latency.csv", data: Data(ExtractionEvaluator.latencyCSV(r.runs, documentName: docName).utf8)),
         ] + (ModelManager.shared.lastTest.map { [ZipEntry(name: base + "/device_test.csv", data: Data(ModelDeviceTest.csv([$0]).utf8))] } ?? [])
-        do { shareURL = try ExportService.write(Zip.write(files), name: base + ".zip") } catch { model.errorMessage = error.localizedDescription }
+        do { shareURL = try ExportService.write(Zip.write(files), name: base + ".zip") } catch { model.errorMessage = AppErrorText.message(error) }
     }
 
     private func docName(_ id: String) -> String { model.document(id)?.fileName ?? id }

@@ -15,6 +15,7 @@ struct CohortSearchView: View {
     @State private var csvURL: URL?
     @State private var queryURL: URL?
     @State private var importing = false
+    @State private var pendingDelete: PendingDelete?
 
     var body: some View {
         let s = model.snapshot
@@ -32,7 +33,9 @@ struct CohortSearchView: View {
                             }
                         }
                         .swipeActions {
-                            Button(L("common.delete"), role: .destructive) { delete(q) }.editAction()
+                            Button(L("common.delete"), role: .destructive) {
+                                pendingDelete = PendingDelete(title: LF("confirm.deleteQuery.title", q.name)) { delete(q) }
+                            }.editAction()
                         }
                     }
                 } header: { Overline(text: L("cohort.saved")) }
@@ -84,6 +87,7 @@ struct CohortSearchView: View {
             } footer: { Text(L("cohort.save.footer")).font(Theme.caption) }
         }
         .listStyle(.insetGrouped)
+        .confirmDelete($pendingDelete)
         .navigationTitle(L("section.cohort"))
         .onAppear(perform: reload)
         .onChange(of: model.selectedProjectId) { _, _ in query = CohortQuery(projectId: model.project?.id ?? "", name: ""); reload() }

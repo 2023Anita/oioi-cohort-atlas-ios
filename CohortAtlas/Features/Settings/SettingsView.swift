@@ -12,6 +12,7 @@ struct SettingsView: View {
     @State private var models = ModelManager.shared
     @State private var reviewer = ""
     @State private var showingSetup = false
+    @State private var pendingDelete: PendingDelete?
     @State private var reviewers: [Reviewer] = []
 
     var body: some View {
@@ -88,6 +89,7 @@ struct SettingsView: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("common.done")) { model.reviewer = reviewer; dismiss() } } }
             .onAppear { reviewer = model.reviewer; models.refresh(); loadReviewers() }
             .sheet(isPresented: $showingSetup, onDismiss: { models.refresh() }) { ModelSetupView() }
+            .confirmDelete($pendingDelete)
         }
     }
 
@@ -112,6 +114,7 @@ struct SettingsView: View {
                 Button(resumable ? L("model.resume") : L("model.setup.open")) {
                     if resumable { models.download() } else { showingSetup = true }
                 }
+                .accessibilityIdentifier("settings.modelSetup")
             case .downloading, .verifying:
                 ModelProgressRows(models: models)
             case .installed(let size):
@@ -121,7 +124,9 @@ struct SettingsView: View {
                 if !ModelManager.runtimeAvailable { Text(L("model.runtimeMissing")).font(Theme.caption).foregroundStyle(Theme.caution) }
                 Text(L("model.useNote")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                 Button(L("model.setup.termsAgain")) { showingSetup = true }.font(Theme.caption)
-                Button(L("model.delete"), role: .destructive) { models.delete() }
+                Button(L("model.delete"), role: .destructive) {
+                    pendingDelete = PendingDelete(title: L("model.delete"), message: L("confirm.deleteModel.message"), button: L("model.delete")) { models.delete() }
+                }
             }
         } header: {
             Text(L("model.title"))

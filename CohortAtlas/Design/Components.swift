@@ -293,3 +293,28 @@ func groupFields(_ fields: [FieldDefinition]) -> [FieldGroup] {
     }
     return order.map { FieldGroup(name: $0, fields: map[$0] ?? []) }
 }
+
+// MARK: b8 — confirmation before anything that deletes data
+
+/// A pending destructive action: what is deleted (title), what it means (message), and the action itself.
+struct PendingDelete: Identifiable {
+    let id = UUID()
+    let title: String
+    var message: String = L("confirm.delete.message")
+    var button: String = L("common.delete")
+    let action: () -> Void
+}
+
+extension View {
+    /// Asks before running a PendingDelete (sheet on iPhone, popover-style dialog on iPad).
+    func confirmDelete(_ pending: Binding<PendingDelete?>) -> some View {
+        confirmationDialog(pending.wrappedValue?.title ?? "", isPresented: Binding(get: { pending.wrappedValue != nil },
+                                                                                  set: { if !$0 { pending.wrappedValue = nil } }),
+                           titleVisibility: .visible, presenting: pending.wrappedValue) { p in
+            Button(p.button, role: .destructive) { p.action(); pending.wrappedValue = nil }
+            Button(L("common.cancel"), role: .cancel) { pending.wrappedValue = nil }
+        } message: { p in
+            Text(p.message)
+        }
+    }
+}
