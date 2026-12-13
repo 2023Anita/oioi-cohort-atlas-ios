@@ -255,7 +255,9 @@ final class Story: Walk {
             pause(short)
             mark("review_original", "点一行：原文里高亮这个数值的位置（溯源）")
             pause(dwell + 0.6)
-            if !isPad { dismissSheet() }
+            // iPhone always, iPad when the sidebar leaves the detail too narrow for side by side (run 49130351928):
+            // the original opens as a sheet that hid the accept / edit / reject buttons
+            if !isPad || app.buttons["表单控制柄"].exists { dismissSheet() }
         } else { fail("pending lab row") }
         let accept = app.buttons["lab.accept"].firstMatch
         if !(accept.exists && accept.isHittable) { _ = scrollToElement(accept, swipes: 4) }
