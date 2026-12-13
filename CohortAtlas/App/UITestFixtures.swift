@@ -13,7 +13,9 @@ import CohortStore
 
 extension AppModel {
     /// A remote "owner" device (its own database, identity and PDF folder) with a synthetic perioperative project.
-    static func makeSyntheticOwner(name: String) throws -> (repo: CohortRepository, me: DeviceIdentity, files: DirectoryFileStore, project: Project, space: SyncSpace) {
+    typealias SyntheticOwner = (repo: CohortRepository, me: DeviceIdentity, files: DirectoryFileStore, project: Project, space: SyncSpace)
+
+    static func makeSyntheticOwner(name: String) throws -> SyntheticOwner {
         let repo = CohortRepository(try AppDatabase.inMemory())
         let me = DeviceIdentity(deviceId: "uitest-owner-\(name)")
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("owner-\(NewID.make())")

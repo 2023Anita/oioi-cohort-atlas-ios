@@ -10,14 +10,6 @@ final class P1UITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
     @MainActor
-    func launch(_ lang: String, locale: String) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments = ["-CA_UITEST", "-AppleLanguages", "(\(lang))", "-AppleLocale", locale]
-        app.launch()
-        return app
-    }
-
-    @MainActor
     func testLaunchesInFiveLanguages() {
         let cases: [(String, String, String)] = [
             ("zh-Hans", "zh_CN", "看演示（合成数据）"),
@@ -104,59 +96,11 @@ final class P1UITests: XCTestCase {
         invite.tap()
         let make = app.buttons["invite.make"]
         XCTAssertTrue(make.waitForExistence(timeout: 5)); make.tap()
-        XCTAssertTrue(app.staticTexts["invite.code"].waitForExistence(timeout: 5), "invite code shown")
+        // b7: the QR is rendered once per invite (it was rebuilt on every redraw, which kept the main thread busy and
+        // made the iPad query time out); wait for the copy button, then the code text.
+        let copy = app.buttons["invite.copy"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 20), "invite ready (copy button)")
+        XCTAssertTrue(byId(app, "invite.code").waitForExistence(timeout: 10), "invite code shown")
         add(screenshot(app, "invite"))
-    }
-
-    // MARK: helpers
-
-    @MainActor func element(_ app: XCUIApplication, _ label: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
-    }
-
-    @MainActor func scrollUntil(_ app: XCUIApplication, _ e: XCUIElement, swipes: Int = 8) -> Bool {
-        if e.waitForExistence(timeout: 5) && e.isHittable { return true }
-        for _ in 0..<swipes {
-            app.swipeUp(velocity: .slow)
-            if e.exists && e.isHittable { return true }
-        }
-        return e.exists && e.isHittable
-    }
-
-    @MainActor func revealSidebar(_ app: XCUIApplication) {
-        for _ in 0..<3 {
-            let back = app.navigationBars.buttons.element(boundBy: 0)
-            if back.exists && back.isHittable { back.tap() } else { break }
-        }
-    }
-
-    @MainActor func goBack(_ app: XCUIApplication) {
-        let back = app.navigationBars.buttons.element(boundBy: 0)
-        if back.waitForExistence(timeout: 3) && back.isHittable { back.tap() }
-    }
-
-    /// iPhone: pop until the sidebar root is on screen (its rows stay in the hierarchy behind pushed pages).
-    @MainActor func toSidebar(_ app: XCUIApplication) {
-        for _ in 0..<5 {
-            if app.buttons["projects.new"].exists && app.buttons["projects.new"].isHittable { return }
-            let back = app.navigationBars.buttons.element(boundBy: 0)
-            guard back.exists && back.isHittable else { return }
-            back.tap()
-            Thread.sleep(forTimeInterval: 1)
-        }
-    }
-
-    @MainActor func openSection(_ app: XCUIApplication, _ id: String, isPad: Bool) {
-        let cell = app.descendants(matching: .any)["section.\(id)"]
-        if !isPad { toSidebar(app) }
-        if !cell.waitForExistence(timeout: 5) { revealSidebar(app) }
-        XCTAssertTrue(scrollUntil(app, cell), "section \(id) in sidebar")
-        cell.tap()
-    }
-
-    @MainActor func screenshot(_ app: XCUIApplication, _ name: String) -> XCTAttachment {
-        let a = XCTAttachment(screenshot: app.screenshot())
-        a.name = name; a.lifetime = .keepAlways
-        return a
     }
 }

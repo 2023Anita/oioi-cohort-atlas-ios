@@ -539,6 +539,7 @@ struct InviteSheet: View {
                         }
                         Text(invite.code).font(Theme.mono(.caption2)).textSelection(.enabled).lineLimit(4).accessibilityIdentifier("invite.code")
                         Button(L("space.invite.copy")) { UIPasteboard.general.string = invite.code; model.toast = L("space.invite.copied") }
+                            .accessibilityIdentifier("invite.copy")
                         ShareLink(item: invite.code) { Label(L("space.invite.share"), systemImage: "square.and.arrow.up") }
                     } footer: {
                         Text(LF("space.invite.footer", invite.token.expiresAt.formatted(date: .abbreviated, time: .shortened))).font(Theme.caption)
