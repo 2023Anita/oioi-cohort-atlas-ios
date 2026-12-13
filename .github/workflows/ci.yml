@@ -145,13 +145,25 @@ jobs:
       - name: Hosted tests (iPad only; the ios job runs them on iPhone)
         if: matrix.kind == 'ipad'
         run: |
-          set -o pipefail
           mkdir -p build/logs
-          xcodebuild test -project CohortAtlas.xcodeproj -scheme CohortAtlas -configuration Debug \
-            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build/DerivedData \
-            -clonedSourcePackagesDirPath build/SourcePackages -resultBundlePath build/hosted.xcresult \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/logs/hosted.log | grep -E "Test Case|error:|\*\* TEST" || true
-          grep -q "\*\* TEST SUCCEEDED \*\*" build/logs/hosted.log
+          U="${{ steps.sim.outputs.udid }}"
+          # b8: the iPad hosted run once hung for 55 min with no output (945dedd): 35 min per attempt, reboot, retry once.
+          for attempt in 1 2; do
+            rm -rf build/hosted.xcresult
+            ( xcodebuild test -project CohortAtlas.xcodeproj -scheme CohortAtlas -configuration Debug \
+                -destination "id=$U" -derivedDataPath build/DerivedData \
+                -clonedSourcePackagesDirPath build/SourcePackages -resultBundlePath build/hosted.xcresult \
+                CODE_SIGNING_ALLOWED=NO > build/logs/hosted.log 2>&1 ) &
+            pid=$!; ( sleep 2100; echo "watchdog: hosted tests killed after 35 min" >> build/logs/hosted.log; pkill -f "xcodebuild test" ) & watchdog=$!
+            wait $pid || true
+            kill $watchdog 2>/dev/null || true
+            grep -E "Test Case .*(passed|failed)|error:|\*\* TEST" build/logs/hosted.log | tail -400 || true
+            if grep -q "\*\* TEST SUCCEEDED \*\*" build/logs/hosted.log; then exit 0; fi
+            if grep -q "Test Case .* failed" build/logs/hosted.log; then exit 1; fi
+            echo "hosted attempt $attempt did not finish; rebooting the simulator"
+            xcrun simctl shutdown "$U" || true; xcrun simctl boot "$U" || true; xcrun simctl bootstatus "$U" -b || true
+          done
+          exit 1
       - name: Warm up the simulator (UI test runner needs accessibility loaded)
         run: |
           U="${{ steps.sim.outputs.udid }}"
