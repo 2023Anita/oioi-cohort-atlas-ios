@@ -17,7 +17,7 @@ public struct LabDictionary: Sendable {
     }
 
     /// Version of the built-in dictionary (recorded in frozen dataset versions).
-    public static let version = "2026.12-2"
+    public static let version = "2026.12-3"
 
     public static let builtIn = LabDictionary(items: LabDictionary.builtInItems + LabDictionary.builtInObservationItems)
 
@@ -62,6 +62,8 @@ public struct LabDictionary: Sendable {
 
         func prefer(_ id: Int) -> LabItem? {
             guard let it = item(id: id) else { return nil }
+            // Oxygen saturation printed on a blood specimen (blood gas) is the lab item SaO2, not the SpO2 vital sign.
+            if it.id == 910006, specimenHint == .wholeBlood || specimenHint == .plasma || specimenHint == .serum, let lab = item(id: 900050) { return lab }
             // Same analyte exists for serum and pleural fluid: pick the one matching the specimen.
             if isFluid, it.specimen != .pleuralFluid, let twin = items.first(where: { $0.abbreviation == it.abbreviation && $0.specimen == .pleuralFluid }) { return twin }
             // An item matched as fluid by its own name stays fluid unless the report says serum / plasma.
@@ -73,6 +75,8 @@ public struct LabDictionary: Sendable {
         }
         if let id = index[k], let it = prefer(id) { return (it, 0.98) }
         if let id = index[stripped], let it = prefer(id) { return (it, 0.92) }
+        // On a pleural-fluid report "淋巴细胞百分比" is the fluid item "胸水淋巴细胞百分比".
+        if isFluid, let id = index["胸水" + stripped], let it = item(id: id), it.specimen == .pleuralFluid { return (it, 0.9) }
         // Containment: the raw name includes a known abbreviation or Chinese name ("癌胚抗原定量" ⊃ "癌胚抗原").
         var best: (LabItem, Int)?
         for item in items {
@@ -154,6 +158,10 @@ public struct LabDictionary: Sendable {
         LabItem(id: 900042, name: "C-reactive protein", nameZh: "C反应蛋白", abbreviation: "CRP",
                 synonyms: ["C-反应蛋白", "超敏C反应蛋白", "hs-CRP"], loinc: "1988-5", unit: "mg/L", specimen: .serum,
                 category: "inflammation", plausibleLow: 0, plausibleHigh: 1_000, mimicItemId: 50889, mappingSource: "mimic-code d_labitems_to_loinc.csv"),
+        // Blood gas
+        LabItem(id: 900050, name: "Arterial oxygen saturation", nameZh: "动脉血氧饱和度", abbreviation: "SaO2",
+                synonyms: ["血氧饱和度 SaO2", "血氧饱和度(SaO2)", "SaO2", "动脉血氧饱和度(SaO2)", "氧饱和度 SO2"], loinc: "2708-6",
+                unit: "%", specimen: .wholeBlood, category: "blood_gas", plausibleLow: 20, plausibleHigh: 100),
     ]
 
     // MARK: built-in observation items (vitals, measurements, scores, drainage)

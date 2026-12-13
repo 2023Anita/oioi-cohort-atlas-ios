@@ -171,6 +171,7 @@ enum ExtractionRunner {
         let tRules = clock.now
         var modelSeconds: Double?
         var modelStatus = ""
+        var modelMetrics: ModelRunMetrics?
         var engine = out.engine
         if useModel {
             if let model = await ModelManager.shared.engine() {
@@ -189,6 +190,8 @@ enum ExtractionRunner {
                     modelStatus = "error: \(error.localizedDescription)"
                 }
                 modelSeconds = (clock.now - tm).seconds
+                modelMetrics = await model.runMetrics()
+                if let kind = modelMetrics?.errorKind { modelStatus = "error[\(kind.rawValue)]: " + (modelMetrics?.errorMessage ?? "") }
             } else {
                 let reason = await ModelManager.shared.unavailableReason
                 modelStatus = "skipped: \(reason)"
@@ -199,7 +202,8 @@ enum ExtractionRunner {
         let run = ExtractionRun(projectId: project.project.id, documentId: document.id, engine: engine, pageCount: pages.count,
                                 textSource: source, characterCount: pages.reduce(0) { $0 + $1.text.count },
                                 readSeconds: (tRead - t0).seconds, ruleSeconds: (tRules - tRead).seconds, modelSeconds: modelSeconds,
-                                totalSeconds: total, modelStatus: modelStatus, items: EvalItems.from(out, documentId: document.id))
+                                totalSeconds: total, modelStatus: modelStatus, items: EvalItems.from(out, documentId: document.id),
+                                modelMetrics: modelMetrics)
         return Result(output: out, run: run)
     }
 }

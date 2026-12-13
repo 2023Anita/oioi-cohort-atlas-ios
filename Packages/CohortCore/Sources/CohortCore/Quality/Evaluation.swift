@@ -48,6 +48,9 @@ public struct EvalItem: Codable, Sendable, Hashable {
             let unit = parts.count > 1 ? TextNorm.key(Units.normalize(parts[1])) : ""
             return String(cmp) + Num.text(n) + (unit.isEmpty ? "" : " " + unit)
         }
+        // Qualitative wording: "阳性(+)" ≡ "阳性", "阴性(-)" ≡ "阴性" (grades and titres keep their own text).
+        let q = ResultValueParser.parse(s)
+        if q.kind == .qualitative { return TextNorm.key(q.valueText) }
         return TextNorm.key(s)
     }
 }
@@ -127,7 +130,9 @@ public enum ExtractionEvaluator {
             guard name.count >= 2 else { return e }
             for k in keys where k.hasPrefix(fam + ":?") {
                 let other = k.dropFirst(fam.count + 2)
-                if other.count >= 2, name.contains(other) || other.contains(name) {
+                // One-character names (氯, 钠, 钾) match only the same name followed by its Latin abbreviation ("氯cl").
+                let oneChar = other.count == 1 && name.hasPrefix(other) && name.dropFirst().allSatisfy { $0.isASCII }
+                if oneChar || (other.count >= 2 && (name.contains(other) || other.contains(name))) {
                     var c = e; c.key = k; return c
                 }
             }
@@ -168,11 +173,19 @@ public enum ExtractionEvaluator {
     }
 
     public static func latencyCSV(_ runs: [ExtractionRun], documentName: (String) -> String = { $0 }) -> String {
-        var t = [["document", "run_at", "engine", "pages", "text_source", "characters", "read_s", "rules_s", "model_s", "total_s", "items", "model_status"]]
+        var t = [["document", "run_at", "engine", "pages", "text_source", "characters", "read_s", "rules_s", "model_s", "total_s", "items", "model_status",
+                  "model_load_s", "model_calls", "prefill_tokens", "prefill_tok_s", "decode_tokens", "decode_tok_s", "ttft_s",
+                  "mem_available_before_mb", "mem_footprint_after_mb", "mem_peak_mb", "model_error_kind"]]
         func s(_ x: Double?) -> String { x.map { String(format: "%.3f", $0) } ?? "" }
+        func r1(_ x: Double?) -> String { x.map { String(format: "%.1f", $0) } ?? "" }
+        func mb(_ x: Int64?) -> String { x.map { String(format: "%.0f", Double($0) / 1_048_576) } ?? "" }
         for r in runs {
+            let m = r.modelMetrics
             t.append([documentName(r.documentId), DayMath.iso(r.startedAt), r.engine, "\(r.pageCount)", r.textSource, "\(r.characterCount)",
-                      s(r.readSeconds), s(r.ruleSeconds), s(r.modelSeconds), s(r.totalSeconds), "\(r.items.count)", r.modelStatus])
+                      s(r.readSeconds), s(r.ruleSeconds), s(r.modelSeconds), s(r.totalSeconds), "\(r.items.count)", r.modelStatus,
+                      s(m?.loadSeconds), m.map { "\($0.calls)" } ?? "", m.map { "\($0.prefillTokens)" } ?? "", r1(m?.prefillTokensPerSecond),
+                      m.map { "\($0.decodeTokens)" } ?? "", r1(m?.decodeTokensPerSecond), s(m?.timeToFirstTokenSeconds),
+                      mb(m?.availableMemoryBeforeBytes), mb(m?.footprintAfterBytes), mb(m?.peakFootprintBytes), m?.errorKind?.rawValue ?? ""])
         }
         return CSV.write(t, bom: true)
     }
@@ -200,14 +213,17 @@ public struct ExtractionRun: Codable, Sendable, Hashable, Identifiable {
     /// "" = not used, "ok", "error: …", "skipped: …".
     public var modelStatus: String
     public var items: [EvalItem]
+    /// Load time, memory and tokens / s of the model part of this run (b4; nil for rules-only runs and older runs).
+    public var modelMetrics: ModelRunMetrics?
 
     public init(id: String = NewID.make(), projectId: String, documentId: String, startedAt: Date = Date(), engine: String,
                 pageCount: Int, textSource: String, characterCount: Int, readSeconds: Double, ruleSeconds: Double,
-                modelSeconds: Double? = nil, totalSeconds: Double, modelStatus: String = "", items: [EvalItem] = []) {
+                modelSeconds: Double? = nil, totalSeconds: Double, modelStatus: String = "", items: [EvalItem] = [],
+                modelMetrics: ModelRunMetrics? = nil) {
         self.id = id; self.projectId = projectId; self.documentId = documentId; self.startedAt = startedAt; self.engine = engine
         self.pageCount = pageCount; self.textSource = textSource; self.characterCount = characterCount
         self.readSeconds = readSeconds; self.ruleSeconds = ruleSeconds; self.modelSeconds = modelSeconds
-        self.totalSeconds = totalSeconds; self.modelStatus = modelStatus; self.items = items
+        self.totalSeconds = totalSeconds; self.modelStatus = modelStatus; self.items = items; self.modelMetrics = modelMetrics
     }
 }
 

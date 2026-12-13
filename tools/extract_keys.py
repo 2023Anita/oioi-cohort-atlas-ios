@@ -45,6 +45,7 @@ ENUMS = {
     "eval.outcome": ["exact", "corrected", "missed", "added"],
     "dateShift": ["applyOnImport", "alreadyShifted"],
     "qc.fact": ["lab", "event", "document", "observation"],
+    "model.error": ["memory", "entitlement", "modelFile", "runtime", "terminatedDuringLoad", "other"],
 }
 DYNAMIC = [f"{p}.{v}" for p, vs in ENUMS.items() for v in vs]
 DYNAMIC += [f"shape.{s}.help" for s in ENUMS["shape"]]

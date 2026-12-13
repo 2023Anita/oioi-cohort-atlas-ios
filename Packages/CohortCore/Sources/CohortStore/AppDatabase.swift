@@ -320,6 +320,10 @@ public final class AppDatabase: Sendable {
                 t.add(column: "goldStandardName", .text)
             }
         }
+        // v5 · model metrics (b4): load time, memory and tokens / s of the model part of an extraction run.
+        m.registerMigration("v5_model_metrics") { db in
+            try db.alter(table: "extractionRun") { t in t.add(column: "modelMetrics", .jsonText) }
+        }
         return m
     }
 

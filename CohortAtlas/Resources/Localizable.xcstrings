@@ -4761,6 +4761,41 @@
         }
       }
     },
+    "eval.model.failures": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Modellläufe fehlgeschlagen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld model runs failed."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデル実行の失敗 %lld 件。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 次模型运行失败。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 次模型運行失敗。"
+          }
+        }
+      }
+    },
     "eval.outcome.added": {
       "extractionState": "manual",
       "localizations": {
@@ -10046,41 +10081,6 @@
         }
       }
     },
-    "model.acceptTerms": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ich habe die Health-AI-Developer-Foundations-Bedingungen (HAI-DEF) auf Hugging Face akzeptiert und verstehe, dass die Ausgabe der Forschungsdatenaufbereitung dient, geprüft werden muss und nicht der Diagnose."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I accepted the Health AI Developer Foundations (HAI-DEF) terms on Hugging Face and understand the output is for research data curation, must be reviewed, and is not for diagnosis."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hugging Face で Health AI Developer Foundations（HAI-DEF）の利用規約に同意し、出力は研究データ整理用で、人の確認が必要であり、診断には使えないことを理解しました。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "我已在 Hugging Face 接受 Health AI Developer Foundations（HAI-DEF）使用条款，并了解模型输出仅用于科研数据整理、须人工核对，不用于诊断。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "我已在 Hugging Face 接受 Health AI Developer Foundations（HAI-DEF）使用條款，並瞭解模型輸出僅用於科研數據整理、須人工核對，不用於診斷。"
-          }
-        }
-      }
-    },
     "model.authFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -10151,72 +10151,37 @@
         }
       }
     },
-    "model.download": {
+    "model.downloadPart": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modell laden"
+            "value": "Teil %1$lld von %2$lld · %3$@"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download model"
+            "value": "Part %1$lld of %2$lld · %3$@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "モデルをダウンロード"
+            "value": "%1$lld／%2$lld 部分 · %3$@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "下载模型"
+            "value": "第 %1$lld/%2$lld 段 · %3$@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "下載模型"
-          }
-        }
-      }
-    },
-    "model.downloadNote": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Etwa 4,7 GB – WLAN und Strom empfohlen; Unterbrechungen werden fortgesetzt. Nur auf dem Gerät, ohne Backup."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "About 4.7 GB — use Wi-Fi and power; an interrupted download resumes. Stored on this device, excluded from backup."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "約 4.7 GB。Wi-Fi と電源の使用を推奨。中断しても再開できます。端末内に保存され、バックアップ対象外です。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "约 4.7 GB，建议连接 Wi-Fi 和电源；中断后可继续。文件存于本机、不进入备份。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "約 4.7 GB，建議連接 Wi-Fi 和電源；中斷後可繼續。文件存於本機、不進入備份。"
+            "value": "第 %1$lld/%2$lld 段 · %3$@"
           }
         }
       }
@@ -10291,37 +10256,282 @@
         }
       }
     },
+    "model.error.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fehler: %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Error: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エラー：%@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "错误信息：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "錯誤資訊：%@"
+          }
+        }
+      }
+    },
+    "model.error.entitlement": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das System hat eine benötigte Fähigkeit nicht erlaubt (Speicherlimit oder Dateizugriff). Bitte den Fehler unten und das Gerätemodell an den Entwickler senden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The system did not allow a capability the app needs (memory limit or file access). Please send the error below and your device model to the developer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリに必要な機能（メモリ上限またはファイルアクセス）がシステムに許可されませんでした。下のエラーと端末の機種を開発者に送ってください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统未允许本应用使用所需的能力（内存上限或文件访问）。请把下面的错误信息和设备型号发给开发者。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系統未允許本應用使用所需的能力（記憶體上限或文件訪問）。請把下面的錯誤資訊和設備型號發給開發者。"
+          }
+        }
+      }
+    },
+    "model.error.memory": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu wenig Speicher: Das Modell braucht etwa 5,5 GB freien Arbeitsspeicher. Andere Apps schließen und erneut versuchen; scheitert es weiter, ist das Speicherlimit des Geräts oder der App zu niedrig."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not enough memory: loading the model needs about 5.5 GB available. Close other apps and try again; if it still fails, this device's or this app's memory limit is too low."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メモリ不足：モデルの読み込みには約 5.5 GB の空きメモリが必要です。他のアプリを閉じて再試行してください。それでも失敗する場合は、端末またはアプリのメモリ上限が足りません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内存不足：加载模型需要约 5.5 GB 可用内存。请关闭其他应用后重试；仍失败说明本设备或本应用的内存上限不够。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶體不足：加載模型需要約 5.5 GB 可用記憶體。請關閉其他應用後重試；仍失敗說明本設備或本應用的記憶體上限不夠。"
+          }
+        }
+      }
+    },
+    "model.error.modelFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Modelldatei fehlt oder ist unvollständig. Modell löschen und erneut laden oder importieren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model file is missing or incomplete. Delete the model and download or import it again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルファイルが見つからないか不完全です。モデルを削除して、もう一度ダウンロードまたは取り込んでください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型文件缺失或不完整。请删除模型后重新下载或导入。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型文件缺失或不完整。請刪除模型後重新下載或匯入。"
+          }
+        }
+      }
+    },
+    "model.error.other": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Modell ist fehlgeschlagen; siehe Fehler unten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model failed; see the error below."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルでエラーが発生しました。下のエラーを参照してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型运行出错，详见下面的错误信息。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型運行出錯，詳見下面的錯誤資訊。"
+          }
+        }
+      }
+    },
+    "model.error.runtime": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GPU oder Laufzeit (LiteRT-LM) ist fehlgeschlagen. Gerät neu starten, erneut versuchen und den Fehler unten an den Entwickler senden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The GPU or the runtime (LiteRT-LM) failed. Restart the device and try again, and send the error below to the developer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GPU またはランタイム（LiteRT-LM）でエラーが発生しました。端末を再起動して再試行し、下のエラーを開発者に送ってください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GPU 或运行时（LiteRT-LM）出错。请重启设备后重试，并把下面的错误信息发给开发者。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GPU 或運行時（LiteRT-LM）出錯。請重啟設備後重試，並把下面的錯誤資訊發給開發者。"
+          }
+        }
+      }
+    },
+    "model.error.terminatedDuringLoad": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die App wurde beim letzten Laden des Modells vom System beendet – vermutlich wegen des Speicherlimits. Andere Apps schließen und unter „Gerätetest“ erneut versuchen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app was ended by the system while the model was loading last time — most likely it exceeded its memory limit. Close other apps and try again under “Device test”."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前回モデルの読み込み中にアプリがシステムに終了されました。メモリ上限を超えた可能性が高いです。他のアプリを閉じて「端末テスト」で再試行してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次加载模型时应用被系统终止，多半是超出了内存上限。请关闭其他应用后在“本机测试”中重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次加載模型時應用被系統終止，多半是超出了記憶體上限。請關閉其他應用後在「本機測試」中重試。"
+          }
+        }
+      }
+    },
     "model.explain": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "MedGemma 2 E4B (≈ 4,7 GB). Bedingungen auf Hugging Face akzeptieren, Lese-Token einfügen und laden – oder .litertlm aus Dateien importieren."
+            "value": "MedGemma 2 E4B (≈ 4,7 GB): Bedingungen zustimmen und mit einem Tipp laden; läuft nur auf dem Gerät."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "MedGemma 2 E4B (≈ 4.7 GB). Accept the terms on Hugging Face, then paste a read token to download — or import the .litertlm file from Files."
+            "value": "MedGemma 2 E4B (≈ 4.7 GB): agree to the terms and download in one tap; it runs only on this device."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "MedGemma 2 E4B（約 4.7 GB）。Hugging Face で利用規約に同意し、読み取りトークンを貼り付けてダウンロード。または .litertlm をファイルから取り込みます。"
+            "value": "MedGemma 2 E4B（約 4.7 GB）：規約に同意してワンタップでダウンロード。端末内だけで動作します。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "MedGemma 2 E4B（约 4.7 GB）。模型仓库需先在 Hugging Face 接受使用条款，再粘贴只读访问令牌下载；也可从“文件”导入 .litertlm。"
+            "value": "MedGemma 2 E4B（约 4.7 GB）：同意条款后一键下载，只在本机运行。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "MedGemma 2 E4B（約 4.7 GB）。模型倉庫需先在 Hugging Face 接受使用條款，再粘貼只讀訪問權杖下載；也可從「文件」匯入 .litertlm。"
+            "value": "MedGemma 2 E4B（約 4.7 GB）：同意條款後一鍵下載，只在本機運行。"
           }
         }
       }
@@ -10357,6 +10567,76 @@
           "stringUnit": {
             "state": "translated",
             "value": "下載失敗：%@"
+          }
+        }
+      }
+    },
+    "model.failed.disk": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu wenig Speicher: Laden und Zusammenfügen brauchen etwa 7 GB frei."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not enough storage: downloading and joining need about 7 GB free."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ストレージが不足しています。ダウンロードと結合には約 7 GB の空きが必要です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存储空间不足：下载和合并需要约 7 GB 可用空间。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存儲空間不足：下載和合並需要約 7 GB 可用空間。"
+          }
+        }
+      }
+    },
+    "model.failed.sha": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die geladene Datei hat die Prüfung auf allen Servern nicht bestanden. Später erneut versuchen oder aus Dateien importieren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The downloaded file failed verification on every server. Try again later or use “Import from Files”."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロードしたファイルがすべてのサーバーで検証に失敗しました。後でもう一度試すか、「ファイルから取り込む」を使ってください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载的文件校验未通过，所有服务器都已重试。请稍后再试或改用“从文件导入”。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下載的文件校驗未通過，所有服務器都已重試。請稍後再試或改用「從文件匯入」。"
           }
         }
       }
@@ -10571,37 +10851,1437 @@
         }
       }
     },
-    "model.terms": {
+    "model.seconds": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bedingungen auf Hugging Face prüfen"
+            "value": "%.1f s"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review and accept the terms on Hugging Face"
+            "value": "%.1f s"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hugging Face で規約を確認・同意"
+            "value": "%.1f 秒"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 Hugging Face 查看并接受条款"
+            "value": "%.1f 秒"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 Hugging Face 查看並接受條款"
+            "value": "%.1f 秒"
+          }
+        }
+      }
+    },
+    "model.setup.advanced": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erweitert"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Advanced"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "詳細"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高级"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高級"
+          }
+        }
+      }
+    },
+    "model.setup.advanced.agree": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch diese Wege bedeuten Ihre Zustimmung zu den obigen Bedingungen und Beschränkungen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Using either of these also means you agree to the terms and use restrictions above."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらの方法を使う場合も、上記の規約と利用制限に同意したことになります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用这两种方式同样表示您同意上面的条款和使用限制。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用這兩種方式同樣表示您同意上面的條款和使用限制。"
+          }
+        }
+      }
+    },
+    "model.setup.advanced.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur wenn der Ein-Tipp-Download nicht verfügbar ist: Bedingungen des Modells auf huggingface.co mit eigenem Konto akzeptieren und einen Lese-Token einfügen (nur im Schlüsselbund), oder die .litertlm-Datei aus Dateien importieren (z. B. per AirDrop vom Mac)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only when one-tap download is unavailable: accept the model's terms on huggingface.co with your own account and paste a read token (kept in this device's Keychain), or import the .litertlm file from Files (e.g. AirDrop from a Mac)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ワンタップのダウンロードが使えない場合のみ：huggingface.co で自分のアカウントでモデルの規約に同意し、読み取りトークンを貼り付けます（端末のキーチェーンにのみ保存）。または .litertlm をファイルから取り込みます（Mac から AirDrop など）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅在一键下载不可用时使用：在 huggingface.co 用自己的账号接受该模型的条款后，粘贴只读访问令牌（只存于本机钥匙串）；或从“文件”导入 .litertlm（例如从 Mac 隔空投送）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅在一鍵下載不可用時使用：在 huggingface.co 用自己的帳號接受該模型的條款後，粘貼只讀訪問權杖（只存於本機鑰匙串）；或從「文件」匯入 .litertlm（例如從 Mac 隔空投送）。"
+          }
+        }
+      }
+    },
+    "model.setup.agree": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zustimmen und laden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agree and download"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同意してダウンロード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同意并下载"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同意並下載"
+          }
+        }
+      }
+    },
+    "model.setup.agreeNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etwa 4,7 GB, in Teilen geladen und je Teil geprüft (SHA-256); Pause und Fortsetzen möglich, bei Serverfehlern wird automatisch ein anderer Server versucht. WLAN und Strom nutzen, App geöffnet lassen. Nur auf dem Gerät gespeichert, ohne Backup."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About 4.7 GB, downloaded in parts and checked part by part (SHA-256); you can pause and resume, and another server is tried automatically if one fails. Use Wi-Fi and power and keep the app open. Stored only on this device, excluded from backup."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "約 4.7 GB。分割してダウンロードし、各部分を SHA-256 で検証します。一時停止・再開でき、サーバーに障害があれば自動で別のサーバーに切り替えます。Wi-Fi と電源を使い、アプリを開いたままにしてください。端末内のみに保存され、バックアップ対象外です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "约 4.7 GB，分段下载并逐段校验（SHA-256），可暂停、断点续传，一个服务器出错时自动换下一个；建议连接 Wi-Fi 和电源，保持应用在前台。文件只存于本机、不进入备份。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "約 4.7 GB，分段下載並逐段校驗（SHA-256），可暫停、斷點續傳，一個服務器出錯時自動換下一個；建議連接 Wi-Fi 和電源，保持應用在前臺。文件只存於本機、不進入備份。"
+          }
+        }
+      }
+    },
+    "model.setup.agreed": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bedingungen zugestimmt (%@)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You agreed to these terms (%@)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上記の規約に同意済み（%@）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已同意上述条款（%@）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已同意上述條款（%@）"
+          }
+        }
+      }
+    },
+    "model.setup.fullTerms": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vollständige Bedingungen lesen (englisches Original, in der App enthalten)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read the full terms (English original, included with the app)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "規約全文を読む（英語原文、アプリに同梱）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "阅读完整条款（英文原文，随应用提供）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "閱讀完整條款（英文原文，隨應用提供）"
+          }
+        }
+      }
+    },
+    "model.setup.hfDownload": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit Hugging-Face-Token laden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download with a Hugging Face token"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hugging Face トークンでダウンロード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用 Hugging Face 令牌下载"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用 Hugging Face 權杖下載"
+          }
+        }
+      }
+    },
+    "model.setup.intro": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MedGemma 2 E4B ist ein medizinisches Sprachmodell von Google (Teil der Health AI Developer Foundations, HAI-DEF), etwa 4,7 GB. Nach dem Laden läuft es nur auf diesem Gerät; es erkennt zusätzlich Diagnosen, Eingriffe, Medikamente und Allergien und korrigiert falsch gelesene Laborwerte."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MedGemma 2 E4B is a medical language model released by Google (part of Health AI Developer Foundations, HAI-DEF), about 4.7 GB. Once downloaded it runs only on this device; it also finds diagnoses, procedures, medications and allergies and corrects lab values OCR misread."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MedGemma 2 E4B は Google が公開した医療用言語モデル（Health AI Developer Foundations、HAI-DEF の一部）で、約 4.7 GB です。ダウンロード後は端末内だけで動作し、診断・処置・投薬・アレルギーの抽出や、OCR が誤読した検査値の訂正を行います。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MedGemma 2 E4B 是 Google 发布的医学语言模型（属于 Health AI Developer Foundations，HAI-DEF），约 4.7 GB。下载后只在本机运行，可额外识别诊断、操作、用药和过敏，并修正 OCR 读错的化验值。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MedGemma 2 E4B 是 Google 發佈的醫學語言模型（屬於 Health AI Developer Foundations，HAI-DEF），約 4.7 GB。下載後只在本機運行，可額外識別診斷、操作、用藥和過敏，並修正 OCR 讀錯的化驗值。"
+          }
+        }
+      }
+    },
+    "model.setup.mirrorsPending": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Download-Server sind noch nicht bereit; der Ein-Tipp-Download ist noch nicht verfügbar. Unter „Erweitert“ einen Hugging-Face-Token verwenden oder aus Dateien importieren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The download servers are not ready yet, so one-tap download is not available. Use a Hugging Face token or import from Files under “Advanced” below."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロードサーバーを準備中のため、ワンタップのダウンロードはまだ使えません。下の「詳細」から Hugging Face トークンを使うか、ファイルから取り込んでください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载服务器尚在准备中，暂时无法一键下载。可在下方“高级”中使用 Hugging Face 令牌，或从“文件”导入。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下載服務器尚在準備中，暫時無法一鍵下載。可在下方「高級」中使用 Hugging Face 權杖，或從「文件」匯入。"
+          }
+        }
+      }
+    },
+    "model.setup.notice.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volltext und NOTICE"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full terms and NOTICE"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "規約全文と NOTICE"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完整条款与 NOTICE"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完整條款與 NOTICE"
+          }
+        }
+      }
+    },
+    "model.setup.onlineTerms": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bedingungen auf der Google-Website ansehen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View the terms on Google's website"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google のサイトで規約を見る"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Google 网站查看条款"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Google 網站查看條款"
+          }
+        }
+      }
+    },
+    "model.setup.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modell holen …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get the model…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルを入手…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "获取模型…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "獲取模型…"
+          }
+        }
+      }
+    },
+    "model.setup.policy": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prohibited Use Policy lesen (englisches Original)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read the Prohibited Use Policy (English original)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "禁止使用ポリシーを読む（英語原文）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "阅读禁止使用政策（英文原文）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "閱讀禁止使用政策（英文原文）"
+          }
+        }
+      }
+    },
+    "model.setup.restrictions.1": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "für die in der HAI-DEF Prohibited Use Policy genannten Zwecke – z. B. unerlaubte Ausübung der Medizin oder anderer Berufe; automatisierte Entscheidungen im Gesundheitswesen u. a., die Rechte oder Wohlergehen Einzelner betreffen; Erheben, Verarbeiten oder Ableiten sensibler personenbezogener Daten ohne die gesetzlich nötigen Befugnisse und Einwilligungen; rechtsverletzende, illegale, irreführende, belästigende oder schädliche Inhalte;"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "for the uses listed in the HAI-DEF Prohibited Use Policy — for example the unlicensed practice of medicine or another profession; automated decisions in healthcare or other areas that affect individual rights or well-being; gathering, processing or inferring sensitive personal information without the authorizations and consents the law requires; content that infringes rights, is illegal, misleading, harassing or harmful;"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「HAI-DEF 禁止使用ポリシー」に挙げられた用途——例：無資格での医療その他の専門業務、医療など個人の権利や健康に影響する分野での自動化された意思決定、法令上必要な権限・同意なしに機微な個人情報を収集・処理・推論すること、権利侵害・違法・誤解を招く・嫌がらせ・有害なコンテンツの生成；"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "《HAI-DEF 禁止使用政策》所列用途——例如未经许可从事医疗等专业执业；在医疗等领域作出影响个人权益或健康的自动化决定；未取得法律要求的授权和同意就收集、处理或推断他人的敏感个人信息；生成侵权、违法、误导、骚扰或伤害他人的内容；"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "《HAI-DEF 禁止使用政策》所列用途——例如未經許可從事醫療等專業執業；在醫療等領域作出影響個人權益或健康的自動化決定；未取得法律要求的授權和同意就收集、處理或推斷他人的敏感個人資訊；生成侵權、違法、誤導、騷擾或傷害他人的內容；"
+          }
+        }
+      }
+    },
+    "model.setup.restrictions.2": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "für jede Nutzung, durch die eine Gesundheitsbehörde Google als „Hersteller“ eines Medizinprodukts ansehen könnte;"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "for any use that could cause a health regulatory authority to deem Google a “manufacturer” of a medical device;"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保健規制当局が Google を医療機器の「製造業者」とみなす可能性のある用途；"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任何可能使卫生监管机构将 Google 认定为医疗器械“制造商”的用途；"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任何可能使衛生監管機構將 Google 認定為醫療器械「製造商」的用途；"
+          }
+        }
+      }
+    },
+    "model.setup.restrictions.3": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "unter Verstoß gegen geltendes Recht."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "in violation of applicable laws and regulations."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "適用される法令に違反する用途。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "违反适用法律法规的用途。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "違反適用法律法規的用途。"
+          }
+        }
+      }
+    },
+    "model.setup.restrictions.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutzungsbeschränkungen (Abschnitt 3.2 – verbindlich mit Ihrer Zustimmung)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use restrictions (Section 3.2 of the terms — binding once you agree)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用制限（規約第 3.2 条。同意すると拘束されます）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用限制（条款第 3.2 条，同意后对您具有约束力）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用限制（條款第 3.2 條，同意後對您具有約束力）"
+          }
+        }
+      }
+    },
+    "model.setup.restrictions.intro": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit dem Laden oder Verwenden des Modells stimmen Sie zu, die HAI-DEF-Dienste nicht zu nutzen:"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By downloading or using the model you agree not to use the HAI-DEF Services:"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルをダウンロードまたは使用することで、HAI-DEF サービスを次の目的に使用しないことに同意します："
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载或使用模型，即表示您同意不将 HAI-DEF 服务用于："
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下載或使用模型，即表示您同意不將 HAI-DEF 服務用於："
+          }
+        }
+      }
+    },
+    "model.setup.restrictions.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google behält sich vor, regelwidrige Nutzung einzuschränken. Bei Verstoß endet Ihre Erlaubnis, das Modell in dieser App zu nutzen, und Sie müssen es löschen. Diese Zusammenfassung ersetzt nicht die vollständigen Bedingungen; maßgeblich ist das englische Original."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google reserves the right to restrict use that violates the terms. If you break these restrictions, your permission to use the model in this app ends and you must delete it. This summary does not replace the full terms; the English original prevails."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google は規約違反の利用を制限する権利を留保します。上記の制限に違反した場合、本アプリでモデルを使用する許可は終了し、モデルを削除しなければなりません。この要約は規約全文に代わるものではなく、英語の原文が優先します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google 保留限制违规使用的权利。违反上述限制时，您在本应用中使用模型的许可随即终止，须删除模型。本摘要不替代完整条款；如有出入，以英文原文为准。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google 保留限制違規使用的權利。違反上述限制時，您在本應用中使用模型的許可隨即終止，須刪除模型。本摘要不替代完整條款；如有出入，以英文原文為準。"
+          }
+        }
+      }
+    },
+    "model.setup.summary.1": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google stellt das Modell unter den Health-AI-Developer-Foundations-Nutzungsbedingungen bereit. Diese App gibt die Originaldatei gemäß Abschnitt 3.1 unverändert weiter (in Teilen geladen, auf dem Gerät zusammengefügt und geprüft)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google provides the model under the Health AI Developer Foundations Terms of Use. This app redistributes the original model file under Section 3.1 of those terms, unmodified (downloaded in parts, joined and verified on this device)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルは「Health AI Developer Foundations 利用規約」に基づき Google が提供しています。本アプリは規約第 3.1 条に従い、元のモデルファイルを改変せずに再配布します（分割ダウンロード後、端末内で結合・検証）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型由 Google 依据《Health AI Developer Foundations 使用条款》提供。本应用按条款第 3.1 条转发原始模型文件，未作修改（分段下载后在本机合并并逐段校验）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型由 Google 依據《Health AI Developer Foundations 使用條款》提供。本應用按條款第 3.1 條轉發原始模型文件，未作修改（分段下載後在本機合並並逐段校驗）。"
+          }
+        }
+      }
+    },
+    "model.setup.summary.2": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In dieser App dient das Modell nur der Aufbereitung von Forschungsdaten: Jedes Ergebnis bleibt ungeprüft, muss von einem Menschen geprüft werden und ist nicht für Diagnose oder Therapie."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In this app the model is used only for research data curation: every result it gives is marked pending review, must be checked by a person, and is not for diagnosis or treatment."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本アプリでは研究データ整理にのみ使います。出力はすべて「未確認」とされ、人による確認が必要で、診断や治療には使いません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在本应用中，模型只用于科研数据整理：它给出的每一条结果都标为“待核对”，须由人核对，不用于诊断或治疗。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在本應用中，模型只用於科研數據整理：它給出的每一條結果都標為「待核對」，須由人核對，不用於診斷或治療。"
+          }
+        }
+      }
+    },
+    "model.setup.summary.3": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Bedingungen behandeln „Clinical Use“ (Diagnose oder Behandlung von Patienten, auch in Studien) als Nutzung, die eine behördliche Zulassung erfordern kann; Google leistet keine medizinische Beratung, Modell und Ausgaben werden „wie besehen“ ohne Gewähr bereitgestellt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The terms treat “Clinical Use” (diagnosis or treatment of patients, including in a research study) as a use that may need health-regulatory authorization; Google provides no medical advice, and the model and its output are provided “as is”, without warranty."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "規約では「臨床使用」（研究の一環を含む患者の診断・治療）を、保健規制当局の承認が必要となり得る用途としています。Google は医療上の助言を提供せず、モデルと出力は「現状のまま」無保証で提供されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "条款把“临床使用”（用于患者的诊断或治疗，包括研究中的诊治）列为可能需要卫生监管批准的用途；Google 不提供医疗建议，模型及其输出按“现状”提供，不作任何担保。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "條款把「臨牀使用」（用於患者的診斷或治療，包括研究中的診治）列為可能需要衛生監管批准的用途；Google 不提供醫療建議，模型及其輸出按「現狀」提供，不作任何擔保。"
+          }
+        }
+      }
+    },
+    "model.setup.summary.4": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sie sind für die Ausgaben und deren Verwendung verantwortlich; Google beansprucht kein Eigentum an Ihren Ausgaben."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You are responsible for the output and how it is used; Google claims no ownership of the output you generate."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出力とその利用はご自身の責任です。Google はあなたが生成した出力の所有権を主張しません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型输出及其后续使用由您负责；Google 不主张对您生成的输出拥有所有权。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型輸出及其後續使用由您負責；Google 不主張對您生成的輸出擁有所有權。"
+          }
+        }
+      }
+    },
+    "model.setup.summary.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zusammenfassung der Bedingungen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summary of the terms"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用規約の要約"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用条款摘要"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用條款摘要"
+          }
+        }
+      }
+    },
+    "model.setup.termsAgain": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modellbedingungen ansehen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View the model terms"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルの規約を見る"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看模型条款"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看模型條款"
+          }
+        }
+      }
+    },
+    "model.setup.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KI-Modell auf das Gerät laden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download the on-device AI model"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端末内 AI モデルをダウンロード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载本机 AI 模型"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下載本機 AI 模型"
+          }
+        }
+      }
+    },
+    "model.test": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modell auf diesem Gerät testen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test the model on this device"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末でモデルをテスト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在本机测试模型"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在本機測試模型"
+          }
+        }
+      }
+    },
+    "model.test.answerTime": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dauer der Testantwort"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test answer time"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テスト回答の所要時間"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "测试回答用时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "測試回答用時"
+          }
+        }
+      }
+    },
+    "model.test.decode": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schreibtempo (Decode)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Writing speed (decode)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生成速度（decode）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生成速度（decode）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生成速度（decode）"
+          }
+        }
+      }
+    },
+    "model.test.device": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerät"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端末"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設備"
+          }
+        }
+      }
+    },
+    "model.test.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ladezeit, Speicher und Tempo stehen auch in device_test.csv des Evaluations-Exports; Werte je Extraktion in document_latency.csv."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load time, memory and speed are also written to device_test.csv in the evaluation export; per-extraction values are in document_latency.csv."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み込み時間・メモリ・速度は評価エクスポートの device_test.csv にも書き出されます。抽出ごとの値は document_latency.csv にあります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加载时间、内存和速度也会写入评测导出的 device_test.csv；每次抽取的数值在 document_latency.csv。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加載時間、記憶體和速度也會寫入評測匯出的 device_test.csv；每次抽取的數值在 document_latency.csv。"
+          }
+        }
+      }
+    },
+    "model.test.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerätetest"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device test"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端末テスト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机测试"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本機測試"
+          }
+        }
+      }
+    },
+    "model.test.load": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ladezeit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load time"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み込み時間"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加载时间"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加載時間"
+          }
+        }
+      }
+    },
+    "model.test.memAvailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freier Speicher vor dem Laden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory available before loading"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み込み前の使用可能メモリ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加载前可用内存"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加載前可用記憶體"
+          }
+        }
+      }
+    },
+    "model.test.memPeak": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speicherspitze"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Peak memory"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メモリのピーク"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内存峰值"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶體峰值"
+          }
+        }
+      }
+    },
+    "model.test.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch nicht getestet. Der Test nutzt nur einen eingebauten synthetischen Befund – keine Akten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not tested yet. The test uses a built-in synthetic lab report only — no records."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだテストしていません。テストには内蔵の合成検査報告だけを使い、診療記録は使いません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未测试。测试只用一段内置的合成化验单，不涉及任何病历。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未測試。測試只用一段內置的合成化驗單，不涉及任何病歷。"
+          }
+        }
+      }
+    },
+    "model.test.prefill": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lesetempo (Prefill)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading speed (prefill)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み込み速度（prefill）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读入速度（prefill）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "讀入速度（prefill）"
+          }
+        }
+      }
+    },
+    "model.test.ttft": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erstes Token"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First token"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最初のトークン"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "首个 token"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "首個 token"
+          }
+        }
+      }
+    },
+    "model.testing": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laden und testen … (der erste Start kann 10–60 s dauern)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading and testing… (the first load can take 10–60 s)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み込み・テスト中…（初回は 10〜60 秒かかることがあります）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载并测试…（首次可能需要 10–60 秒）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加載並測試…（首次可能需要 10–60 秒）"
           }
         }
       }
@@ -10637,6 +12317,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "本機 AI 模型（可選）"
+          }
+        }
+      }
+    },
+    "model.tokPerSec": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%.1f Token/s"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%.1f tokens/s"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%.1f トークン/秒"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%.1f token/秒"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%.1f token/秒"
           }
         }
       }
@@ -10917,6 +12632,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "開啟後，抽取會額外識別診斷、操作、用藥和過敏，並修正 OCR 讀錯的化驗值；每一條都標為「待核對」，並記錄來源頁和模型版本。"
+          }
+        }
+      }
+    },
+    "model.verifying": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfen und zusammenfügen …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verifying and joining…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "検証・結合中…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在校验并合并…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在校驗並合並…"
           }
         }
       }

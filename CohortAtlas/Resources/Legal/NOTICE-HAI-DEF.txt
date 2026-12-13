@@ -1,0 +1,8 @@
+HAI-DEF is provided under and subject to the Health AI Developer Foundations Terms of Use found at https://developers.google.com/health-ai-developer-foundations/terms
+
+OiOi Cohort Atlas can download MedGemma (a HAI-DEF model, Google LLC) onto this device. The model file is
+distributed unmodified: it may be split into parts for download and is re-joined and verified byte for byte
+(SHA-256) on the device. A copy of the Health AI Developer Foundations Terms of Use (HAI-DEF-Terms.txt) and of the
+Prohibited Use Policy it incorporates (HAI-DEF-Prohibited-Use-Policy.txt) is included with the app.
+Use of the model in this app is subject to the use restrictions of Section 3.2 of those terms (see the in-app
+model terms, Settings → On-device model).

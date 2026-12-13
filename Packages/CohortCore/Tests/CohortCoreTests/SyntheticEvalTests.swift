@@ -28,6 +28,10 @@ final class SyntheticEvalTests: XCTestCase {
                 PageText(page: i + 1, lines: RowAssembler.rows(frags.map { TextFragment(text: $0.t, box: SourceBox(x: $0.x, y: $0.y, width: $0.w, height: $0.h)) },
                                                               page: i + 1), source: .pdfText)
             }
+            if let dump = env["SYNTH_DUMP"], d.file.contains(dump) {
+                let text = pages.flatMap { p in p.lines.map { "p\(p.page) | \($0.text)" } }.joined(separator: "\n")
+                try? text.write(toFile: outDir + "/dump.txt", atomically: true, encoding: .utf8)
+            }
             let out = engine.extractSync(ExtractionInput(documentId: doc.id, patientId: d.patient, kind: .other, pages: pages, fields: []), projectId: "synth")
             let dt = clock.now - t0
             let secs = Double(dt.components.seconds) + Double(dt.components.attoseconds) / 1e18

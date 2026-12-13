@@ -21,7 +21,9 @@ public enum Units {
         }
         s = s.replacingOccurrences(of: "IU/L", with: "U/L").replacingOccurrences(of: "IU/mL", with: "U/mL")
         // "10*9/L", "10^9/L", "x10^9/L", "*10^9/L", "G/L" (count units)
-        s = s.replacingOccurrences(of: "x10", with: "10").replacingOccurrences(of: "*10", with: "10")
+        // Only a leading multiplier is dropped; "SFCs/2.5*10^5" keeps its inner "×".
+        for p in ["x10", "*10", "X10"] where s.hasPrefix(p) { s = String(s.dropFirst(1)) }
+        s = s.replacingOccurrences(of: "/x10", with: "/10")
         if s.hasPrefix("10*") { s = "10^" + s.dropFirst(3) }
         if s == "G/L" { s = "10^9/L" }
         if s.hasSuffix("/l") { s = String(s.dropLast()) + "L" }

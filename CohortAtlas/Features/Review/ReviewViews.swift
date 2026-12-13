@@ -83,7 +83,7 @@ struct ReviewWorkspace: View {
     @State private var narrowSide = false
     @State private var addingLab: LabResult?
     @State private var addingEvent = false
-    static let sideBySideWidth: CGFloat = 760
+    nonisolated static let sideBySideWidth: CGFloat = 760
 
     enum Focus: Hashable { case lab(String), event(String), value(String) }
 

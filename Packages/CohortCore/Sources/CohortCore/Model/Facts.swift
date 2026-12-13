@@ -85,6 +85,8 @@ public enum SpecimenType: String, Codable, Sendable, CaseIterable {
         if k.contains("血清") || k.contains("serum") { return .serum }
         if k.contains("血浆") || k.contains("plasma") { return .plasma }
         if k.contains("全血") || k.contains("血液") || k.contains("blood") || k.contains("血沉") { return .wholeBlood }
+        // "动脉血" / "静脉血" / "末梢血" (blood gas, capillary).
+        if k.hasSuffix("血") || k.hasPrefix("动脉血") || k.hasPrefix("静脉血") || k.hasPrefix("動脈血") { return .wholeBlood }
         if k.contains("尿") || k.contains("urine") { return .urine }
         if k.contains("组织") || k.contains("tissue") { return .tissue }
         if k.isEmpty || k.contains("未知") || k == "unknown" { return .unknown }

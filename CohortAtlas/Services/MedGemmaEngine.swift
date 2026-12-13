@@ -6,8 +6,12 @@
 //   Engine(EngineConfig(modelPath:backend:.gpu,maxNumTokens:cacheDir:)) → initialize() → createConversation(with:
 //   ConversationConfig(systemMessage:samplerConfig:enableResponseFormat:)) → sendMessage(_:maxOutputTokens:
 //   responseFormat: .json(schema:)) → Message.toString.
-// Model: litert-community/medgemma-2-e4b-it-litert-lm (gated, HAI-DEF terms, ≈ 4.69 GB, context 8192) — downloaded
-// by the user with their own Hugging Face token (ModelManager), never bundled.
+// Model: litert-community/medgemma-2-e4b-it-litert-lm (HAI-DEF terms, ≈ 4.69 GB, context 8192) — downloaded from our
+// mirrors after the in-app terms, or with the user's own Hugging Face token (ModelManager), never bundled.
+// Metrics (b4): ExperimentalFlags.enableBenchmark makes every conversation report prefill / decode token counts and
+// tokens / s (Conversation.getBenchmarkInfo, LiteRT-LM v0.20.1 swift/Benchmark.swift); load time and memory are
+// measured here (MemoryProbe). A marker in UserDefaults spans the engine load, so a load that ends with iOS
+// terminating the app (memory limit — no error is thrown) is reported on the next launch.
 //
 // Compiled only with COHORT_MEDGEMMA (set by project-medgemma.yml when xcodegen runs with COHORT_MEDGEMMA=YES).
 // The prompt, the JSON schema and every check on the answer live in CohortCore (ModelFacts, LLMExtraction) and
@@ -22,10 +26,20 @@ protocol OnDeviceModel: Sendable {
     /// Rule output in, rule output + model facts / corrections / field values out (all pending review).
     func extractFacts(_ input: ExtractionInput, ruleOutput: ExtractionOutput, projectId: String,
                       dictionary: LabDictionary) async throws -> ExtractionOutput
+    /// Load time, memory and token rates of the last `extractFacts` call (also after it threw).
+    func runMetrics() async -> ModelRunMetrics
+    /// Load (if needed) and answer one fixed synthetic prompt; never throws (errors are in the metrics).
+    func deviceTest() async -> ModelDeviceTest
 }
 
 #if COHORT_MEDGEMMA
-import LiteRTLM
+@preconcurrency import LiteRTLM
+
+/// What one model call reported (Sendable copy of LiteRT-LM's BenchmarkInfo).
+struct CallStats: Sendable {
+    var prefillTokens = 0, decodeTokens = 0
+    var prefillTPS: Double?, decodeTPS: Double?, ttft: Double?
+}
 
 actor MedGemmaEngine: OnDeviceModel {
     nonisolated let versionTag = "medgemma2-e4b-it/litertlm-0.20.1"
@@ -38,6 +52,7 @@ actor MedGemmaEngine: OnDeviceModel {
 
     private let modelPath: String
     private var engine: Engine?
+    private var metrics = ModelRunMetrics()
 
     init(modelPath: String) { self.modelPath = modelPath }
 
@@ -45,27 +60,91 @@ actor MedGemmaEngine: OnDeviceModel {
         if let e = engine { return e }
         let cache = FileManager.default.temporaryDirectory.appendingPathComponent("litertlm-cache").path
         try? FileManager.default.createDirectory(atPath: cache, withIntermediateDirectories: true)
+        Self.enableBenchmarks()
         let config = try EngineConfig(modelPath: modelPath, backend: .gpu, maxNumTokens: Self.maxTokens, cacheDir: cache)
         let e = Engine(engineConfig: config)
+        let clock = ContinuousClock()
+        let t0 = clock.now
+        UserDefaults.standard.set(true, forKey: "ca.model.loadInProgress")
+        defer { UserDefaults.standard.set(false, forKey: "ca.model.loadInProgress") }
         try await e.initialize()
+        let d = clock.now - t0
+        metrics.loadSeconds = Double(d.components.seconds) + Double(d.components.attoseconds) / 1e18
         engine = e
         return e
+    }
+
+    /// Token counts and tokens / s for every conversation (experimental flag in LiteRT-LM 0.20.1).
+    private nonisolated static func enableBenchmarks() {
+        ExperimentalFlags.optIntoExperimentalAPIs()
+        ExperimentalFlags.enableBenchmark = true
     }
 
     /// Drop the engine (memory warning / model deleted).
     func unload() { engine = nil }
 
-    private func ask(system: String, user: String, schema: [String: Any]?) async throws -> String {
+    func runMetrics() -> ModelRunMetrics { metrics }
+
+    private func beginRun() {
+        metrics = ModelRunMetrics()
+        metrics.availableMemoryBeforeBytes = MemoryProbe.available()
+    }
+
+    private func endRun(error: (any Error)?) {
+        let fp = MemoryProbe.footprint()
+        metrics.noteMemory(footprint: fp?.current, peak: fp?.peak)
+        if let error {
+            let message = String(describing: error)
+            metrics.errorMessage = String(message.prefix(300))
+            metrics.errorKind = ModelErrorKind.classify(message + " " + error.localizedDescription, availableMemoryBytes: metrics.availableMemoryBeforeBytes)
+        }
+    }
+
+    private func ask(system: String, user: String, schema: [String: Any]?, maxTokens: Int = MedGemmaEngine.maxAnswerTokens) async throws -> String {
         let e = try await loaded()
         let schemaJSON = schema.flatMap { try? JSONSerialization.data(withJSONObject: $0) }.flatMap { String(data: $0, encoding: .utf8) }
-        return try await Self.run(e, system: system, user: user, schemaJSON: schemaJSON, maxTokens: Self.maxAnswerTokens)
+        let (answer, stats) = try await Self.run(e, system: system, user: user, schemaJSON: schemaJSON, maxTokens: maxTokens)
+        metrics.addCall(prefillTokens: stats.prefillTokens, prefillTokensPerSecond: stats.prefillTPS, decodeTokens: stats.decodeTokens,
+                        decodeTokensPerSecond: stats.decodeTPS, timeToFirstToken: stats.ttft)
+        let fp = MemoryProbe.footprint()
+        metrics.noteMemory(footprint: fp?.current, peak: fp?.peak)
+        return answer
+    }
+
+    func deviceTest() async -> ModelDeviceTest {
+        beginRun()
+        let clock = ContinuousClock()
+        var preview = "", answerSeconds: Double?
+        do {
+            _ = try await loaded()
+            let t0 = clock.now
+            let a = try await ask(system: "You extract laboratory results from synthetic test reports. Answer with JSON only.",
+                                  user: ModelDeviceTest.syntheticPrompt, schema: nil, maxTokens: 256)
+            let d = clock.now - t0
+            answerSeconds = Double(d.components.seconds) + Double(d.components.attoseconds) / 1e18
+            preview = String(a.prefix(160))
+            endRun(error: nil)
+        } catch {
+            endRun(error: error)
+        }
+        return ModelDeviceTest(deviceModel: MemoryProbe.deviceModel, physicalMemoryBytes: Int64(ProcessInfo.processInfo.physicalMemory),
+                               modelFileBytes: 0, runtime: "litertlm-0.20.1", metrics: metrics, answerSeconds: answerSeconds, answerPreview: preview)
+    }
+
+    /// Token counts of one call: the runtime benchmark when available, else the conversation's KV-cache size.
+    private nonisolated static func stats(_ conv: Conversation) -> CallStats {
+        if let b = try? conv.getBenchmarkInfo() {
+            return CallStats(prefillTokens: b.lastPrefillTokenCount, decodeTokens: b.lastDecodeTokenCount,
+                             prefillTPS: b.lastPrefillTokensPerSecond, decodeTPS: b.lastDecodeTokensPerSecond, ttft: b.timeToFirstTokenInSecond)
+        }
+        return CallStats(prefillTokens: (try? conv.getTokenCount()) ?? 0)
     }
 
     /// Builds every LiteRT-LM value (config, sampler, response format, messages) inside one nonisolated call, so
     /// nothing non-Sendable crosses from this actor to the engine (Swift 6 strict concurrency).
     /// Constrained JSON decoding first; if the runtime / model refuses the schema, ask without it (the answer is
     /// validated by ModelFacts / LLMExtraction either way).
-    private nonisolated static func run(_ e: Engine, system: String, user: String, schemaJSON: String?, maxTokens: Int) async throws -> String {
+    private nonisolated static func run(_ e: Engine, system: String, user: String, schemaJSON: String?, maxTokens: Int) async throws -> (String, CallStats) {
         if let schemaJSON {
             do {
                 let config = ConversationConfig(systemMessage: Message(system),
@@ -75,7 +154,7 @@ actor MedGemmaEngine: OnDeviceModel {
                 let conv = try await e.createConversation(with: config)
                 let format = try ResponseFormat.json(schema: schemaJSON)
                 let r = try await conv.sendMessage(Message(user), maxOutputTokens: maxTokens, responseFormat: format)
-                return r.toString
+                return (r.toString, stats(conv))
             } catch {
                 // fall through to the unconstrained request
             }
@@ -85,11 +164,24 @@ actor MedGemmaEngine: OnDeviceModel {
                                         thinkingConfig: ThinkingConfig(enableThinking: false, thinkingTokenBudget: 0))
         let conv = try await e.createConversation(with: config)
         let r = try await conv.sendMessage(Message(user), maxOutputTokens: maxTokens)
-        return r.toString
+        return (r.toString, stats(conv))
     }
 
     func extractFacts(_ input: ExtractionInput, ruleOutput: ExtractionOutput, projectId: String,
                       dictionary: LabDictionary) async throws -> ExtractionOutput {
+        beginRun()
+        do {
+            let out = try await extractFactsBody(input, ruleOutput: ruleOutput, projectId: projectId, dictionary: dictionary)
+            endRun(error: nil)
+            return out
+        } catch {
+            endRun(error: error)
+            throw error
+        }
+    }
+
+    private func extractFactsBody(_ input: ExtractionInput, ruleOutput: ExtractionOutput, projectId: String,
+                                  dictionary: LabDictionary) async throws -> ExtractionOutput {
         var out = ruleOutput
         let version = versionTag
         // 1. Facts + lab corrections, page chunk by page chunk.

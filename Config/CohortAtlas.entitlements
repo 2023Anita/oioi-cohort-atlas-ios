@@ -8,6 +8,10 @@
 	<!-- On-device model inference (MedGemma 2 E4B, ~4–5 GB active RAM) needs the larger memory limit. -->
 	<key>com.apple.developer.kernel.increased-memory-limit</key>
 	<true/>
+	<!-- The 4.7 GB model file is memory-mapped by LiteRT-LM; extended virtual addressing gives the process a larger
+	     address space so the mapping plus GPU buffers fit (b4). -->
+	<key>com.apple.developer.kernel.extended-virtual-addressing</key>
+	<true/>
 	<!-- No iCloud, no CloudKit, no App Groups, no push: health data never leaves the device through Apple services. -->
 </dict>
 </plist>

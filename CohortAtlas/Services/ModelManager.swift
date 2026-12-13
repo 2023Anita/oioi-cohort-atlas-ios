@@ -1,14 +1,18 @@
 // OiOi Cohort Atlas · optional on-device model (Google MedGemma 2 E4B, .litertlm, ≈ 4.69 GB).
 // • Never bundled. Offered only on devices with ≥ 12 GB RAM (Google's guidance for E4B: ~4–5 GB active RAM
 //   on 12 GB+ shared-memory devices). Smaller devices use OCR + rules only.
-// • The Hugging Face repository is gated (Health AI Developer Foundations terms): the user accepts the terms
-//   on huggingface.co with their own account and pastes a read token, stored in the Keychain on this device
-//   only — or imports the .litertlm file from Files (e.g. AirDrop from a Mac). This download is the app's only
+// • Getting it (b4): one screen with the HAI-DEF terms summary, the §3.2 use restrictions as in-app terms, the full
+//   agreement and the NOTICE → "Agree and download" from our mirrors (model-distribution.json: parts < 2 GB,
+//   SHA-256 each, resume, mirror fallback; ModelDownloader). Under "Advanced": the gated Hugging Face file with the
+//   user's own read token (Keychain, this device only), and import from Files. This download is the app's only
 //   network access; no patient data is ever sent.
+// • Device test + metrics: load time, memory, tokens / s (ModelRunMetrics); a load that ends with iOS terminating
+//   the app (memory limit) is detected on the next launch from a marker.
 
 import Foundation
 import Observation
 import Security
+import os
 import CohortCore
 import CohortStore
 
@@ -17,28 +21,38 @@ import CohortStore
 final class ModelManager {
     static let shared = ModelManager()
 
-    static let fileName = "medgemma-2-e4b-it.litertlm"
-    static let downloadURL = URL(string: "https://huggingface.co/litert-community/medgemma-2-e4b-it-litert-lm/resolve/main/medgemma-2-e4b-it.litertlm")!
-    static let termsURL = URL(string: "https://huggingface.co/litert-community/medgemma-2-e4b-it-litert-lm")!
+    nonisolated static let fileName = "medgemma-2-e4b-it.litertlm"
     nonisolated static let expectedBytes: Int64 = 4_690_000_000
+    static let runtimeTag = "litertlm-0.20.1"
 
     enum State: Equatable {
         case unsupported
         case notInstalled
         case downloading(Double)
+        case verifying
         case installed(Int64)
         case failed(String)
     }
 
     private(set) var state: State = .notInstalled
+    /// Bytes done / total and which part / mirror, while downloading.
+    private(set) var downloadDetail: (done: Int64, total: Int64, part: Int, parts: Int, mirror: String)?
+    /// Mirror list + parts (bundled model-distribution.json, or an accepted newer copy).
+    private(set) var distribution: ModelDistribution?
+    /// Last device test (Settings → test the model), kept on this device.
+    private(set) var lastTest: ModelDeviceTest?
+    /// Set on launch when the previous model load ended with the app being terminated (memory limit).
+    private(set) var previousLoadTerminated = false
+    private(set) var testing = false
+
     /// User preference: use the model during extraction when installed.
     var enabled: Bool {
         get { UserDefaults.standard.bool(forKey: "ca.model.enabled") }
         set { UserDefaults.standard.set(newValue, forKey: "ca.model.enabled") }
     }
 
-    @ObservationIgnored private var task: URLSessionDownloadTask?
-    @ObservationIgnored private var session: URLSession?
+    @ObservationIgnored private var downloader: ModelDownloader?
+    @ObservationIgnored private var downloadTask: Task<Void, Never>?
     @ObservationIgnored private var cachedEngine: (any OnDeviceModel)?
 
     /// Physical memory in bytes. A "12 GB" iPhone / iPad reports a little under 12 × 10⁹ bytes.
@@ -54,13 +68,53 @@ final class ModelManager {
         #endif
     }
 
-    /// The user confirmed they accepted the Health AI Developer Foundations terms on Hugging Face and understand the
-    /// model output is for research curation only (asked before the first download).
-    var termsAccepted: Bool = UserDefaults.standard.bool(forKey: "ca.model.terms") {
-        didSet { UserDefaults.standard.set(termsAccepted, forKey: "ca.model.terms") }
+    /// The user agreed to the in-app model terms (HAI-DEF summary, §3.2 use restrictions, research-only use) for the
+    /// terms version shown. A new terms version asks again.
+    var termsAccepted: Bool {
+        get { _ = termsTick; return UserDefaults.standard.string(forKey: "ca.model.termsVersion") == (distribution?.termsVersion ?? "2024-11-15") }
+        set {
+            if newValue {
+                UserDefaults.standard.set(distribution?.termsVersion ?? "2024-11-15", forKey: "ca.model.termsVersion")
+                UserDefaults.standard.set(Date(), forKey: "ca.model.termsAcceptedAt")
+            } else {
+                UserDefaults.standard.removeObject(forKey: "ca.model.termsVersion")
+            }
+            termsTick += 1
+        }
+    }
+    private var termsTick = 0
+
+    static let loadingMarker = "ca.model.loadInProgress"
+
+    init() {
+        distribution = Self.bundledDistribution()
+        if UserDefaults.standard.bool(forKey: Self.loadingMarker) {
+            previousLoadTerminated = true
+            UserDefaults.standard.set(false, forKey: Self.loadingMarker)
+        }
+        if let d = UserDefaults.standard.data(forKey: "ca.model.lastTest"), let t = try? JSONDecoder().decode(ModelDeviceTest.self, from: d) { lastTest = t }
+        refresh()
+        Task { await self.checkForDistributionUpdate() }
     }
 
-    init() { refresh() }
+    static func bundledDistribution() -> ModelDistribution? {
+        guard let url = Bundle.main.url(forResource: "model-distribution", withExtension: "json"), let data = try? Data(contentsOf: url) else { return nil }
+        return try? ModelDistribution.parse(data)
+    }
+
+    /// Mirrors can be added later without an app update: a newer config is accepted only for the same model and parts.
+    func checkForDistributionUpdate() async {
+        guard let d = distribution, let s = d.configUpdateURL, let url = URL(string: s), url.scheme == "https" else { return }
+        var req = URLRequest(url: url); req.timeoutInterval = 15; req.cachePolicy = .reloadIgnoringLocalCacheData
+        guard let (data, resp) = try? await URLSession.shared.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200,
+              let update = try? ModelDistribution.parse(data), d.accepts(update) else { return }
+        distribution = update
+    }
+
+    var mirrorsReady: Bool { distribution?.isReady ?? false }
+    var termsURL: URL { URL(string: distribution?.termsURL ?? "https://developers.google.com/health-ai-developer-foundations/terms")! }
+    var policyURL: URL { URL(string: distribution?.prohibitedUsePolicyURL ?? "https://developers.google.com/health-ai-developer-foundations/prohibited-use-policy")! }
+    var noticeText: String { distribution?.notice ?? "HAI-DEF is provided under and subject to the Health AI Developer Foundations Terms of Use found at https://developers.google.com/health-ai-developer-foundations/terms" }
 
     var modelsDirectory: URL? {
         guard let root = try? StorageLocation.root() else { return nil }
@@ -69,13 +123,23 @@ final class ModelManager {
         return dir
     }
     var modelURL: URL? { modelsDirectory?.appendingPathComponent(Self.fileName) }
-    /// URLSession resume data of an interrupted download (kept across launches).
-    var resumeURL: URL? { modelsDirectory?.appendingPathComponent("download.resume") }
-    var canResume: Bool { resumeURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false }
+    var downloadDirectory: URL? {
+        guard let m = modelsDirectory else { return nil }
+        let d = m.appendingPathComponent("download", isDirectory: true)
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        var u = d; var rv = URLResourceValues(); rv.isExcludedFromBackup = true; try? u.setResourceValues(rv)
+        return d
+    }
+    /// Something partial on disk (a part, a joined prefix or a Hugging Face partial) → "Resume".
+    var canResume: Bool {
+        guard let d = downloadDirectory, let files = try? FileManager.default.contentsOfDirectory(atPath: d.path) else { return false }
+        return files.contains { $0.hasSuffix(".part") || $0.hasSuffix(".joining") }
+    }
 
     func refresh() {
         guard Self.deviceSupported else { state = .unsupported; return }
         if case .downloading = state { return }
+        if case .verifying = state { return }
         if let url = modelURL, let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? Int64, size > 1_000_000_000 {
             state = .installed(size)
         } else if case .failed = state {
@@ -94,7 +158,7 @@ final class ModelManager {
         return ""
     }
 
-    // MARK: token (Keychain, this device only)
+    // MARK: token (Keychain, this device only) — Advanced fallback
 
     var hasToken: Bool { Keychain.read("hf.token") != nil }
     func saveToken(_ token: String) {
@@ -105,50 +169,52 @@ final class ModelManager {
 
     // MARK: install / remove
 
-    /// Start or resume the download (resume data survives an interruption, a cancel and a relaunch).
-    func download() {
-        guard Self.deviceSupported, termsAccepted, let dest = modelURL, let token = Keychain.read("hf.token") else { return }
-        let resumeFile = resumeURL
-        let delegate = DownloadDelegate(destination: dest, resumeFile: resumeFile) { [weak self] event in
-            Task { @MainActor in self?.handle(event) }
-        }
-        let config = URLSessionConfiguration.default
-        config.allowsExpensiveNetworkAccess = true
-        config.allowsConstrainedNetworkAccess = false
-        config.timeoutIntervalForResource = 60 * 60 * 12
-        let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
-        self.session = session
-        let t: URLSessionDownloadTask
-        if let r = resumeFile, let data = try? Data(contentsOf: r) {
-            t = session.downloadTask(withResumeData: data)
-            try? FileManager.default.removeItem(at: r)
-        } else {
-            var req = URLRequest(url: Self.downloadURL)
-            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-            t = session.downloadTask(with: req)
-        }
-        task = t
-        state = .downloading(0)
-        t.resume()
+    /// "Agree and download": record the agreement, then download the parts from our mirrors.
+    func agreeAndDownload() {
+        termsAccepted = true
+        download()
     }
 
-    /// Pause: keep what was downloaded so the next download resumes.
+    /// Start or resume the mirror download.
+    func download() {
+        guard Self.deviceSupported, termsAccepted, let d = distribution, d.isReady, let dir = downloadDirectory, let dest = modelURL else { return }
+        startDownloader(ModelDownloader(config: d, directory: dir, destination: dest) { [weak self] e in Task { @MainActor in self?.handle(e) } }) { await $0.run() }
+    }
+
+    /// Advanced fallback: the gated Hugging Face file with the user's own token.
+    func downloadFromHuggingFace() {
+        guard Self.deviceSupported, termsAccepted, let token = Keychain.read("hf.token"), let d = distribution ?? Self.bundledDistribution(),
+              let dir = downloadDirectory, let dest = modelURL else { return }
+        startDownloader(ModelDownloader(config: d, directory: dir, destination: dest) { [weak self] e in Task { @MainActor in self?.handle(e) } }) {
+            await $0.runHuggingFace(token: token)
+        }
+    }
+
+    private func startDownloader(_ dl: ModelDownloader, _ body: @escaping @Sendable (ModelDownloader) async -> Void) {
+        downloadTask?.cancel()
+        downloader = dl
+        state = .downloading(0)
+        downloadDetail = nil
+        downloadTask = Task.detached(priority: .utility) { await body(dl) }
+    }
+
+    /// Pause: keep what was downloaded (parts resume with an HTTP Range request).
     func pause() {
-        let file = resumeURL
-        task?.cancel(byProducingResumeData: { data in
-            if let data, let file { try? data.write(to: file, options: .atomic) }
-        })
-        task = nil
-        session?.finishTasksAndInvalidate()
+        let dl = downloader
+        Task { await dl?.cancel() }
+        downloader = nil
         state = .notInstalled
+        downloadDetail = nil
+        refresh()
     }
 
     func cancel() {
-        task?.cancel()
-        task = nil
-        session?.invalidateAndCancel()
-        if let r = resumeURL { try? FileManager.default.removeItem(at: r) }
+        let dl = downloader
+        Task { await dl?.cancel(); await dl?.discard(); await dl?.discardHuggingFace() }
+        downloader = nil
         state = .notInstalled
+        downloadDetail = nil
+        refresh()
     }
 
     func importModel(from url: URL) {
@@ -168,7 +234,7 @@ final class ModelManager {
 
     func delete() {
         if let url = modelURL { try? FileManager.default.removeItem(at: url) }
-        if let r = resumeURL { try? FileManager.default.removeItem(at: r) }
+        if let d = downloadDirectory { try? FileManager.default.removeItem(at: d) }
         cachedEngine = nil
         state = .notInstalled
         refresh()
@@ -184,11 +250,15 @@ final class ModelManager {
         try? u.setResourceValues(rv)
     }
 
-    private func handle(_ event: DownloadDelegate.Event) {
+    private func handle(_ event: ModelDownloader.Event) {
+        guard downloader != nil else { return }      // paused / cancelled: late events are ignored
         switch event {
-        case .progress(let p): state = .downloading(p)
-        case .finished: task = nil; session?.finishTasksAndInvalidate(); state = .notInstalled; refresh()
-        case .failed(let message): task = nil; session?.finishTasksAndInvalidate(); state = .failed(message)
+        case .progress(let done, let total, let part, let parts, let mirror):
+            downloadDetail = (done, total, part, parts, mirror)
+            state = .downloading(total > 0 ? min(1, Double(done) / Double(total)) : 0)
+        case .verifying: state = .verifying
+        case .finished: downloader = nil; downloadDetail = nil; state = .notInstalled; refresh()
+        case .failed(let message): downloader = nil; downloadDetail = nil; state = .failed(message)
         }
     }
 
@@ -196,7 +266,13 @@ final class ModelManager {
 
     /// The model, when compiled in, installed, supported and enabled; otherwise nil (rules only).
     func engine() -> (any OnDeviceModel)? {
-        guard enabled, Self.deviceSupported, case .installed = state, let url = modelURL else { return nil }
+        guard enabled else { return nil }
+        return loadableEngine()
+    }
+
+    /// The engine regardless of the "use when extracting" switch (device test).
+    func loadableEngine() -> (any OnDeviceModel)? {
+        guard Self.deviceSupported, case .installed = state, let url = modelURL else { return nil }
         if let e = cachedEngine { return e }
         #if COHORT_MEDGEMMA
         let e = MedGemmaEngine(modelPath: url.path)
@@ -207,55 +283,49 @@ final class ModelManager {
         return nil
         #endif
     }
+
+    /// Settings → "Test the model on this device": load, answer one synthetic prompt, keep the numbers.
+    func runDeviceTest() async {
+        guard !testing else { return }
+        testing = true
+        defer { testing = false }
+        let fileBytes = modelURL.flatMap { (try? FileManager.default.attributesOfItem(atPath: $0.path)[.size]) as? Int64 } ?? 0
+        var result: ModelDeviceTest
+        if let e = loadableEngine() {
+            result = await e.deviceTest()
+        } else {
+            var m = ModelRunMetrics()
+            m.errorKind = Self.runtimeAvailable ? (Self.deviceSupported ? .modelFile : .memory) : .runtime
+            m.errorMessage = unavailableReason
+            result = ModelDeviceTest(deviceModel: MemoryProbe.deviceModel, physicalMemoryBytes: Int64(Self.physicalMemory),
+                                     modelFileBytes: fileBytes, runtime: Self.runtimeTag, metrics: m)
+        }
+        result.modelFileBytes = fileBytes
+        lastTest = result
+        previousLoadTerminated = false
+        if let d = try? JSONEncoder().encode(result) { UserDefaults.standard.set(d, forKey: "ca.model.lastTest") }
+    }
 }
 
-/// URLSession download delegate → events on the main actor. Keeps resume data when the transfer fails.
-final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
-    enum Event: Sendable { case progress(Double), finished, failed(String) }
-    let destination: URL
-    let resumeFile: URL?
-    let onEvent: @Sendable (Event) -> Void
+/// Memory of this process (Darwin): what is still allocatable before iOS ends the app, and the physical footprint.
+enum MemoryProbe {
+    static func available() -> Int64 { Int64(os_proc_available_memory()) }
 
-    init(destination: URL, resumeFile: URL?, onEvent: @escaping @Sendable (Event) -> Void) {
-        self.destination = destination
-        self.resumeFile = resumeFile
-        self.onEvent = onEvent
-    }
-
-    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
-                    totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
-        let total = totalBytesExpectedToWrite > 0 ? totalBytesExpectedToWrite : ModelManager.expectedBytes
-        onEvent(.progress(min(1, Double(totalBytesWritten) / Double(total))))
-    }
-
-    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didResumeAtOffset fileOffset: Int64, expectedTotalBytes: Int64) {
-        let total = expectedTotalBytes > 0 ? expectedTotalBytes : ModelManager.expectedBytes
-        onEvent(.progress(min(1, Double(fileOffset) / Double(total))))
-    }
-
-    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-        if let http = downloadTask.response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-            onEvent(.failed(http.statusCode == 401 || http.statusCode == 403 ? "auth" : "http \(http.statusCode)"))
-            return
+    /// (current physical footprint, peak footprint) in bytes.
+    static func footprint() -> (current: Int64, peak: Int64)? {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let kr = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
         }
-        do {
-            try? FileManager.default.removeItem(at: destination)
-            try FileManager.default.moveItem(at: location, to: destination)
-            ModelManager.protectModel(destination)
-            if let r = resumeFile { try? FileManager.default.removeItem(at: r) }
-            onEvent(.finished)
-        } catch {
-            onEvent(.failed(error.localizedDescription))
-        }
+        guard kr == KERN_SUCCESS else { return nil }
+        return (Int64(info.phys_footprint), Int64(info.ledger_phys_footprint_peak))
     }
 
-    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
-        guard let error else { return }
-        let ns = error as NSError
-        if let data = ns.userInfo[NSURLSessionDownloadTaskResumeData] as? Data, let r = resumeFile {
-            try? data.write(to: r, options: .atomic)
-        }
-        if ns.code != NSURLErrorCancelled { onEvent(.failed(error.localizedDescription)) }
+    static var deviceModel: String {
+        var sys = utsname()
+        uname(&sys)
+        return withUnsafeBytes(of: &sys.machine) { raw in String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self) }
     }
 }
 

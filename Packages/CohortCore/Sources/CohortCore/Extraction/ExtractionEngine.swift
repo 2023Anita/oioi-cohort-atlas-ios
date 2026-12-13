@@ -50,7 +50,7 @@ public struct RuleEngine: ExtractionEngine {
     public let engineId = "rule"
     public let version = "1.1"
     /// Version of the lab-report parsing rules (recorded as `ruleVersion` on every extracted fact).
-    public static let parserVersion = "lab-parser-2"
+    public static let parserVersion = "lab-parser-3"
     public var parser: LabReportParser
 
     public init(dictionary: LabDictionary = .builtIn) { parser = LabReportParser(dictionary: dictionary) }
@@ -67,44 +67,47 @@ public struct RuleEngine: ExtractionEngine {
         let now = Date()
         let engineVersion = "\(engineId)-\(version)"
         if kind == .labReport || kind == .other {
-            let report = parser.parse(pages: input.pages)
-            let labRows = report.rows.filter { $0.item?.domain.isLab ?? true }
-            let obsRows = report.rows.filter { !($0.item?.domain.isLab ?? true) }
-            // One report = one specimen: all its rows share the id; the report number is stored only hashed.
-            var specimenId: String?
-            if !labRows.isEmpty {
-                let type = report.specimen ?? labRows.compactMap { $0.item?.specimen }.first ?? .unknown
-                let sp = Specimen(patientId: input.patientId, type: type, collectedAt: report.sampledAt,
-                                  reportNo: ReportNumber.deidentify(report.reportNumberRaw, salt: projectId),
-                                  collectedPrecision: report.sampledPrecision, receivedAt: report.receivedAt,
-                                  reportedAt: report.reportedAt, reportedPrecision: report.reportedPrecision,
-                                  orderDept: report.orderDept, priority: report.priority, sourceDocumentId: input.documentId,
-                                  sourcePage: labRows.first?.page, method: .rule, modelVersion: engineVersion,
-                                  ruleVersion: Self.parserVersion, confidence: labRows.map(\.confidence).min() ?? 1,
-                                  reviewStatus: .pending, extractedAt: now)
-                out.specimens = [sp]
-                specimenId = sp.id
-            }
-            out.labs = labRows.map { r in
-                LabResult(patientId: input.patientId, specimenId: specimenId, specimen: r.item?.specimen ?? report.specimen ?? .unknown,
-                          itemId: r.item?.id, rawName: r.rawName, comparator: r.comparator, value: r.value, valueText: r.valueText,
-                          unit: r.unit, refLow: r.refLow, refHigh: r.refHigh, refText: r.refText, flag: r.flag,
-                          sampledAt: report.sampledAt, reportedAt: report.reportedAt,
-                          sourceDocumentId: input.documentId, sourcePage: r.page, sourceBox: r.box,
-                          method: .rule, modelVersion: engineVersion, confidence: r.confidence, reviewStatus: .pending,
-                          valueRaw: r.valueRaw, valueKind: r.valueKind, sampledPrecision: report.sampledPrecision,
-                          reportedPrecision: report.reportedPrecision, receivedAt: report.receivedAt,
-                          ruleVersion: Self.parserVersion, extractedAt: now)
-            }
-            // Vital signs printed on a report go to the observation table (one concept, one table).
-            out.observations = obsRows.compactMap { r in
-                guard let item = r.item else { return nil }
-                return ClinicalObservation(patientId: input.patientId, itemId: item.id, observedAt: report.sampledAt ?? report.reportedAt,
-                                   timePrecision: report.sampledAt != nil ? report.sampledPrecision : report.reportedPrecision,
-                                   valueRaw: r.valueRaw, valueKind: r.valueKind, comparator: r.comparator, value: r.value,
-                                   valueText: r.valueText, unit: r.unit, sourceDocumentId: input.documentId, sourcePage: r.page,
-                                   sourceBox: r.box, method: .rule, modelVersion: engineVersion, ruleVersion: Self.parserVersion,
-                                   confidence: r.confidence, reviewStatus: .pending, extractedAt: now)
+            // One parsed report per page header: a PDF with several reports gets one specimen (and its own times)
+            // per report, and each report's specimen maps only its own rows.
+            for report in parser.parseReports(pages: input.pages) {
+                let labRows = report.rows.filter { $0.item?.domain.isLab ?? true }
+                let obsRows = report.rows.filter { !($0.item?.domain.isLab ?? true) }
+                // One report = one specimen: all its rows share the id; the report number is stored only hashed.
+                var specimenId: String?
+                if !labRows.isEmpty {
+                    let type = report.specimen ?? labRows.compactMap { $0.item?.specimen }.first ?? .unknown
+                    let sp = Specimen(patientId: input.patientId, type: type, collectedAt: report.sampledAt,
+                                      reportNo: ReportNumber.deidentify(report.reportNumberRaw, salt: projectId),
+                                      collectedPrecision: report.sampledPrecision, receivedAt: report.receivedAt,
+                                      reportedAt: report.reportedAt, reportedPrecision: report.reportedPrecision,
+                                      orderDept: report.orderDept, priority: report.priority, sourceDocumentId: input.documentId,
+                                      sourcePage: labRows.first?.page, method: .rule, modelVersion: engineVersion,
+                                      ruleVersion: Self.parserVersion, confidence: labRows.map(\.confidence).min() ?? 1,
+                                      reviewStatus: .pending, extractedAt: now)
+                    out.specimens.append(sp)
+                    specimenId = sp.id
+                }
+                out.labs += labRows.map { r in
+                    LabResult(patientId: input.patientId, specimenId: specimenId, specimen: r.item?.specimen ?? report.specimen ?? .unknown,
+                              itemId: r.item?.id, rawName: r.rawName, comparator: r.comparator, value: r.value, valueText: r.valueText,
+                              unit: r.unit, refLow: r.refLow, refHigh: r.refHigh, refText: r.refText, flag: r.flag,
+                              sampledAt: report.sampledAt, reportedAt: report.reportedAt,
+                              sourceDocumentId: input.documentId, sourcePage: r.page, sourceBox: r.box,
+                              method: .rule, modelVersion: engineVersion, confidence: r.confidence, reviewStatus: .pending,
+                              valueRaw: r.valueRaw, valueKind: r.valueKind, sampledPrecision: report.sampledPrecision,
+                              reportedPrecision: report.reportedPrecision, receivedAt: report.receivedAt,
+                              ruleVersion: Self.parserVersion, extractedAt: now)
+                }
+                // Vital signs printed on a report go to the observation table (one concept, one table).
+                out.observations += obsRows.compactMap { r in
+                    guard let item = r.item else { return nil }
+                    return ClinicalObservation(patientId: input.patientId, itemId: item.id, observedAt: report.sampledAt ?? report.reportedAt,
+                                       timePrecision: report.sampledAt != nil ? report.sampledPrecision : report.reportedPrecision,
+                                       valueRaw: r.valueRaw, valueKind: r.valueKind, comparator: r.comparator, value: r.value,
+                                       valueText: r.valueText, unit: r.unit, sourceDocumentId: input.documentId, sourcePage: r.page,
+                                       sourceBox: r.box, method: .rule, modelVersion: engineVersion, ruleVersion: Self.parserVersion,
+                                       confidence: r.confidence, reviewStatus: .pending, extractedAt: now)
+                }
             }
         }
         out.events += Self.diagnoses(input, fullText: fullText, isLabReport: kind == .labReport)

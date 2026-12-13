@@ -50,6 +50,30 @@ public struct LabReportParser: Sendable {
 
     static let qualitative: Set<String> = ["阴性", "陰性", "阳性", "陽性", "弱阳性", "弱陽性", "未检出", "未檢出", "检出", "檢出",
                                            "negative", "positive", "neg", "pos", "+", "++", "+++", "-", "±", "(-)", "(+)"]
+    /// Words that belong to the unit printed before them ("mg/L FEU", "SFCs/2.5×10^5 PBMC").
+    static let unitQualifiers: Set<String> = ["FEU", "DDU", "PBMC", "PBMCS"]
+    /// Descriptive results of body-fluid routine and microbiology (colour, clarity, smear / culture wording).
+    static let descriptive: Set<String> = ["淡黄色", "黄色", "草黄色", "深黄色", "淡红色", "红色", "暗红色", "血性", "淡血性", "乳白色", "乳糜样",
+                                           "黄绿色", "脓性", "褐色", "咖啡色", "无色", "清", "清亮", "透明", "清晰", "微浑", "微混", "浑浊", "混浊", "脓样",
+                                           "未找到抗酸杆菌", "找到抗酸杆菌", "未见", "未找到", "找到", "无细菌生长", "无菌生长", "有细菌生长",
+                                           "淡黃色", "黃色", "草黃色", "淡紅色", "紅色", "渾濁", "微渾"]
+
+    /// Qualitative result token: 阴性/阳性 with an optional grade in brackets ("阳性(+)", "阴性(-)", "弱阳性(±)"),
+    /// grades, colour / clarity words, "未检出" style wording.
+    static func isQualitative(_ tok: String) -> Bool {
+        let t = TextNorm.halfWidth(tok)
+        if qualitative.contains(t.lowercased()) || descriptive.contains(t) { return true }
+        if t.range(of: #"^(阴性|阳性|弱阳性|陰性|陽性|弱陽性)[(（]?[+\-±]{0,3}[)）]?$"#, options: .regularExpression) != nil { return true }
+        if t.range(of: #"^[(（]?[+]{1,4}[)）]?$|^[1-4]\+$"#, options: .regularExpression) != nil { return true }
+        if t.range(of: #"^(未检出|检出|未檢出|檢出|未找到|找到|未见|未見).{0,8}$"#, options: .regularExpression) != nil { return true }
+        // Culture: organism with a growth note ("肺炎克雷伯菌(生长)").
+        if t.range(of: #"^\p{Han}{2,20}[(（](生长|生長|少量|中量|大量|\+{1,4})[)）]$"#, options: .regularExpression) != nil { return true }
+        return false
+    }
+
+    /// "--" / "—" printed where a result is pending or was not done: kept as a row without a value.
+    static func isNotResulted(_ tok: String) -> Bool { ["--", "---", "—", "——"].contains(TextNorm.halfWidth(tok)) }
+
     static let headerWords = ["项目", "項目", "检验项目", "檢驗項目", "结果", "結果", "参考", "參考", "单位", "單位",
                               "test", "result", "reference", "units"]
     static let identifyingLabels = ["姓名", "病人", "患者", "住院号", "住院號", "门诊号", "門診號", "病历号", "病歷號", "床号", "床號",
@@ -63,27 +87,50 @@ public struct LabReportParser: Sendable {
     static let reportTimeLabels = ["报告时间", "報告時間", "审核时间", "審核時間", "报告日期", "報告日期", "reported", "report time"]
     static let specimenLabels = ["标本类型", "標本類型", "样本类型", "樣本類型", "标本", "標本", "样本", "樣本", "specimen", "sample type"]
 
+    /// All rows of the document as one report (header values of the first report win). Use `parseReports` when a
+    /// PDF holds several reports (one per page, each with its own specimen and times).
     public func parse(pages: [PageText]) -> ParsedLabReport {
-        var report = ParsedLabReport()
+        let reports = parseReports(pages: pages)
+        guard var first = reports.first else { return ParsedLabReport() }
+        for r in reports.dropFirst() {
+            first.rows += r.rows
+            first.specimen = first.specimen ?? r.specimen
+            first.sampledAt = first.sampledAt ?? r.sampledAt
+            first.reportedAt = first.reportedAt ?? r.reportedAt
+        }
+        return first
+    }
+
+    /// One report per page that prints its own header (specimen / sample time / report number); a page without
+    /// any header continues the previous report. Each report's specimen applies only to its own rows.
+    public func parseReports(pages: [PageText]) -> [ParsedLabReport] {
+        var reports: [ParsedLabReport] = []
         for page in pages {
+            var report = ParsedLabReport()
             for line in page.lines {
                 let text = TextNorm.halfWidth(line.text).trimmingCharacters(in: .whitespaces)
                 guard !text.isEmpty else { continue }
                 // Page footers ("第 1 页 / 共 2 页", "Page 1 of 2") are not result rows.
                 if text.range(of: #"第\s*\d+\s*页|共\s*\d+\s*页|第\s*\d+\s*頁|[Pp]age\s*\d+\s*(of|/)\s*\d+"#, options: .regularExpression) != nil { continue }
                 if absorbMetadata(text, into: &report) { continue }
-                if let row = parseRow(text, line: line, specimenHint: report.specimen) { report.rows.append(row) }
+                if let row = parseRow(text, line: line, specimenHint: report.specimen ?? reports.last?.specimen) { report.rows.append(row) }
             }
+            let hasHeader = report.specimen != nil || report.sampledAt != nil || report.reportedAt != nil || !report.reportNumberRaw.isEmpty
+            if hasHeader || reports.isEmpty { reports.append(report) }
+            else { reports[reports.count - 1].rows += report.rows }
         }
         // Specimen printed in the header applies to rows whose item has a serum/fluid twin.
-        if let sp = report.specimen {
-            report.rows = report.rows.map { r in
-                var r = r
-                if let item = r.item, item.specimen != sp, let m = dictionary.match(r.rawName, specimenHint: sp)?.item { r.item = m }
-                return r
+        return reports.map { rep in
+            var rep = rep
+            if let sp = rep.specimen {
+                rep.rows = rep.rows.map { r in
+                    var r = r
+                    if let item = r.item, item.specimen != sp, let m = dictionary.match(r.rawName, specimenHint: sp)?.item { r.item = m }
+                    return r
+                }
             }
+            return rep
         }
-        return report
     }
 
     /// Header line? Returns true when the line is metadata (consumed or deliberately skipped).
@@ -214,12 +261,23 @@ public struct LabReportParser: Sendable {
     func looksLikeUnit(_ tok: String) -> Bool {
         let u = Units.normalize(tok)
         if u == "%" || u == "°C" || u == "°F" { return true }
-        if u.contains("/") { return u.range(of: #"^[0-9^*]*[A-Za-zμ%°/^0-9.]+$"#, options: .regularExpression) != nil }
+        if u.contains("/") { return u.range(of: #"^[0-9^*]*[A-Za-zμ%°/^0-9.×*]+$"#, options: .regularExpression) != nil }
         return ["U", "IU", "mmHg", "s", "sec", "fL", "pg", "ratio", "INR", "Index", "S/CO", "COI"].contains(u)
     }
 
     func parseRow(_ text: String, line: TextLine, specimenHint: SpecimenType?) -> ParsedLabRow? {
-        var toks = text.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
+        var toks: [String] = []
+        for t in text.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init) {
+            // Flag glued to the unit ("↑U/L", "↓%"): flag token + unit token.
+            if let f = t.first, "↑↓".contains(f), t.count > 1 {
+                let flagPart = String(t.prefix { "↑↓".contains($0) })
+                toks.append(flagPart); toks.append(String(t.dropFirst(flagPart.count)))
+            } else if t.hasPrefix("(") || t.hasPrefix("（"), t.count <= 6, let last = toks.last, last.range(of: #"\p{Han}$"#, options: .regularExpression) != nil,
+                      t.range(of: #"^[(（](生长|生長|少量|中量|大量|\+{1,4})[)）]$"#, options: .regularExpression) != nil {
+                // Growth / amount note belongs to the organism before it ("肺炎克雷伯菌 (生长)").
+                toks[toks.count - 1] = last + t
+            } else { toks.append(t) }
+        }
         // Leading row number ("1", "01", "1.", "1、").
         if let f = toks.first, f.range(of: #"^\d{1,3}[.、]?$"#, options: .regularExpression) != nil, toks.count > 2 { toks.removeFirst() }
         guard toks.count >= 2 else { return nil }
@@ -231,9 +289,15 @@ public struct LabReportParser: Sendable {
             guard name.range(of: #"[A-Za-z\p{Han}]"#, options: .regularExpression) != nil else { continue }
             let num = numberToken(toks[k])
             let isTiter = toks[k].range(of: #"^1[:：]\d+$"#, options: .regularExpression) != nil
-            let qual = num == nil && (Self.qualitative.contains(toks[k].lowercased()) || isTiter) ? toks[k] : nil
+            let qual = num == nil && (Self.isQualitative(toks[k]) || isTiter || Self.isNotResulted(toks[k])) ? toks[k] : nil
             guard num != nil || qual != nil else { continue }
             let m = dictionary.match(name, specimenHint: specimenHint)
+            // "--" is a not-resulted row only on a real table row: a known item, or a unit / range after it
+            // (so a banner "… / SYNTHETIC DEMO — NOT A REAL PATIENT" is not a row).
+            if num == nil, Self.isNotResulted(toks[k]) {
+                let next = k + 1 < toks.count ? toks[k + 1] : ""
+                guard m != nil || looksLikeUnit(next) || referenceRange(next) != nil else { continue }
+            }
             let score = (m?.confidence ?? 0) + (num != nil ? 0.01 : 0)
             if best == nil || score > (best!.conf + (best!.num != nil ? 0.01 : 0)) + 0.0001 {
                 best = (k, m?.item, m?.confidence ?? 0, num, qual)
@@ -253,8 +317,11 @@ public struct LabReportParser: Sendable {
         if b.num != nil, let f = rest.first, let fl = AbnormalFlag.parse(f), f.count <= 2 || ["偏高", "偏低"].contains(f) {
             flag = flag ?? fl; rest.removeFirst(); valueRaw += " " + f
         }
-        // Unit.
-        if let u = rest.first, looksLikeUnit(u) { unit = Units.normalize(u); rest.removeFirst() }
+        // Unit (with a qualifier printed as its own word: "mg/L FEU", "SFCs/2.5×10^5 PBMC").
+        if let u = rest.first, looksLikeUnit(u) {
+            unit = Units.normalize(u); rest.removeFirst()
+            if let q = rest.first, Self.unitQualifiers.contains(q.uppercased()) { unit += " " + q; rest.removeFirst() }
+        }
         // Flag after unit (some layouts).
         if let f = rest.first, let fl = AbnormalFlag.parse(f), f.count <= 2 { flag = flag ?? fl; rest.removeFirst() }
         // Reference range: first token that parses as one (allow "0 - 5.0" spread over three tokens).
@@ -268,10 +335,13 @@ public struct LabReportParser: Sendable {
                     break
                 }
             }
-            if refText.isEmpty, let q = rest.first, Self.qualitative.contains(q.lowercased()) { refText = q; rest.removeFirst() }
+            if refText.isEmpty, let q = rest.first, Self.isQualitative(q) { refText = q; rest.removeFirst() }
         }
         // Unit printed after the range ("0-5 ng/mL").
-        if unit.isEmpty, let u = rest.first, looksLikeUnit(u) { unit = Units.normalize(u); rest.removeFirst() }
+        if unit.isEmpty, let u = rest.first, looksLikeUnit(u) {
+            unit = Units.normalize(u); rest.removeFirst()
+            if let q = rest.first, Self.unitQualifiers.contains(q.uppercased()) { unit += " " + q; rest.removeFirst() }
+        }
         _ = joined
 
         // Derive the flag when not printed.

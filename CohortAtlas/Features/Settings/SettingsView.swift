@@ -11,8 +11,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var models = ModelManager.shared
     @State private var reviewer = ""
-    @State private var token = ""
-    @State private var importingModel = false
+    @State private var showingSetup = false
     @State private var reviewers: [Reviewer] = []
 
     var body: some View {
@@ -83,9 +82,7 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("common.done")) { model.reviewer = reviewer; dismiss() } } }
             .onAppear { reviewer = model.reviewer; models.refresh(); loadReviewers() }
-            .fileImporter(isPresented: $importingModel, allowedContentTypes: [.data]) { result in
-                if case .success(let url) = result { models.importModel(from: url) }
-            }
+            .sheet(isPresented: $showingSetup, onDismiss: { models.refresh() }) { ModelSetupView() }
         }
     }
 
@@ -93,58 +90,52 @@ struct SettingsView: View {
 
     @ViewBuilder private var modelSection: some View {
         Section {
+            if models.previousLoadTerminated {
+                Text(L("model.error.terminatedDuringLoad")).font(Theme.caption).foregroundStyle(Theme.critical)
+            }
             switch models.state {
             case .unsupported:
                 Text(LF("model.unsupported", Double(ModelManager.physicalMemory) / 1_073_741_824)).font(Theme.body).foregroundStyle(Theme.textSecondary)
                 Text(L("model.unsupported.rules")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
             case .notInstalled, .failed:
-                if case .failed(let m) = models.state {
-                    Text(m == "auth" ? L("model.authFailed") : LF("model.failed", m)).font(Theme.caption).foregroundStyle(Theme.critical)
-                }
+                if case .failed(let m) = models.state { ModelFailureText(message: m) }
                 if !ModelManager.runtimeAvailable {
                     Text(L("model.runtimeMissing")).font(Theme.caption).foregroundStyle(Theme.caution)
                 }
                 Text(L("model.explain")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
-                Link(L("model.terms"), destination: ModelManager.termsURL)
-                Toggle(isOn: Binding(get: { models.termsAccepted }, set: { models.termsAccepted = $0 })) {
-                    Text(L("model.acceptTerms")).font(Theme.caption)
+                Button(models.canResume && models.termsAccepted ? L("model.resume") : L("model.setup.open")) {
+                    if models.canResume && models.termsAccepted && models.mirrorsReady { models.download() } else { showingSetup = true }
                 }
-                .tint(Theme.accent)
-                if models.hasToken {
-                    HStack {
-                        Label(L("model.tokenSaved"), systemImage: "key").font(Theme.caption).foregroundStyle(Theme.textSecondary)
-                        Spacer()
-                        Button(L("model.tokenDelete"), role: .destructive) { models.deleteToken(); token = "" }.font(Theme.caption).buttonStyle(.borderless)
-                    }
-                }
-                SecureField(models.hasToken ? L("model.tokenReplace") : L("model.token"), text: $token)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                Button(models.canResume ? L("model.resume") : L("model.download")) { models.saveToken(token); token = ""; models.download() }
-                    .disabled(!models.termsAccepted || (token.isEmpty && !models.hasToken))
-                Text(L("model.downloadNote")).font(Theme.caption).foregroundStyle(Theme.textTertiary)
-                Button(L("model.importFile")) { importingModel = true }.disabled(!models.termsAccepted)
-            case .downloading(let p):
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(LF("model.downloading", Int((p * 100).rounded()))).font(Theme.body)
-                    Meter(fraction: p)
-                    Text(LF("model.downloadSize", ByteCountFormatter.string(fromByteCount: Int64(p * Double(ModelManager.expectedBytes)), countStyle: .file),
-                            ByteCountFormatter.string(fromByteCount: ModelManager.expectedBytes, countStyle: .file)))
-                        .font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary)
-                }
-                Button(L("model.pause")) { models.pause() }
-                Button(L("common.cancel"), role: .destructive) { models.cancel() }
+            case .downloading, .verifying:
+                ModelProgressRows(models: models)
             case .installed(let size):
                 KeyValueRow(key: L("model.installed"), value: ByteCountFormatter.string(fromByteCount: size, countStyle: .file), mono: true)
                 Toggle(L("model.use"), isOn: Binding(get: { models.enabled }, set: { models.enabled = $0 }))
                     .disabled(!ModelManager.runtimeAvailable)
                 if !ModelManager.runtimeAvailable { Text(L("model.runtimeMissing")).font(Theme.caption).foregroundStyle(Theme.caution) }
                 Text(L("model.useNote")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                Button(L("model.setup.termsAgain")) { showingSetup = true }.font(Theme.caption)
                 Button(L("model.delete"), role: .destructive) { models.delete() }
             }
         } header: {
             Text(L("model.title"))
         } footer: {
             Text(L("model.footer")).font(Theme.caption)
+        }
+        if case .installed = models.state {
+            Section {
+                if models.testing {
+                    HStack { ProgressView(); Text(L("model.testing")).font(Theme.body) }
+                } else {
+                    Button(L("model.test"), systemImage: "speedometer") { Task { await models.runDeviceTest() } }
+                        .disabled(!ModelManager.runtimeAvailable)
+                }
+                if let t = models.lastTest { ModelTestRows(test: t) } else { Text(L("model.test.none")).font(Theme.caption).foregroundStyle(Theme.textSecondary) }
+            } header: {
+                Text(L("model.test.header"))
+            } footer: {
+                Text(L("model.test.footer")).font(Theme.caption)
+            }
         }
     }
 }

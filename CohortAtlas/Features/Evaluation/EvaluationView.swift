@@ -141,6 +141,22 @@ struct EvaluationView: View {
                 KeyValueRow(key: L("eval.latency.perPage"), value: secs(l.secondsPerPage), mono: true)
                 if let m = l.meanModelSeconds { KeyValueRow(key: L("eval.latency.model"), value: secs(m), mono: true) }
             }
+            let metrics = r.runs.compactMap(\.modelMetrics)
+            if !metrics.isEmpty {
+                let loads = metrics.compactMap(\.loadSeconds)
+                if let l = loads.max() { KeyValueRow(key: L("model.test.load"), value: LF("model.seconds", l), mono: true) }
+                let dTok = metrics.reduce(0) { $0 + $1.decodeTokens }, dSec = metrics.reduce(0.0) { $0 + $1.decodeSeconds }
+                let pTok = metrics.reduce(0) { $0 + $1.prefillTokens }, pSec = metrics.reduce(0.0) { $0 + $1.prefillSeconds }
+                if pSec > 0 { KeyValueRow(key: L("model.test.prefill"), value: LF("model.tokPerSec", Double(pTok) / pSec), mono: true) }
+                if dSec > 0 { KeyValueRow(key: L("model.test.decode"), value: LF("model.tokPerSec", Double(dTok) / dSec), mono: true) }
+                if let p = metrics.compactMap(\.peakFootprintBytes).max() {
+                    KeyValueRow(key: L("model.test.memPeak"), value: ByteCountFormatter.string(fromByteCount: p, countStyle: .memory), mono: true)
+                }
+                let failed = metrics.filter { $0.errorKind != nil }
+                if let k = failed.first?.errorKind {
+                    Text(LF("eval.model.failures", failed.count) + " " + L(k.messageKey)).font(Theme.caption).foregroundStyle(Theme.critical)
+                }
+            }
             ForEach(r.runs) { run in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
@@ -151,6 +167,7 @@ struct EvaluationView: View {
                     Text([LF("documents.pages", run.pageCount), run.textSource, run.engine,
                           run.modelStatus.isEmpty ? nil : run.modelStatus].compactMap { $0 }.joined(separator: " · "))
                         .font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary).lineLimit(2)
+                    if let m = run.modelMetrics { Text(metricsLine(m)).font(Theme.mono(.caption2)).foregroundStyle(Theme.textSecondary).lineLimit(2) }
                 }
             }
         } header: {
@@ -159,6 +176,16 @@ struct EvaluationView: View {
     }
 
     // MARK: helpers
+
+    private func metricsLine(_ m: ModelRunMetrics) -> String {
+        var parts: [String] = []
+        if let l = m.loadSeconds { parts.append(L("model.test.load") + " " + LF("model.seconds", l)) }
+        if let d = m.decodeTokensPerSecond { parts.append("decode " + LF("model.tokPerSec", d)) }
+        if let p = m.prefillTokensPerSecond { parts.append("prefill " + LF("model.tokPerSec", p)) }
+        if let f = m.peakFootprintBytes { parts.append(L("model.test.memPeak") + " " + ByteCountFormatter.string(fromByteCount: f, countStyle: .memory)) }
+        if let k = m.errorKind { parts.append("⚠︎ " + k.rawValue) }
+        return parts.joined(separator: " · ")
+    }
 
     private func reload() {
         guard let repo = model.repository, let pid = model.project?.id else { report = nil; return }
@@ -195,7 +222,7 @@ struct EvaluationView: View {
             ZipEntry(name: base + "/field_accuracy.csv", data: Data(ExtractionEvaluator.accuracyCSV(r.summary, label: label).utf8)),
             ZipEntry(name: base + "/comparisons.csv", data: Data(ExtractionEvaluator.rowsCSV(r.rows, documentName: docName, label: label).utf8)),
             ZipEntry(name: base + "/document_latency.csv", data: Data(ExtractionEvaluator.latencyCSV(r.runs, documentName: docName).utf8)),
-        ]
+        ] + (ModelManager.shared.lastTest.map { [ZipEntry(name: base + "/device_test.csv", data: Data(ModelDeviceTest.csv([$0]).utf8))] } ?? [])
         do { shareURL = try ExportService.write(Zip.write(files), name: base + ".zip") } catch { model.errorMessage = error.localizedDescription }
     }
 
