@@ -1,6 +1,8 @@
 # STATUS — OiOi Cohort Atlas v1 (P0) · 2026-12-13
 
-**b4 build: see "b4" below (TestFlight 1.0.0 (4) — status filled in at the end of the b4 run).**
+**b4 = TestFlight 1.0.0 (4) VALID, IN_BETA_TESTING in group "Internal" (tester 524607986@qq.com), uploaded 2026-12-13
+10:45 CST — tag ios-v1.0.0-b4 on d2c6358, run 49054511516 attempt 2. Includes the Extended Virtual Addressing
+entitlement.** CI on main green (d2c6358 run 49053729279: core 105 / 1 skipped, ios 6/6 + iPad, ios-medgemma; e5812c4 green).
 b3 = 1.0.0 (3) VALID (tag ios-v1.0.0-b3 on c8f7f1a). Public repo https://github.com/2023Anita/oioi-cohort-atlas-ios.
 No App Review submission, no external testing, no release.
 
@@ -62,6 +64,13 @@ No App Review submission, no external testing, no release.
   app is detected on the next launch from a marker.
 - **Entitlement:** com.apple.developer.kernel.extended-virtual-addressing added (with increased-memory-limit);
   fastlane enables EXTENDED_VIRTUAL_ADDRESSING on the App ID and regenerates the profile when a capability was added.
+- **Signing note (b4):** the App Store Connect API cannot create EXTENDED_VIRTUAL_ADDRESSING (nor INCREASED_MEMORY_LIMIT) —
+  attempt 1 of the b4 run failed with "profile doesn't include Extended Virtual Addressing". Fixed once by hand in the
+  developer portal (EVA checked on App ID com.oioiacademy.cohortatlas; the invalidated App Store profile deleted so sigh
+  recreated it under the same name). Fastfile (e5812c4) now only creates Data Protection via the API, warns about the
+  portal-only ones, deletes an invalidated profile of that name, and signs with the name sigh returns. Any future
+  capability change: portal first.
+- First 80be6a4 CI run hung in the simulator test step (runner lost, no logs) and was cancelled; the d2c6358 re-run passed.
 - Swift 6 warning ReviewViews.swift:126 fixed (`nonisolated static let sideBySideWidth`).
 - Tests: core 105 on Linux (B4Tests: two-column split, header-less fallback, two-digit values, qualitative / "--",
   units, per-page specimen, SaO2, evaluator alignment, ModelDistribution / MirrorRotation / error kinds / metrics;
