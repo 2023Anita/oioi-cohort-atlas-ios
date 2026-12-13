@@ -42,6 +42,7 @@ enum AppFileStore {
 }
 
 /// Variable catalog as a Codebook: codebook.md (one section per field) + codebook.csv, zipped for the share sheet.
+@MainActor
 enum CodebookExport {
     static func make(snapshot s: ProjectSnapshot, dictionary: LabDictionary) throws -> URL {
         let entries = VariableCatalog.build(fields: s.fields, rules: s.rules, patients: s.patients, values: s.values)
@@ -55,6 +56,7 @@ enum CodebookExport {
 }
 
 /// Template JSON in / out (template library screen and hosted tests).
+@MainActor
 enum TemplateIO {
     static func exportFile(_ t: ProjectTemplate) throws -> URL {
         try ExportService.write(t.json(), name: Exporter.safeFileName(t.displayName(AppLanguage.shared.code)) + ".cohort-template.json")
