@@ -573,7 +573,9 @@ final class Story: Walk {
         }
         goSidebar()
         let cell = app.descendants(matching: .any)["section.\(id)"]
-        if !cell.waitForExistence(timeout: 3) && !isPad {
+        // iPad landscape: the sidebar list is taller than the screen, lower sections (导出 / 评测 / 协作) are not in the
+        // tree until scrolled (run 49124248303: "section sharing" failed on iPad), so scroll on both idioms.
+        if !cell.waitForExistence(timeout: 3) {
             let list = app.collectionViews.firstMatch
             for _ in 0..<8 { list.swipeUp(velocity: .slow); if cell.exists && cell.isHittable { break } }
         }
