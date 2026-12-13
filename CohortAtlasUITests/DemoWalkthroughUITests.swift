@@ -467,6 +467,16 @@ class Walk {
 
     func pause(_ s: TimeInterval) { Thread.sleep(forTimeInterval: s) }
 
+    /// Tap a text field until it has keyboard focus (a tap during a sheet animation can land without focus), then type.
+    func typeInto(_ field: XCUIElement, _ text: String) {
+        for _ in 0..<3 {
+            field.tap()
+            if app.keyboards.firstMatch.waitForExistence(timeout: 3) { field.typeText(text); return }
+            pause(0.8)
+        }
+        fail("no keyboard focus")
+    }
+
     /// iPad + zh-Hans: a swipe over the Pinyin keyboard types letters instead of closing it (run 49120068016).
     /// Use the keyboard's hide key, else Return, else drag in the top of the screen (never over the keyboard).
     func hideKeyboard() {

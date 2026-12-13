@@ -81,11 +81,11 @@ final class Story: Walk {
         pause(short)
         let name = app.textFields["newProject.name"]
         guard name.waitForExistence(timeout: 8) else { fail("project name field"); return }
-        name.tap(); name.typeText(projectName)
+        typeInto(name, projectName)
         let center = app.textFields.matching(NSPredicate(format: "placeholderValue BEGINSWITH %@ OR label BEGINSWITH %@", "中心编码", "中心编码")).firstMatch
-        if center.exists { center.tap(); center.typeText("C01") } else { fail("centre code field") }
+        if center.exists { typeInto(center, "C01") } else { fail("centre code field") }
         let ethics = app.textFields.matching(NSPredicate(format: "placeholderValue == %@ OR label == %@", "伦理批件号", "伦理批件号")).firstMatch
-        if ethics.exists { ethics.tap(); ethics.typeText("SYN-2026-001") }
+        if ethics.exists { typeInto(ethics, "SYN-2026-001") }
         mark("new_project", "新建项目：名称、中心编码 C01、伦理批件号")
         pause(dwell)
         hideKeyboard()

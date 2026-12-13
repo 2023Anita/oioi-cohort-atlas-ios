@@ -1,5 +1,45 @@
 # STATUS — OiOi Cohort Atlas v1 (P0 + P1 + P2 + P3) · 2026-12-13
 
+**b8 = polish + extractor generalisation + guide video (branch polish-b8).** See "b8" below. Internal TestFlight only;
+no App Review, no external testing, no release.
+
+## b8 (2026-12-13) — polish, extractor, guide video
+
+### Polish
+- Confirm before every delete (project, document, model, admission, stay, observation, search, export recipe,
+  template, centre import); plain-language messages for every repository error + generic fallback; accessibility
+  labels (documents + menu); 13 + 1 new strings × 5 languages (tools/build_strings.py --check).
+- Review queue: pending values that have no source document (imported tables, demo data) used to show "nothing to
+  review" while the overview counted them; the queue now says how many and links to 质控 (`review.noSource`).
+- Stat tiles wrap their caption at large text (was "Pflicht- und Bedingungsfelder; codie…" at AX sizes).
+  (`.scrollDismissesKeyboard(.immediately)` on the new-project form was tried in 93a11b9 and removed again: it
+  dismissed the keyboard as soon as the field was focused — story run 49124248303.)
+- ScreenTourUITests (47 screens, iPhone, de dark accessibility-XXXL, run 49120078835) read screen by screen; remaining
+  cosmetic: inline nav title "Neues P…" next to Cancel/Create at AX sizes, long placeholders truncate (system).
+
+### Extractor (rules 2026.12-6; LabDictionary.version unchanged), B8ExtractorTests on invented inputs
+- RowAssembler: 2–4 side-by-side table blocks (was 2), one line per block, blocks in reading order.
+- Header lines printed without colons ("科室 呼吸科  标本类型 胸水  标本编号 …") are metadata, not result rows.
+- Specimen from the report title ("胸水生化检验报告单") → pleural-fluid TP / LDH / glucose map to the fluid twin; serum
+  titles map 血糖 to serum glucose.
+- Unit printed inside the item name ("总蛋白(g/L)", "白细胞计数 WBC (10^9/L)") when there is no unit column.
+- Sampling time: single-digit month/day/hour, slash/dot dates with seconds, more labels (采样日期 / 采集日期 /
+  取样时间 / 抽血时间); analyser time (测定时间) only as fallback.
+- OCR decimal loss (integer far above a two-sided decimal range, value ÷ 10/100 fits): value kept, confidence ≤ 0.5
+  so it is reviewed first (`ParsedLabRow.implausible`).
+- Tuning set (220 docs): App-metric comparisons identical to b7 (no regression).
+- Held-out set (work/eval/heldout-report.md §3.6; changes were informed by its error taxonomy, so "after" is
+  contaminated): text-layer lab rows F1 0.797 → 0.882 (P 0.951 / R 0.823); scan 0.495 → 0.550; photo 0.263 → 0.276.
+  Still weak: 3-column L4 recall 0.41, sampling time 0.665, reference range 0.858.
+
+### Guide video
+- StoryWalkthroughUITests (one continuous curation story, -CA_STORY synthetic files). Run 49120068016 failed: iPad
+  zh-Hans Pinyin keyboard — swiping over it typed letters (fixed: hideKeyboard()); iPhone runner never got
+  accessibility (fixed: warm-up + one reboot retry in demo-video.yml).
+
+### b8 CI / TestFlight
+B8_CI_PLACEHOLDER
+
 **b7 = multi-device hardening + P3 (cohort search, patient timeline, second-centre mapping / 多中心汇总) + no-truncation
 pass + OCR fix-ups.** See "b7" below. No App Review submission, no external testing, no release.
 
@@ -43,7 +83,10 @@ Sa02 → SaO2, "96" misread for "%" and EYMPH → LYMPH (EYMPH96 → LYMPH%), Ja
   other ("synced": false); Multipeer still needs a two-device check.
 
 ### b7 CI / TestFlight
-CI_TF_PLACEHOLDER
+CI run 49114088479 on main@945dedd: strings, core-linux, ios, ios-medgemma, ios-ui (iphone) green; ios-ui (ipad) green
+on re-run (job 151103338231; first attempt hung in hosted tests → b8 adds a 35-min watchdog + retry); ios-nearby
+informational (cancelled). Tag ios-v1.0.0-b7 → TestFlight run 49124004287 → **1.0.0 (7) VALID, internal group,
+IN_BETA_TESTING** (uploaded 2026-12-13 23:15 CST). Not submitted for external testing or review.
 
 ### Known issues (b7)
 - Nearby sync not verified between two real devices (and not between CI simulators).

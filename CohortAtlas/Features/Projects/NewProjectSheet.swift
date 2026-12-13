@@ -63,7 +63,6 @@ struct NewProjectSheet: View {
             }
             .canvas()
             .onAppear { stored = (try? model.repository?.storedTemplates()) ?? [] }
-            .scrollDismissesKeyboard(.immediately)
             .navigationTitle(L("projects.new"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
