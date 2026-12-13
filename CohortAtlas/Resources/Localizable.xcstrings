@@ -28176,6 +28176,41 @@
         }
       }
     },
+    "review.noSource": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld zu prüfende Werte haben kein Quelldokument (z. B. importierte Tabelle). Tippen, um sie in der Qualitätskontrolle zu sehen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld values waiting for review have no source document (for example an imported table). Tap to see them in Quality control."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原本の文書がない確認待ちの値が %lld 件あります（取り込んだ表など）。タップして品質管理で確認します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另有 %lld 项待核对的数值没有原始文档（如导入的表格），点此在“质控”中查看。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另有 %lld 項待核對的數值沒有原始文件（如匯入的表格），點此在「質控」中查看。"
+          }
+        }
+      }
+    },
     "review.observations": {
       "extractionState": "manual",
       "localizations": {

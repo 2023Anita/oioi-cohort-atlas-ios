@@ -30,8 +30,20 @@ struct ReviewQueueView: View {
             let e: Int = obsByDoc[d.id]?.count ?? 0
             return a + b + c + e > 0
         }
+        // Pending values with no source document (imported tables, demo data) have no page to review against;
+        // say so instead of "nothing to review" while the overview counts them (b8).
+        let docIds = Set(docs.map(\.id))
+        let orphanCount: Int = model.pendingLabs.filter { !docIds.contains($0.sourceDocumentId ?? "") }.count
+            + model.pendingEvents.filter { !docIds.contains($0.sourceDocumentId ?? "") }.count
         List(selection: selectionBinding) {
-            if queue.isEmpty {
+            if orphanCount > 0 {
+                Button { model.section = .qc } label: {
+                    Label(LF("review.noSource", orphanCount), systemImage: "tablecells.badge.ellipsis")
+                        .font(Theme.body).foregroundStyle(Theme.textPrimary)
+                }
+                .accessibilityIdentifier("review.noSource")
+            }
+            if queue.isEmpty && orphanCount == 0 {
                 EmptyStateView(symbol: "checkmark.seal", title: L("review.empty.title"), message: L("review.empty.message"))
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)

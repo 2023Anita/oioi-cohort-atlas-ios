@@ -804,6 +804,7 @@
  "review.missedAdded": "已補錄",
  "review.model": "MedGemma",
  "review.modelCorrected": "模型修正",
+ "review.noSource": "另有 %lld 項待核對的數值沒有原始文件（如匯入的表格），點此在「質控」中查看。",
  "review.observations": "觀察記錄",
  "review.reject": "不採用",
  "review.setIndex": "設為索引事件",

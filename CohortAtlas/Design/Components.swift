@@ -75,7 +75,7 @@ struct StatTile: View {
         VStack(alignment: .leading, spacing: 6) {
             Overline(text: label)
             Text(value).font(Theme.mono(.title2, weight: .semibold)).foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.7)
-            if let caption { Text(caption).font(Theme.caption).foregroundStyle(Theme.textSecondary).lineLimit(2) }
+            if let caption { Text(caption).font(Theme.caption).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(padding: 14)

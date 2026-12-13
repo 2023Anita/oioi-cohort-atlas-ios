@@ -38,7 +38,7 @@ jobs:
       matrix:
         kind: [iphone, ipad]
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - name: Skip device not requested
         id: gate
@@ -107,6 +107,13 @@ jobs:
             -clonedSourcePackagesDirPath build/SourcePackages CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee build/logs/build.log | grep -E "error:|BUILD|warning: .*UITests" || true
           grep -q "TEST BUILD SUCCEEDED" build/logs/build.log
+      - name: Warm up the simulator (UI test runner needs accessibility loaded)
+        if: steps.gate.outputs.run == '1'
+        run: |
+          U="${{ steps.sim.outputs.udid }}"
+          xcrun simctl launch "$U" com.apple.Preferences || true
+          sleep 45
+          xcrun simctl terminate "$U" com.apple.Preferences || true
       - name: Record walkthrough
         if: steps.gate.outputs.run == '1'
         run: |
@@ -123,7 +130,28 @@ jobs:
             -destination "id=$UDID" -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
             -resultBundlePath build/demo.xcresult CODE_SIGNING_ALLOWED=NO > build/logs/test.log 2>&1 &
           TP=$!; ( sleep 2700; echo "watchdog: killing test after 45 min" >> build/logs/test.log; kill $TP ) & WD=$!
-          wait $TP; echo "test exit $?" | tee "$OUT/test_exit.txt"; kill $WD 2>/dev/null
+          wait $TP; RC=$?; kill $WD 2>/dev/null
+          if grep -q "AX loaded notification\|failed to initialize for UI testing" build/logs/test.log; then
+            # runner never got accessibility (run 49120068016 iPhone): reboot once and record again
+            echo "runner init failed; rebooting the simulator and retrying once" | tee -a "$OUT/record.log"
+            mv build/logs/test.log build/logs/test_attempt1.log; rm -rf build/demo.xcresult
+            kill -INT $REC; wait $REC
+            xcrun simctl shutdown "$UDID" || true; xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+            xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 \
+              --cellularMode active --cellularBars 4 --wifiBars 3 || true
+            xcrun simctl launch "$UDID" com.apple.Preferences || true; sleep 45; xcrun simctl terminate "$UDID" com.apple.Preferences || true
+            xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$OUT/walkthrough.mov" >> "$OUT/record.log" 2>&1 &
+            REC=$!; sleep 3
+            python3 -c 'import time;print(time.time())' > "$OUT/record_start.txt"
+            TEST_RUNNER_DEMO_OUT="$OUT" TEST_RUNNER_TOUR_LANG="${{ inputs.lang || 'zh-Hans' }}" \
+            xcodebuild test-without-building -project CohortAtlas.xcodeproj -scheme CohortAtlasDemo \
+              -only-testing:"CohortAtlasUITests/${{ inputs.only || 'DemoWalkthroughUITests' }}" \
+              -destination "id=$UDID" -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
+              -resultBundlePath build/demo.xcresult CODE_SIGNING_ALLOWED=NO > build/logs/test.log 2>&1 &
+            TP=$!; ( sleep 2700; echo "watchdog: killing test after 45 min" >> build/logs/test.log; kill $TP ) & WD=$!
+            wait $TP; RC=$?; kill $WD 2>/dev/null
+          fi
+          echo "test exit $RC" | tee "$OUT/test_exit.txt"
           python3 -c 'import time;print(time.time())' > "$OUT/record_end.txt"
           sleep 2
           kill -INT $REC; wait $REC

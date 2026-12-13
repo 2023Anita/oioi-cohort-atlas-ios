@@ -88,7 +88,7 @@ final class Story: Walk {
         if ethics.exists { ethics.tap(); ethics.typeText("SYN-2026-001") }
         mark("new_project", "新建项目：名称、中心编码 C01、伦理批件号")
         pause(dwell)
-        if app.keyboards.count > 0 { app.swipeDown(velocity: .slow); pause(0.5) }
+        hideKeyboard()
         if scrollTo("胸腔积液（合成示例）", maxSwipes: 6), tap("胸腔积液（合成示例）") {
             pause(short)
             mark("template", "选模板：胸腔积液（Wang 评分变量 + 住院 / ICU / 结局变量）")
@@ -397,7 +397,7 @@ final class Story: Walk {
         let name = app.textFields["cohort.name"]
         if name.waitForExistence(timeout: 4), name.isHittable {
             name.tap(); name.typeText("有基线年龄的患者")
-            if app.keyboards.count > 0 { app.swipeDown(velocity: .slow) }
+            hideKeyboard()
         }
         let saveQ = app.buttons["cohort.save"]
         if scrollToElement(saveQ), saveQ.isEnabled { saveQ.tap(); pause(short); mark("cohort_saved", "保存检索，随科室空间同步给同事"); pause(dwell) }

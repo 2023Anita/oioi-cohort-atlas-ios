@@ -262,6 +262,7 @@ T = {
     # review
     "review.empty.title": ("没有待核对的内容", "Nothing to review", "確認待ちはありません", "Nichts zu prüfen"),
     "review.empty.message": ("抽取后的数值会出现在这里，低置信度优先。", "Extracted values appear here, lowest confidence first.", "抽出された値がここに表示されます（信頼度の低い順）。", "Extrahierte Werte erscheinen hier, unsicherste zuerst."),
+    "review.noSource": ("另有 %lld 项待核对的数值没有原始文档（如导入的表格），点此在“质控”中查看。", "%lld values waiting for review have no source document (for example an imported table). Tap to see them in Quality control.", "原本の文書がない確認待ちの値が %lld 件あります（取り込んだ表など）。タップして品質管理で確認します。", "%lld zu prüfende Werte haben kein Quelldokument (z. B. importierte Tabelle). Tippen, um sie in der Qualitätskontrolle zu sehen."),
     "review.items": ("%lld 项", "%lld items", "%lld 件", "%lld Einträge"),
     "review.lowCount": ("%lld 项低置信度", "%lld low confidence", "低信頼度 %lld 件", "%lld unsicher"),
     "review.focus": ("专注核对", "Focus on review", "確認に集中", "Prüfung fokussieren"),

@@ -467,6 +467,23 @@ class Walk {
 
     func pause(_ s: TimeInterval) { Thread.sleep(forTimeInterval: s) }
 
+    /// iPad + zh-Hans: a swipe over the Pinyin keyboard types letters instead of closing it (run 49120068016).
+    /// Use the keyboard's hide key, else Return, else drag in the top of the screen (never over the keyboard).
+    func hideKeyboard() {
+        guard app.keyboards.count > 0 else { return }
+        let keys = app.keyboards.firstMatch.buttons
+        for label in ["Hide keyboard", "隐藏键盘", "关闭键盘", "dismiss"] {
+            let b = keys[label]
+            if b.exists && b.isHittable { b.tap(); pause(0.5); if app.keyboards.count == 0 { return } }
+        }
+        app.typeText("\n"); pause(0.5)
+        if app.keyboards.count > 0 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+            pause(0.5)
+        }
+    }
+
     /// Horizontal position of the column being scrolled (iPad landscape: 0.38 = list column, 0.78 = detail).
     var column: CGFloat = 0.5
 
