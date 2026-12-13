@@ -7,6 +7,7 @@
 import XCTest
 import SwiftUI
 @testable import CohortAtlas
+import CohortCore
 
 @MainActor
 final class TruncationLayoutTests: XCTestCase {
