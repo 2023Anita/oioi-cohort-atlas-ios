@@ -220,10 +220,11 @@ public enum LLMExtraction {
         This is research data curation, not diagnosis.
         """
         var spec = ""
-        for f in fields {
+        for f in fields where !f.isDeprecated {
             spec += "- \(f.key) (\(f.type.rawValue)\(f.unit.isEmpty ? "" : ", unit \(f.unit)")): \(f.label)"
             if let codes = f.codingTable?.codes, !codes.isEmpty { spec += " — codes: " + codes.map(\.code).joined(separator: " | ") }
             if !f.condition.isEmpty { spec += " — \(f.condition)" }
+            if !f.extractionHint.isEmpty { spec += " — hint: \(f.extractionHint)" }
             spec += "\n"
         }
         var doc = ""

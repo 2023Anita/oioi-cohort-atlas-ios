@@ -46,6 +46,10 @@ ENUMS = {
     "dateShift": ["applyOnImport", "alreadyShifted"],
     "qc.fact": ["lab", "event", "document", "observation"],
     "model.error": ["memory", "entitlement", "modelFile", "runtime", "terminatedDuringLoad", "other"],
+    "synonymKind": ["labItem", "unit", "drug"],
+    "synonymSource": ["builtIn", "user", "learned"],
+    "field.history": ["created", "edited", "deprecated", "restored", "imported", "baseline"],
+    "field.change": ["key", "labels", "type", "unit", "codes", "range", "definition", "hint", "requirement", "group", "source", "instances", "status"],
 }
 DYNAMIC = [f"{p}.{v}" for p, vs in ENUMS.items() for v in vs]
 DYNAMIC += [f"shape.{s}.help" for s in ENUMS["shape"]]

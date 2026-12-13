@@ -12,6 +12,9 @@ struct NewProjectSheet: View {
     @State private var center = ""
     @State private var ethics = ""
     @State private var template: Template = .wang
+    /// A library template (bundled or saved on this device) chosen instead of one of the three starting points.
+    @State private var libraryId: String?
+    @State private var stored: [ProjectTemplate] = []
     @State private var shiftPolicy: DateShiftPolicy = .applyOnImport
 
     enum Template: String, CaseIterable, Identifiable {
@@ -32,15 +35,19 @@ struct NewProjectSheet: View {
                     Text(L("project.ethicsFooter")).font(Theme.caption)
                 }
                 Section {
-                    Picker(L("project.template"), selection: $template) {
-                        ForEach(Template.allCases) { t in Text(L("project.template.\(t.rawValue)")).tag(t) }
+                    Picker(L("project.template"), selection: Binding(get: { libraryId ?? template.rawValue }, set: { v in
+                        if let t = Template(rawValue: v) { template = t; libraryId = nil } else { libraryId = v }
+                    })) {
+                        ForEach(Template.allCases) { t in Text(L("project.template.\(t.rawValue)")).tag(t.rawValue) }
+                        ForEach(library) { t in Text(t.displayName(AppLanguage.shared.code)).tag(t.id) }
                     }
                     .pickerStyle(.inline)
                     .labelsHidden()
                 } header: {
                     Text(L("project.template"))
                 } footer: {
-                    Text(L("project.template.\(template.rawValue).footer")).font(Theme.caption)
+                    Text(libraryId.flatMap { id in library.first { $0.id == id }?.displaySummary(AppLanguage.shared.code) }
+                         ?? L("project.template.\(template.rawValue).footer")).font(Theme.caption)
                 }
                 Section {
                     Picker(L("project.dateShift"), selection: $shiftPolicy) {
@@ -55,6 +62,7 @@ struct NewProjectSheet: View {
                 }
             }
             .canvas()
+            .onAppear { stored = (try? model.repository?.storedTemplates()) ?? [] }
             .navigationTitle(L("projects.new"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -66,7 +74,23 @@ struct NewProjectSheet: View {
         }
     }
 
+    private var library: [ProjectTemplate] { TemplateLibrary.builtIn + stored }
+
     private func create() {
+        if let id = libraryId, let t = library.first(where: { $0.id == id }) {
+            let p = Project(name: name.trimmingCharacters(in: .whitespaces), ethicsApprovalRef: ethics,
+                            centerCode: center.trimmingCharacters(in: .whitespaces).uppercased(), templateKey: t.id,
+                            dateShiftPolicy: shiftPolicy)
+            let inst = t.instantiate(projectId: p.id)
+            model.perform({ repo in
+                try repo.createProject(p, fields: inst.fields, rules: inst.rules, qc: inst.qc, actor: model.reviewer)
+                for e in t.synonyms { try? repo.saveSynonym(SynonymEntry(kind: e.kind, term: e.term, target: e.target, note: e.note)) }
+            }, toast: L("project.created"))
+            model.select(p.id)
+            model.section = .overview
+            dismiss()
+            return
+        }
         let p = Project(name: name.trimmingCharacters(in: .whitespaces), ethicsApprovalRef: ethics,
                         centerCode: center.trimmingCharacters(in: .whitespaces).uppercased(),
                         templateKey: template == .wang ? StudyTemplates.pleuralWangKey : template == .supplement ? "pleural_supplement_v1" : nil,

@@ -259,6 +259,7 @@ public struct LabReportParser: Sendable {
     }
 
     func looksLikeUnit(_ tok: String) -> Bool {
+        if dictionary.synonymTable.unit(tok) != nil { return true }
         let u = Units.normalize(tok)
         if u == "%" || u == "°C" || u == "°F" { return true }
         if u.contains("/") { return u.range(of: #"^[0-9^*]*[A-Za-zμ%°/^0-9.×*]+$"#, options: .regularExpression) != nil }
@@ -319,7 +320,7 @@ public struct LabReportParser: Sendable {
         }
         // Unit (with a qualifier printed as its own word: "mg/L FEU", "SFCs/2.5×10^5 PBMC").
         if let u = rest.first, looksLikeUnit(u) {
-            unit = Units.normalize(u); rest.removeFirst()
+            unit = dictionary.canonicalUnit(u); rest.removeFirst()
             if let q = rest.first, Self.unitQualifiers.contains(q.uppercased()) { unit += " " + q; rest.removeFirst() }
         }
         // Flag after unit (some layouts).
@@ -339,7 +340,7 @@ public struct LabReportParser: Sendable {
         }
         // Unit printed after the range ("0-5 ng/mL").
         if unit.isEmpty, let u = rest.first, looksLikeUnit(u) {
-            unit = Units.normalize(u); rest.removeFirst()
+            unit = dictionary.canonicalUnit(u); rest.removeFirst()
             if let q = rest.first, Self.unitQualifiers.contains(q.uppercased()) { unit += " " + q; rest.removeFirst() }
         }
         _ = joined

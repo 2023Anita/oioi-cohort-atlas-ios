@@ -10,13 +10,20 @@ struct FieldCatalogView: View {
     @Binding var detail: DetailSelection?
     @State private var query = ""
     @State private var showDictionary = false
+    @State private var newField: FieldDefinition?
+    @State private var showTemplates = false
+    @State private var showSynonyms = false
+    @State private var codebookURL: URL?
 
     var body: some View {
         let stats = Dictionary(uniqueKeysWithValues: model.missingStats.map { ($0.fieldKey, $0) })
-        let fields = (model.snapshot?.fields ?? []).filter {
+        let all = (model.snapshot?.fields ?? []).filter {
             query.isEmpty || $0.label.localizedCaseInsensitiveContains(query) || $0.key.localizedCaseInsensitiveContains(query)
                 || $0.displayId.localizedCaseInsensitiveContains(query) || $0.labelEn.localizedCaseInsensitiveContains(query)
+                || $0.displayLabel.localizedCaseInsensitiveContains(query)
         }
+        let fields = all.filter { !$0.isDeprecated }
+        let deprecated = all.filter(\.isDeprecated)
         List(selection: Binding<String?>(get: { if case .field(let k) = detail { k } else { nil } }, set: { detail = $0.map(DetailSelection.field) })) {
             ForEach(groupFields(fields)) { g in
                 let group = g.name, fs = g.fields
@@ -42,18 +49,67 @@ struct FieldCatalogView: View {
                     }
                 }
             }
+            if !deprecated.isEmpty {
+                Section(L("fields.deprecatedSection")) {
+                    ForEach(deprecated) { f in
+                        HStack(spacing: 12) {
+                            Text(f.displayId).font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary).frame(width: 52, alignment: .leading)
+                            Text(f.displayLabel).font(Theme.body).foregroundStyle(Theme.textSecondary).lineLimit(2)
+                            Spacer()
+                            Pill(text: L("field.deprecated"), tint: Theme.caution)
+                        }
+                        .tag(f.key)
+                    }
+                }
+            }
+            if let url = codebookURL {
+                Section {
+                    ShareLink(item: url) { Label(LF("export.share", url.lastPathComponent), systemImage: "square.and.arrow.up") }
+                } footer: {
+                    Text(L("catalog.export.footer")).font(Theme.caption)
+                }
+            }
         }
         .listStyle(.insetGrouped)
         .searchable(text: $query, prompt: L("fields.search"))
         .navigationTitle(L("section.fields"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button { showDictionary = true } label: { Image(systemName: "square.and.arrow.down") }
-                    .accessibilityLabel(L("workflow.dictionary"))
+                Menu {
+                    Button(L("field.new"), systemImage: "plus") { startNewField() }
+                    Button(L("templates.title"), systemImage: "square.stack.3d.up") { showTemplates = true }
+                    Button(L("synonyms.title"), systemImage: "character.book.closed") { showSynonyms = true }
+                    Button(L("catalog.exportCodebook"), systemImage: "doc.richtext") { exportCodebook() }
+                    Button(L("workflow.dictionary"), systemImage: "square.and.arrow.down") { showDictionary = true }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .accessibilityLabel(L("fields.actions"))
             }
         }
         .sheet(isPresented: $showDictionary) { DictionaryImportView().appLanguage() }
-        .overlay { if fields.isEmpty { EmptyStateView(symbol: "list.bullet.rectangle", title: L("fields.empty.title"), message: L("fields.empty.message")) } }
+        .sheet(item: $newField) { f in FieldEditorView(field: f, isNew: true).appLanguage() }
+        .sheet(isPresented: $showTemplates) { TemplateLibraryView().appLanguage() }
+        .sheet(isPresented: $showSynonyms) { NavigationStack { SynonymListView() }.appLanguage() }
+        .overlay { if fields.isEmpty && deprecated.isEmpty { EmptyStateView(symbol: "list.bullet.rectangle", title: L("fields.empty.title"), message: L("fields.empty.message")) } }
+    }
+
+    private func startNewField() {
+        guard let s = model.snapshot else { return }
+        let next = (s.fields.map(\.fieldNumber).max() ?? 1000) + 1
+        newField = FieldDefinition(projectId: s.project.id, key: "", fieldNumber: next, label: "", type: .number)
+    }
+
+    /// Variable catalog as a Codebook: codebook.md (one page per field) + codebook.csv, zipped for the share sheet.
+    private func exportCodebook() {
+        guard let s = model.snapshot else { return }
+        let entries = VariableCatalog.build(fields: s.fields, rules: s.rules, patients: s.patients, values: s.values)
+        let base = Exporter.safeFileName(s.project.name) + "_codebook_" + DayMath.iso(Date(), time: false)
+        let files = [
+            ZipEntry(name: base + "/codebook.md", data: Data(VariableCatalog.markdown(entries, projectName: s.project.name, dictionary: model.labDictionary).utf8)),
+            ZipEntry(name: base + "/codebook.csv", data: Data(VariableCatalog.csv(entries, dictionary: model.labDictionary).utf8)),
+        ]
+        do { codebookURL = try ExportService.write(Zip.write(files), name: base + ".zip") } catch { model.errorMessage = error.localizedDescription }
     }
 
 }
@@ -62,6 +118,11 @@ struct FieldDetailView: View {
     @Environment(AppModel.self) private var model
     let fieldKey: String
     @State private var editingRule: DerivationRule?
+    @State private var editing: FieldDefinition?
+    @State private var deprecating = false
+    @State private var deprecationNote = ""
+    @State private var confirmDelete = false
+    @State private var revisions: [FieldRevision] = []
 
     var body: some View {
         if let f = model.field(fieldKey), let s = model.snapshot {
@@ -73,11 +134,26 @@ struct FieldDetailView: View {
                         Text(f.displayId).font(Theme.mono(.caption, weight: .semibold)).foregroundStyle(Theme.accent)
                         Text(f.displayLabel).font(Theme.title).foregroundStyle(Theme.textPrimary)
                         if !f.definition.isEmpty { Text(f.definition).font(Theme.body).foregroundStyle(Theme.textSecondary) }
+                        if f.isDeprecated {
+                            HStack(spacing: 6) {
+                                Pill(text: L("field.deprecated"), tint: Theme.caution)
+                                if let r = f.replacedByKey { Text(LF("field.replacedBy", r)).font(Theme.caption).foregroundStyle(Theme.textSecondary) }
+                            }
+                            if !f.deprecationNote.isEmpty { Text(f.deprecationNote).font(Theme.caption).foregroundStyle(Theme.textSecondary) }
+                        }
                     }
                     .padding(.vertical, 4)
                 }
+                Section(L("field.labels")) {
+                    ForEach(AppLanguages.all, id: \.self) { lang in
+                        KeyValueRow(key: AppLanguages.nativeNames[lang] ?? lang, value: labelText(f, lang))
+                    }
+                    if !f.extractionHint.isEmpty { KeyValueRow(key: L("field.hint"), value: f.extractionHint) }
+                }
                 Section(L("field.properties")) {
                     KeyValueRow(key: L("field.key"), value: f.key, mono: true)
+                    KeyValueRow(key: L("field.revision"), value: "r\(f.revision)", mono: true)
+                    KeyValueRow(key: L("field.instances"), value: f.repeated ? L("field.instances.repeated") : L("field.instances.single"))
                     KeyValueRow(key: L("field.type"), value: L("fieldType.\(f.type.rawValue)"))
                     if !f.unit.isEmpty { KeyValueRow(key: L("field.unit"), value: f.unit) }
                     KeyValueRow(key: L("field.requirement"), value: L("requirement.\(f.requirement.rawValue)"))
@@ -123,6 +199,14 @@ struct FieldDetailView: View {
                             Meter(fraction: 1 - st.missingRate)
                         }
                         .padding(.vertical, 4)
+                        let cov = coverage(f)
+                        KeyValueRow(key: L("field.coverage.values"), value: "\(cov.values)", mono: true)
+                        ForEach(cov.patientsByInstance.keys.sorted(), id: \.self) { i in
+                            KeyValueRow(key: LF("field.coverage.instance", i), value: "\(cov.patientsByInstance[i] ?? 0)/\(cov.patients)", mono: true)
+                        }
+                        if let lo = cov.min, let hi = cov.max {
+                            KeyValueRow(key: L("field.coverage.observed"), value: "\(Num.text(lo)) · \(cov.median.map(Num.text) ?? "—") · \(Num.text(hi))", mono: true)
+                        }
                         if !st.patientsLacking.isEmpty {
                             DisclosureGroup(LF("field.lacking", st.patientsLacking.count)) {
                                 ForEach(st.patientsLacking.prefix(200), id: \.self) { pid in
@@ -152,11 +236,70 @@ struct FieldDetailView: View {
                         }
                     }
                 }
+                Section {
+                    if revisions.isEmpty {
+                        Text(L("field.history.empty")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                    }
+                    ForEach(Array(revisions.enumerated()), id: \.element.id) { i, rev in
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Text("r\(rev.revision)").font(Theme.mono(.caption, weight: .semibold))
+                                Text(historyNote(rev.note)).font(Theme.caption)
+                                Spacer()
+                                Text(DayMath.iso(rev.at)).font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary)
+                            }
+                            let changes = changeList(rev, previous: i + 1 < revisions.count ? revisions[i + 1] : nil)
+                            if !changes.isEmpty { Text(changes).font(Theme.caption).foregroundStyle(Theme.textSecondary) }
+                            Text(rev.actor).font(Theme.caption).foregroundStyle(Theme.textTertiary)
+                        }
+                    }
+                } header: {
+                    Text(L("field.history"))
+                }
+                Section {
+                    Button(L("field.edit"), systemImage: "pencil") { editing = f }
+                    if f.isDeprecated {
+                        Button(L("field.restore"), systemImage: "arrow.uturn.backward") {
+                            model.perform({ try $0.restoreField(projectId: f.projectId, key: f.key, actor: model.reviewer) }, toast: L("field.restored"))
+                            loadRevisions(f)
+                        }
+                    } else {
+                        Button(L("field.deprecate"), systemImage: "archivebox") { deprecationNote = ""; deprecating = true }
+                    }
+                    if !hasData(f) {
+                        Button(L("field.delete"), systemImage: "trash", role: .destructive) { confirmDelete = true }
+                    }
+                } footer: {
+                    Text(hasData(f) ? L("field.delete.hasData") : L("field.delete.footer")).font(Theme.caption)
+                }
             }
             .listStyle(.insetGrouped)
             .canvas()
             .navigationTitle(f.displayId)
             .navigationDestination(for: DetailSelection.self) { sel in DetailRouter(selection: sel) }
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) { Button(L("field.edit")) { editing = f } }
+            }
+            .task(id: "\(f.id)|\(f.revision)") { loadRevisions(f) }
+            .sheet(item: $editing, onDismiss: { loadRevisions(f) }) { e in FieldEditorView(field: e, isNew: false).appLanguage() }
+            .alert(L("field.deprecate"), isPresented: $deprecating) {
+                TextField(L("field.deprecate.note"), text: $deprecationNote)
+                Button(L("common.cancel"), role: .cancel) {}
+                Button(L("field.deprecate")) {
+                    model.perform({ try $0.deprecateField(projectId: f.projectId, key: f.key, note: deprecationNote, replacedBy: nil, actor: model.reviewer) },
+                                  toast: L("field.deprecated.toast"))
+                    loadRevisions(f)
+                }
+            } message: {
+                Text(L("field.deprecate.message"))
+            }
+            .confirmationDialog(L("field.delete"), isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button(L("common.delete"), role: .destructive) {
+                    model.perform({ try $0.deleteField(projectId: f.projectId, key: f.key, actor: model.reviewer) }, toast: L("field.deleted"))
+                }
+            } message: {
+                Text(L("field.delete.confirm"))
+            }
             .sheet(item: $editingRule) { r in RuleEditor(rule: r).appLanguage().presentationDetents([.medium, .large]) }
         } else {
             EmptyStateView(symbol: "list.bullet.rectangle", title: L("detail.empty.title"), message: "")
@@ -165,6 +308,37 @@ struct FieldDetailView: View {
 
     private func count(_ key: String, _ code: String) -> Int {
         model.snapshot?.values.filter { $0.fieldKey == key && $0.value == code }.count ?? 0
+    }
+
+    private func coverage(_ f: FieldDefinition) -> FieldCoverage {
+        let s = model.snapshot
+        return VariableCatalog.build(fields: [f], rules: s?.rules ?? [], patients: s?.patients ?? [], values: s?.values ?? []).first!.coverage
+    }
+
+    private func hasData(_ f: FieldDefinition) -> Bool {
+        (try? model.repository?.fieldHasData(projectId: f.projectId, key: f.key)) ?? true
+    }
+
+    private func loadRevisions(_ f: FieldDefinition) {
+        revisions = (try? model.repository?.fieldRevisions(projectId: f.projectId, fieldId: f.id)) ?? []
+    }
+
+    private func labelText(_ f: FieldDefinition, _ lang: String) -> String {
+        switch lang {
+        case "zh-Hans": return f.label
+        case "en": return f.labelEn.isEmpty ? "—" : f.labelEn
+        default: return (f.labels[lang] ?? "").isEmpty ? "—" : f.labels[lang]!
+        }
+    }
+
+    private func historyNote(_ note: String) -> String {
+        ["created", "edited", "deprecated", "restored", "imported", "baseline"].contains(note) ? L("field.history.\(note)") : note
+    }
+
+    /// "单位、编码表" — which parts changed against the previous revision.
+    private func changeList(_ rev: FieldRevision, previous: FieldRevision?) -> String {
+        guard let p = previous?.field, let c = rev.field else { return "" }
+        return FieldRevision.changes(from: p, to: c).map { L("field.change.\($0)") }.joined(separator: L("list.separator"))
     }
 }
 

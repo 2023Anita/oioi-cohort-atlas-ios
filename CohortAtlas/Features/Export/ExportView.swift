@@ -26,7 +26,7 @@ struct ExportView: View {
     @State private var cutoffHours = 24
 
     var body: some View {
-        let fields = model.snapshot?.fields ?? []
+        let fields = (model.snapshot?.fields ?? []).filter { !$0.isDeprecated }   // deprecated variables stay out of new exports
         let latest = model.snapshot?.versions.first
         Form {
             if !recipes.isEmpty {

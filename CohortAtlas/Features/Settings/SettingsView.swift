@@ -56,6 +56,11 @@ struct SettingsView: View {
                     }
                 }
                 modelSection
+                Section {
+                    NavigationLink { SynonymListView() } label: { Label(L("synonyms.title"), systemImage: "character.book.closed") }
+                } footer: {
+                    Text(L("synonyms.settings.footer")).font(Theme.caption)
+                }
                 Section(L("settings.demo")) {
                     Button(L("settings.demo.install")) {
                         model.perform({ try $0.installDemo(actor: model.reviewer) }, toast: L("demo.installed"))

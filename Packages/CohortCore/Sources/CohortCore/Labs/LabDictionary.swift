@@ -10,6 +10,8 @@ import Foundation
 public struct LabDictionary: Sendable {
     public private(set) var items: [LabItem]
     private var index: [String: Int] = [:]
+    /// Unit and drug synonyms (and the item synonyms already folded into `items`), see `SynonymTable`.
+    public internal(set) var synonymTable = SynonymTable(entries: [])
 
     public init(items: [LabItem]) {
         self.items = items
@@ -17,9 +19,12 @@ public struct LabDictionary: Sendable {
     }
 
     /// Version of the built-in dictionary (recorded in frozen dataset versions).
-    public static let version = "2026.12-3"
+    public static let version = "2026.12-4"
 
-    public static let builtIn = LabDictionary(items: LabDictionary.builtInItems + LabDictionary.builtInObservationItems)
+    /// Built-in items plus the bundled synonym table (P1).
+    public static let builtIn = LabDictionary.builtInWithoutSynonymTable.applying(.builtIn)
+    /// Built-in items only — what b4 matched with (used to show what the synonym table adds).
+    public static let builtInWithoutSynonymTable = LabDictionary(items: LabDictionary.builtInItems + LabDictionary.builtInObservationItems)
 
     /// Items whose values are lab results / observations; deprecated items are left out of pickers.
     public var labItems: [LabItem] { items.filter { $0.domain.isLab && $0.deprecatedBy == nil } }
@@ -83,11 +88,26 @@ public struct LabDictionary: Sendable {
             for s in [item.abbreviation, item.nameZh] + item.synonyms {
                 let sk = TextNorm.key(s)
                 guard sk.count >= 3 || (sk.unicodeScalars.first.map { $0.value > 0x2E80 } ?? false && sk.count >= 2) else { continue }
-                if k.contains(sk), sk.count > (best?.1 ?? 0) { best = (item, sk.count) }
+                guard k.contains(sk), sk.count > (best?.1 ?? 0) else { continue }
+                // A Latin abbreviation must end its word: "ALT" is not inside "Rivalta" (李凡他试验).
+                if sk.unicodeScalars.allSatisfy({ $0.isASCII }), !Self.endsWord(sk, in: k) { continue }
+                best = (item, sk.count)
             }
         }
         if let (it, _) = best, let p = prefer(it.id) { return (p, 0.75) }
         return nil
+    }
+
+    /// Some occurrence of `part` in `text` is not followed by another Latin letter.
+    static func endsWord(_ part: String, in text: String) -> Bool {
+        var start = text.startIndex
+        while let r = text.range(of: part, range: start..<text.endIndex) {
+            guard r.upperBound < text.endIndex else { return true }
+            let next = text[r.upperBound]
+            if !(next.isASCII && next.isLetter) { return true }
+            start = text.index(after: r.lowerBound)
+        }
+        return false
     }
 
     // MARK: built-ins
@@ -158,6 +178,13 @@ public struct LabDictionary: Sendable {
         LabItem(id: 900042, name: "C-reactive protein", nameZh: "C反应蛋白", abbreviation: "CRP",
                 synonyms: ["C-反应蛋白", "超敏C反应蛋白", "hs-CRP"], loinc: "1988-5", unit: "mg/L", specimen: .serum,
                 category: "inflammation", plausibleLow: 0, plausibleHigh: 1_000, mimicItemId: 50889, mappingSource: "mimic-code d_labitems_to_loinc.csv"),
+        // Liver enzymes (P1; the bundled synonym table maps 谷丙转氨酶 / 谷草转氨酶 etc. to these)
+        LabItem(id: 900060, name: "Alanine aminotransferase", nameZh: "丙氨酸氨基转移酶", abbreviation: "ALT",
+                synonyms: ["ALT", "丙氨酸氨基转移酶(ALT)", "丙氨酸氨基转移酶（ALT）"], loinc: "1742-6", unit: "U/L", specimen: .serum,
+                category: "chemistry", plausibleLow: 0, plausibleHigh: 20_000),
+        LabItem(id: 900061, name: "Aspartate aminotransferase", nameZh: "天门冬氨酸氨基转移酶", abbreviation: "AST",
+                synonyms: ["AST", "天门冬氨酸氨基转移酶(AST)", "天门冬氨酸氨基转移酶（AST）"], loinc: "1920-8", unit: "U/L", specimen: .serum,
+                category: "chemistry", plausibleLow: 0, plausibleHigh: 20_000),
         // Blood gas
         LabItem(id: 900050, name: "Arterial oxygen saturation", nameZh: "动脉血氧饱和度", abbreviation: "SaO2",
                 synonyms: ["血氧饱和度 SaO2", "血氧饱和度(SaO2)", "SaO2", "动脉血氧饱和度(SaO2)", "氧饱和度 SO2"], loinc: "2708-6",

@@ -135,9 +135,15 @@ public enum ModelFacts {
                 let date = str(item["date"]).flatMap(DayMath.parse)
                 var detail: [String: String] = [:]
                 for k in ["dose", "route", "frequency"] { if let v = str(item[k]) { detail[k] = v } }
+                // Drugs: brand / salt names map to the generic name (synonym table); the printed name is kept.
+                var name = text
+                if kind == .medication {
+                    let generic = dictionary.canonicalDrug(text)
+                    if TextNorm.key(generic) != TextNorm.key(text) { detail["printedName"] = text; name = generic }
+                }
                 if !evidence.isEmpty { detail["evidence"] = String(evidence.prefix(120)) }
                 let page = line?.page ?? (item["page"] as? NSNumber)?.intValue
-                result.events.append(ClinicalEvent(patientId: patientId, kind: kind, rawText: line?.text ?? text, name: text, startAt: date,
+                result.events.append(ClinicalEvent(patientId: patientId, kind: kind, rawText: line?.text ?? text, name: name, startAt: date,
                                                    detail: detail, sourceDocumentId: documentId, sourcePage: page, method: .model,
                                                    confidence: (conf * 100).rounded() / 100, reviewStatus: .pending,
                                                    startPrecision: date == nil ? nil : (str(item["date"])!.contains(":") ? .minute : .day),
@@ -151,7 +157,7 @@ public enum ModelFacts {
             guard l.reviewStatus == .pending, l.method != .manual else { result.dropped += 1; continue }
             let parsed = ResultValueParser.parse(raw)
             guard parsed.kind != .text || !parsed.valueText.isEmpty else { result.dropped += 1; continue }
-            let unit = str(item["unit"]).map(Units.normalize) ?? l.unit
+            let unit = str(item["unit"]).map(dictionary.canonicalUnit) ?? l.unit
             var itemId = l.itemId
             if let name = str(item["item"]), let m = dictionary.match(name, specimenHint: l.specimen) { itemId = m.item.id }
             let changed = parsed.value != l.value || parsed.comparator != l.comparator || parsed.kind != l.valueKind

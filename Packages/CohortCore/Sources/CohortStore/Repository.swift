@@ -60,6 +60,14 @@ public enum RepositoryError: Error, Equatable {
     case invalidStayTimes
     case patientNotFound
     case documentNotFound
+    /// A field that holds values, a rule or a frozen release cannot be deleted — deprecate it instead.
+    case fieldHasData
+    /// Field key is empty, not a valid variable name, or already used in the project.
+    case invalidFieldKey
+    case duplicateFieldKey
+    case fieldNotFound
+    /// Synonym term or target is empty, or the target item does not exist.
+    case invalidSynonym
 }
 
 /// Counts after placing facts in admissions and ward stays.
@@ -89,7 +97,11 @@ public final class CohortRepository: Sendable {
     public func createProject(_ p: Project, fields: [FieldDefinition] = [], rules: [DerivationRule] = [], qc: QCConfig = QCConfig(), actor: String) throws -> Project {
         try writer.write { db in
             try p.insert(db)
-            for f in fields { var f = f; f.projectId = p.id; try f.insert(db) }
+            for f in fields {
+                var f = f; f.projectId = p.id; f.revision = max(1, f.revision)
+                try f.insert(db)
+                try FieldRevision(field: f, actor: actor, note: "created").insert(db)
+            }
             for r in rules { var r = r; r.projectId = p.id; try r.insert(db) }
             try ProjectSettings(projectId: p.id, qc: qc).insert(db)
             try AuditEntry(projectId: p.id, actor: actor, action: .create, entity: "project", entityId: p.id, newValue: p.name).insert(db)
@@ -150,7 +162,10 @@ public final class CohortRepository: Sendable {
                     let before = "\(old.label)|\(old.type.rawValue)|\(old.codingTable?.codes.map(\.code) ?? [])"
                     old.label = f.label; old.type = f.type; old.unit = f.unit; old.codingTable = f.codingTable
                     old.requirement = f.requirement; old.condition = f.condition; old.group = f.group
+                    let changed = old.definitionFingerprint != existing.first(where: { $0.key == f.key })!.definitionFingerprint
+                    if changed { old.revision += 1 }
                     try old.update(db)
+                    if changed { try FieldRevision(field: old, actor: actor, note: "imported").insert(db) }
                     try AuditEntry(projectId: projectId, actor: actor, action: .update, entity: "field", entityId: old.key,
                                    oldValue: before, newValue: "\(f.label)|\(f.type.rawValue)|\(f.codingTable?.codes.map(\.code) ?? [])").insert(db)
                     updated += 1
@@ -159,6 +174,7 @@ public final class CohortRepository: Sendable {
                     else { nextNumber = max(nextNumber, f.fieldNumber + 1) }
                     f.sortOrder = nextOrder; nextOrder += 1
                     try f.insert(db)
+                    try FieldRevision(field: f, actor: actor, note: "imported").insert(db)
                     added += 1
                 }
             }
@@ -168,17 +184,182 @@ public final class CohortRepository: Sendable {
         }
     }
 
-    public func saveField(_ f: FieldDefinition, actor: String) throws {
+    /// Save an edited (or new) field. The Field ID never changes; a changed definition bumps `revision` and keeps
+    /// the old one in the field history. The key can be renamed only while nothing refers to it (no values, no
+    /// rule, no frozen release); values and rules are never re-keyed silently.
+    @discardableResult
+    public func saveField(_ f: FieldDefinition, actor: String, note: String = "") throws -> FieldDefinition {
         try writer.write { db in
+            var f = f
             let old = try FieldDefinition.fetchOne(db, key: f.id)
-            if let o = old, o.key != f.key,
-               try DatasetVersion.filter(Column("projectId") == f.projectId).fetchCount(db) > 0 {
-                throw RepositoryError.frozenFieldRename
+            guard FieldDictionaryLoader.sanitizeKey(f.key) == f.key, !f.key.isEmpty else { throw RepositoryError.invalidFieldKey }
+            if try FieldDefinition.filter(Column("projectId") == f.projectId && Column("key") == f.key && Column("id") != f.id).fetchCount(db) > 0 {
+                throw RepositoryError.duplicateFieldKey
+            }
+            if let o = old, o.key != f.key {
+                if try DatasetVersion.filter(Column("projectId") == f.projectId).fetchCount(db) > 0 { throw RepositoryError.frozenFieldRename }
+                if try Self.fieldInUse(o, db) { throw RepositoryError.fieldHasData }
+            }
+            if let o = old {
+                f.fieldNumber = o.fieldNumber
+                f.revision = o.definitionFingerprint != f.definitionFingerprint || o.isDeprecated != f.isDeprecated ? o.revision + 1 : o.revision
+            } else {
+                let existing = try FieldDefinition.filter(Column("projectId") == f.projectId).fetchAll(db)
+                if f.fieldNumber <= 0 || existing.contains(where: { $0.fieldNumber == f.fieldNumber }) {
+                    f.fieldNumber = (existing.map(\.fieldNumber).max() ?? 1000) + 1
+                }
+                if f.sortOrder == 0 { f.sortOrder = (existing.map(\.sortOrder).max() ?? 0) + 1 }
+                f.revision = 1
             }
             try f.save(db)
+            if old == nil || f.revision != old!.revision {
+                try FieldRevision(field: f, actor: actor, note: note.isEmpty ? (old == nil ? "created" : "edited") : note).insert(db)
+            }
             try AuditEntry(projectId: f.projectId, actor: actor, action: old == nil ? .create : .update, entity: "field",
-                           entityId: f.key, oldValue: old?.label ?? "", newValue: f.label).insert(db)
+                           entityId: f.key, oldValue: old.map { "\($0.label) r\($0.revision)" } ?? "", newValue: "\(f.label) r\(f.revision)").insert(db)
+            return f
         }
+    }
+
+    static func fieldInUse(_ f: FieldDefinition, _ db: Database) throws -> Bool {
+        if try FieldValue.filter(Column("projectId") == f.projectId && Column("fieldKey") == f.key).fetchCount(db) > 0 { return true }
+        if try DerivationRule.filter(Column("projectId") == f.projectId && Column("targetFieldKey") == f.key).fetchCount(db) > 0 { return true }
+        let frozen = try DatasetVersion.filter(Column("projectId") == f.projectId).fetchAll(db)
+        return frozen.contains { v in v.snapshotCSV.contains(",\(f.key),") }
+    }
+
+    /// True when the field holds values, has a rule or is in a frozen release (then it can only be deprecated).
+    public func fieldHasData(projectId: String, key: String) throws -> Bool {
+        try writer.read { db in
+            guard let f = try FieldDefinition.filter(Column("projectId") == projectId && Column("key") == key).fetchOne(db) else { return false }
+            return try Self.fieldInUse(f, db)
+        }
+    }
+
+    /// Deprecate a field (kept with its Field ID, values and history; hidden from new exports and the missing dashboard).
+    public func deprecateField(projectId: String, key: String, note: String, replacedBy: String?, actor: String) throws {
+        var f = try field(projectId: projectId, key: key)
+        f.deprecatedAt = Date(); f.deprecationNote = note; f.replacedByKey = replacedBy.flatMap { $0.isEmpty ? nil : $0 }
+        try saveField(f, actor: actor, note: "deprecated")
+    }
+
+    public func restoreField(projectId: String, key: String, actor: String) throws {
+        var f = try field(projectId: projectId, key: key)
+        f.deprecatedAt = nil; f.deprecationNote = ""; f.replacedByKey = nil
+        try saveField(f, actor: actor, note: "restored")
+    }
+
+    /// Delete a field that never held data. Throws `fieldHasData` otherwise (deprecate instead).
+    public func deleteField(projectId: String, key: String, actor: String) throws {
+        try writer.write { db in
+            guard let f = try FieldDefinition.filter(Column("projectId") == projectId && Column("key") == key).fetchOne(db) else {
+                throw RepositoryError.fieldNotFound
+            }
+            if try Self.fieldInUse(f, db) { throw RepositoryError.fieldHasData }
+            _ = try FieldDefinition.deleteOne(db, key: f.id)
+            _ = try FieldRevision.filter(Column("fieldId") == f.id).deleteAll(db)
+            try AuditEntry(projectId: projectId, actor: actor, action: .delete, entity: "field", entityId: f.key, oldValue: f.label).insert(db)
+        }
+    }
+
+    public func field(projectId: String, key: String) throws -> FieldDefinition {
+        guard let f = try writer.read({ try FieldDefinition.filter(Column("projectId") == projectId && Column("key") == key).fetchOne($0) }) else {
+            throw RepositoryError.fieldNotFound
+        }
+        return f
+    }
+
+    /// Field history, newest first.
+    public func fieldRevisions(projectId: String, fieldId: String) throws -> [FieldRevision] {
+        try writer.read { try FieldRevision.filter(Column("projectId") == projectId && Column("fieldId") == fieldId)
+            .order(Column("revision").desc, Column("at").desc).fetchAll($0) }
+    }
+
+    /// Next free Field ID in a project.
+    public func nextFieldNumber(projectId: String) throws -> Int {
+        try writer.read { db in
+            (try Int.fetchOne(db, sql: "SELECT MAX(fieldNumber) FROM fieldDefinition WHERE projectId = ?", arguments: [projectId]) ?? 1000) + 1
+        }
+    }
+
+    // MARK: templates
+
+    /// Templates saved / imported on this device (built-ins come from `TemplateLibrary`).
+    public func storedTemplates() throws -> [ProjectTemplate] {
+        try writer.read { try StoredTemplate.order(Column("createdAt").desc).fetchAll($0) }.compactMap(\.template)
+    }
+
+    public func saveTemplate(_ t: ProjectTemplate) throws {
+        try t.validate()
+        try writer.write { try StoredTemplate(t).save($0) }
+    }
+
+    public func deleteTemplate(id: String) throws { _ = try writer.write { try StoredTemplate.deleteOne($0, key: id) } }
+
+    /// The project's current design as a template (no data).
+    public func template(fromProject projectId: String, name: String, summary: String, appVersion: String = "") throws -> ProjectTemplate {
+        let s = try snapshot(projectId: projectId)
+        return ProjectTemplate.from(name: name, summary: summary, fields: s.fields, rules: s.rules, qc: s.settings.qc, appVersion: appVersion)
+    }
+
+    /// Merge a template into a project: new keys are added with their template Field ID when free (else the next
+    /// one); existing keys keep their Field ID and get the template's definition (a new revision) unless they hold
+    /// data with a different type; rules are added for fields that have none; QC rules and synonyms are added.
+    @discardableResult
+    public func applyTemplate(_ t: ProjectTemplate, projectId: String, actor: String) throws -> TemplateApplySummary {
+        try t.validate()
+        let summary: TemplateApplySummary = try writer.write { db in
+            var sum = TemplateApplySummary()
+            var existing = try FieldDefinition.filter(Column("projectId") == projectId).fetchAll(db)
+            var nextNumber = (existing.map(\.fieldNumber).max() ?? 1000) + 1
+            var nextOrder = (existing.map(\.sortOrder).max() ?? 0) + 1
+            for tf in t.fields {
+                if let old = existing.first(where: { $0.key == tf.key }) {
+                    var merged = tf
+                    merged.id = old.id; merged.projectId = projectId; merged.fieldNumber = old.fieldNumber; merged.sortOrder = old.sortOrder
+                    merged.deprecatedAt = old.deprecatedAt; merged.deprecationNote = old.deprecationNote; merged.replacedByKey = old.replacedByKey
+                    if merged.type != old.type, try Self.fieldInUse(old, db) { merged.type = old.type }
+                    if merged.definitionFingerprint == old.definitionFingerprint { sum.fieldsUnchanged += 1; continue }
+                    merged.revision = old.revision + 1
+                    try merged.update(db)
+                    try FieldRevision(field: merged, actor: actor, note: "template \(t.name)").insert(db)
+                    sum.fieldsUpdated += 1
+                } else {
+                    var f = tf
+                    f.id = NewID.make(); f.projectId = projectId; f.revision = 1; f.deprecatedAt = nil
+                    if f.fieldNumber <= 0 || existing.contains(where: { $0.fieldNumber == f.fieldNumber }) { f.fieldNumber = nextNumber }
+                    nextNumber = max(nextNumber, f.fieldNumber + 1)
+                    f.sortOrder = nextOrder; nextOrder += 1
+                    try f.insert(db)
+                    try FieldRevision(field: f, actor: actor, note: "template \(t.name)").insert(db)
+                    existing.append(f)
+                    sum.fieldsAdded += 1
+                }
+            }
+            let ruled = Set(try DerivationRule.filter(Column("projectId") == projectId).fetchAll(db).map(\.targetFieldKey))
+            for r in t.rules where !ruled.contains(r.targetFieldKey) {
+                var r = r
+                r.id = NewID.make(); r.projectId = projectId; r.version = 1; r.createdAt = Date()
+                try r.insert(db)
+                sum.rulesAdded += 1
+            }
+            var settings = try ProjectSettings.fetchOne(db, key: projectId) ?? ProjectSettings(projectId: projectId)
+            for l in t.qc.logic where !settings.qc.logic.contains(l) { settings.qc.logic.append(l); sum.qcRulesAdded += 1 }
+            for l in t.qc.temporal where !settings.qc.temporal.contains(l) { settings.qc.temporal.append(l); sum.qcRulesAdded += 1 }
+            try settings.save(db)
+            let stored = try SynonymEntry.fetchAll(db)
+            let table = SynonymTable.merged(stored: stored)
+            let keys = Set(table.entries.map(\.mergeKey))
+            for var e in t.synonyms where !keys.contains(e.mergeKey) {
+                e.id = NewID.make(); e.source = .user; e.updatedAt = Date()
+                try e.insert(db)
+                sum.synonymsAdded += 1
+            }
+            try AuditEntry(projectId: projectId, actor: actor, action: .importData, entity: "template", entityId: t.id,
+                           note: "\(t.name): fields +\(sum.fieldsAdded) ~\(sum.fieldsUpdated), rules +\(sum.rulesAdded), qc +\(sum.qcRulesAdded)").insert(db)
+            return sum
+        }
+        return summary
     }
 
     // MARK: import
@@ -490,26 +671,64 @@ public final class CohortRepository: Sendable {
     // MARK: lab dictionary
 
     public func labDictionary() throws -> LabDictionary {
-        var dict = LabDictionary.builtIn
+        var dict = LabDictionary.builtInWithoutSynonymTable
         let custom = try writer.read { try LabItem.fetchAll($0) }
         for item in custom {
-            // A stored row of a built-in item only carries learned synonyms; the built-in metadata (domain, LOINC,
-            // MIMIC mapping, plausible range) stays authoritative.
-            if dict.item(id: item.id) != nil, LabDictionary.builtIn.item(id: item.id) != nil {
+            // A stored row of a built-in item only carries learned synonyms (rows from before v6); the built-in
+            // metadata (domain, LOINC, MIMIC mapping, plausible range) stays authoritative.
+            if dict.item(id: item.id) != nil, LabDictionary.builtInWithoutSynonymTable.item(id: item.id) != nil {
                 for syn in item.synonyms { dict.addSynonym(syn, to: item.id) }
             } else {
                 dict.add(item)
             }
         }
-        return dict
+        return dict.applying(try synonymTable())
     }
+
+    /// Built-in synonyms overlaid with this device's rows (user-added, learned, switched off).
+    public func synonymTable() throws -> SynonymTable {
+        SynonymTable.merged(stored: try writer.read { try SynonymEntry.order(Column("updatedAt")).fetchAll($0) })
+    }
+
+    /// Add or change a synonym. Editing a built-in row stores a user row with the same term (the built-in stays in
+    /// the bundled set, the stored row wins).
+    public func saveSynonym(_ e: SynonymEntry) throws {
+        var e = e
+        e.term = e.term.trimmingCharacters(in: .whitespacesAndNewlines)
+        e.target = e.target.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !e.term.isEmpty, !e.target.isEmpty else { throw RepositoryError.invalidSynonym }
+        if e.kind == .labItem {
+            guard let id = Int(e.target), try labDictionary().item(id: id) != nil else { throw RepositoryError.invalidSynonym }
+        }
+        if e.source == .builtIn { e.source = .user; e.id = NewID.make() }
+        e.updatedAt = Date()
+        let toSave = e
+        try writer.write { db in
+            // One stored row per term.
+            let k = toSave.mergeKey
+            for old in try SynonymEntry.filter(Column("kind") == toSave.kind.rawValue).fetchAll(db) where old.mergeKey == k && old.id != toSave.id {
+                _ = try SynonymEntry.deleteOne(db, key: old.id)
+            }
+            try toSave.save(db)
+        }
+    }
+
+    /// Switch a synonym on or off (built-ins get a stored override row).
+    public func setSynonymEnabled(_ e: SynonymEntry, enabled: Bool) throws {
+        var e = e
+        e.enabled = enabled
+        try saveSynonym(e)
+    }
+
+    /// Delete a stored row (a built-in term comes back with its bundled target).
+    public func deleteSynonym(id: String) throws { _ = try writer.write { try SynonymEntry.deleteOne($0, key: id) } }
 
     /// Remember a raw name the reviewer mapped to an item (synonym table grows with use).
     public func learnSynonym(_ raw: String, itemId: Int) throws {
-        var dict = try labDictionary()
-        dict.addSynonym(raw, to: itemId)
-        guard let item = dict.item(id: itemId) else { return }
-        try writer.write { try item.save($0) }
+        let dict = try labDictionary()
+        guard dict.item(id: itemId) != nil else { return }
+        if let m = dict.match(raw), m.item.id == itemId, m.confidence >= 0.98 { return }   // already an exact synonym
+        try saveSynonym(SynonymEntry(kind: .labItem, term: raw, target: String(itemId), note: "learned in review", source: .learned))
     }
 
     // MARK: versions, recipes, audit

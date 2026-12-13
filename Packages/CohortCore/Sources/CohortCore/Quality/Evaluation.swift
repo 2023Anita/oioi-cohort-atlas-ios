@@ -88,9 +88,15 @@ public struct FieldAccuracy: Sendable, Hashable, Identifiable {
 public enum ExtractionEvaluator {
     /// Compare engine output with a reference, document by document. Documents without any reference item are
     /// skipped (not reviewed / not in the gold set) unless `includeUnreferenced`.
-    public static func compare(extracted: [EvalItem], reference: [EvalItem], documents: Set<String>? = nil) -> [EvalRow] {
+    public static func compare(extracted: [EvalItem], reference: [EvalItem], documents: Set<String>? = nil,
+                               dictionary: LabDictionary? = nil) -> [EvalRow] {
         let docs = documents ?? Set(reference.map(\.documentId))
-        let extracted = alignUnmapped(extracted, to: reference)
+        var extracted = extracted, reference = reference
+        if let d = dictionary {
+            extracted = extracted.map { canonical($0, d) }
+            reference = reference.map { canonical($0, d) }
+        }
+        extracted = alignUnmapped(extracted, to: reference)
         var rows: [EvalRow] = []
         let exByKey = Dictionary(grouping: extracted.filter { docs.contains($0.documentId) }) { "\($0.documentId)\u{1}\($0.key)" }
         let refByKey = Dictionary(grouping: reference.filter { docs.contains($0.documentId) }) { "\($0.documentId)\u{1}\($0.key)" }
@@ -116,6 +122,26 @@ public enum ExtractionEvaluator {
             for b in ref { rows.append(EvalRow(documentId: doc, key: key, outcome: .missed, extracted: nil, reference: b.value, engine: "")) }
         }
         return rows
+    }
+
+    /// Same concept, same spelling on both sides (synonym table): an unmapped printed lab name the dictionary now
+    /// knows ("lab:?谷丙转氨酶" → "lab:900060"), units through the unit synonyms, drug names to their generic name.
+    static func canonical(_ e: EvalItem, _ d: LabDictionary) -> EvalItem {
+        var c = e
+        if let r = e.key.range(of: ":?") {
+            let fam = String(e.key[..<r.lowerBound]), name = String(e.key[r.upperBound...])
+            if (fam == "lab" || fam == "obs"), let m = d.match(name), m.confidence >= 0.9 { c.key = "\(fam):\(m.item.id)" }
+        }
+        if e.key == "event:medication" {
+            c.value = d.canonicalDrug(e.value)
+        } else {
+            let parts = e.value.split(separator: " ", maxSplits: 1).map(String.init)
+            if parts.count == 2, Num.parse(parts[0].trimmingCharacters(in: CharacterSet(charactersIn: "<>≤≥="))) != nil,
+               d.synonymTable.unit(parts[1]) != nil {
+                c.value = parts[0] + " " + d.canonicalUnit(parts[1])
+            }
+        }
+        return c
     }
 
     /// Items outside the dictionary are keyed by their printed name ("lab:?丙氨酸氨基转移酶alt"). An engine name that
@@ -500,7 +526,7 @@ extension ExtractionEvaluator {
         }
         let runs = docs.compactMap { latest[$0] }.sorted { $0.startedAt < $1.startedAt }
         let extracted = runs.flatMap(\.items)
-        let rows = compare(extracted: extracted, reference: refItems, documents: docs)
+        let rows = compare(extracted: extracted, reference: refItems, documents: docs, dictionary: dictionary)
         return EvaluationReport(rows: rows, summary: summarize(rows), latency: LatencySummary.of(runs), runs: runs,
                                 evaluatedDocuments: docs, pendingDocuments: pending, unmatchedGoldFiles: unmatched)
     }

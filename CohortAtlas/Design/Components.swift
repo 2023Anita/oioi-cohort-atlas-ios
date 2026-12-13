@@ -188,10 +188,7 @@ extension MissingCode {
 
 extension FieldDefinition {
     /// Label in the in-app language when an English label exists and the UI is not Chinese.
-    @MainActor var displayLabel: String {
-        let code = AppLanguage.shared.code
-        return (code.hasPrefix("zh") || labelEn.isEmpty) ? label : labelEn
-    }
+    @MainActor var displayLabel: String { label(for: AppLanguage.shared.code) }
 }
 
 /// Fields grouped by their group / sheet, in catalog order.

@@ -107,7 +107,8 @@ final class AppModel {
             let unextracted = Set(s.documents.filter { $0.extractedAt == nil }.compactMap(\.patientId))
             var factHints: [String: Set<String>] = [:]
             for f in s.fields { if let item = f.labItemId { factHints[f.key] = Set(s.labs.filter { $0.itemId == item }.map(\.patientId)) } }
-            missingStats = MissingAnalysis.analyze(fields: s.fields, patients: s.patients, values: s.values,
+            // Deprecated fields keep their data but are not asked for any more.
+            missingStats = MissingAnalysis.analyze(fields: s.fields.filter { !$0.isDeprecated }, patients: s.patients, values: s.values,
                                                    fillableHints: unextracted, factHints: factHints)
             qcIssues = QCEngine.run(fields: s.fields, values: s.values, labs: s.labs, config: s.settings.qc, dictionary: labDictionary,
                                     events: s.events, documents: s.documents, encounters: s.encounters, transfers: s.transfers,

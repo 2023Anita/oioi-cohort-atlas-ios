@@ -324,11 +324,67 @@ public final class AppDatabase: Sendable {
         m.registerMigration("v5_model_metrics") { db in
             try db.alter(table: "extractionRun") { t in t.add(column: "modelMetrics", .jsonText) }
         }
+        // v6 · catalog (P1, b5): field labels in 5 languages, extraction hint, revisions + history, deprecation;
+        // device-wide synonym table (learned synonyms move here from labItem rows of built-in items); saved templates.
+        m.registerMigration("v6_catalog") { db in try Self.migrateV6(db) }
         return m
     }
 
     /// Name of the newest migration (recorded in frozen releases).
-    public static let schemaVersion = "v4_evaluation"
+    public static let schemaVersion = "v6_catalog"
+
+    static func migrateV6(_ db: Database) throws {
+        try db.alter(table: "fieldDefinition") { t in
+            t.add(column: "labels", .jsonText).notNull().defaults(to: "{}")
+            t.add(column: "extractionHint", .text).notNull().defaults(to: "")
+            t.add(column: "revision", .integer).notNull().defaults(to: 1)
+            t.add(column: "deprecatedAt", .datetime)
+            t.add(column: "deprecationNote", .text).notNull().defaults(to: "")
+            t.add(column: "replacedByKey", .text)
+        }
+        try db.create(table: "fieldRevision") { t in
+            t.primaryKey("id", .text)
+            t.column("projectId", .text).notNull().references("project", onDelete: .cascade)
+            t.column("fieldId", .text).notNull()
+            t.column("fieldKey", .text).notNull()
+            t.column("revision", .integer).notNull()
+            t.column("at", .datetime).notNull()
+            t.column("actor", .text).notNull()
+            t.column("note", .text).notNull()
+            t.column("snapshot", .text).notNull()
+        }
+        try db.create(index: "fieldRevision_field", on: "fieldRevision", columns: ["projectId", "fieldId", "revision"])
+        // Revision 1 of every existing field = its definition as it stands now.
+        for f in try FieldDefinition.fetchAll(db) {
+            try FieldRevision(field: f, actor: "migration v6", note: "baseline", at: Date()).insert(db)
+        }
+        try db.create(table: "synonym") { t in
+            t.primaryKey("id", .text)
+            t.column("kind", .text).notNull()
+            t.column("term", .text).notNull()
+            t.column("target", .text).notNull()
+            t.column("note", .text).notNull()
+            t.column("source", .text).notNull()
+            t.column("enabled", .boolean).notNull()
+            t.column("updatedAt", .datetime).notNull()
+        }
+        try db.create(index: "synonym_kind", on: "synonym", columns: ["kind"])
+        // Learned synonyms of built-in items were stored as labItem rows that carry only synonyms: move them.
+        for item in try LabItem.fetchAll(db) where LabDictionary.builtInWithoutSynonymTable.item(id: item.id) != nil {
+            let builtIn = Set((LabDictionary.builtInWithoutSynonymTable.item(id: item.id)?.synonyms ?? []).map(TextNorm.key))
+            for syn in item.synonyms where !builtIn.contains(TextNorm.key(syn)) {
+                try SynonymEntry(kind: .labItem, term: syn, target: String(item.id), note: "learned in review", source: .learned).insert(db)
+            }
+            _ = try LabItem.deleteOne(db, key: item.id)
+        }
+        try db.create(table: "projectTemplate") { t in
+            t.primaryKey("id", .text)
+            t.column("name", .text).notNull()
+            t.column("source", .text).notNull()
+            t.column("createdAt", .datetime).notNull()
+            t.column("json", .blob).notNull()
+        }
+    }
 
     static func columns(_ db: Database, _ table: String) throws -> Set<String> { Set(try db.columns(in: table).map(\.name)) }
 
@@ -617,6 +673,24 @@ extension ExportRecipe: FetchableRecord, PersistableRecord { public static let d
 extension ClinicalObservation: FetchableRecord, PersistableRecord { public static let databaseTableName = "observation" }
 extension Reviewer: FetchableRecord, PersistableRecord { public static let databaseTableName = "reviewer" }
 extension ExtractionRun: FetchableRecord, PersistableRecord { public static let databaseTableName = "extractionRun" }
+extension FieldRevision: FetchableRecord, PersistableRecord { public static let databaseTableName = "fieldRevision" }
+extension SynonymEntry: FetchableRecord, PersistableRecord { public static let databaseTableName = "synonym" }
+extension SynonymKind: DatabaseValueConvertible {}
+extension SynonymSource: DatabaseValueConvertible {}
+
+/// A template saved or imported on this device (the JSON is the template file itself).
+public struct StoredTemplate: Codable, Sendable, FetchableRecord, PersistableRecord, Identifiable {
+    public static let databaseTableName = "projectTemplate"
+    public var id: String
+    public var name: String
+    public var source: String
+    public var createdAt: Date
+    public var json: Data
+    public init(_ t: ProjectTemplate) {
+        id = t.id; name = t.name; source = t.source.rawValue; createdAt = t.createdAt; json = t.json()
+    }
+    public var template: ProjectTemplate? { try? ProjectTemplate.decode(json) }
+}
 
 /// Per-project settings that are not part of the data (QC rules, the original Excel template for refill).
 public struct ProjectSettings: Codable, Sendable, FetchableRecord, PersistableRecord {
