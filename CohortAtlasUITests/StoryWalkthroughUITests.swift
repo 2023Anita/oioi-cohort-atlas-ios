@@ -200,7 +200,7 @@ final class Story: Walk {
         importFor(patient: "C01-0008", files: ["C01-0008_肿瘤标志物_手机照片.jpg"], caption: "给 C01-0008 加一张手机拍的化验单照片")
         mark("documents_added", "4 份文档已导入：本机读取文字，身份信息先抹掉再保存")
         pause(dwell)
-        guard openAddMenu() else { fail("documents menu 2"); return }
+        guard openDocsMenu(item: "抽取全部未处理文档") else { fail("documents menu 2"); return }
         guard tap("抽取全部未处理文档") else { fail("extract all"); dismissMenu(); return }
         mark("extracting", "一键抽取：识别项目、数值、单位、采样时间")
         waitGone("正在抽取…", timeout: 180)
@@ -211,19 +211,21 @@ final class Story: Walk {
     }
 
     private func importFor(patient: String, files: [String], caption: String) {
-        guard openAddMenu() else { fail("documents menu"); return }
+        guard openDocsMenu(item: "从“文件”导入") else { fail("documents menu"); return }
         guard tap("从“文件”导入") else { fail("from files"); dismissMenu(); return }
         pause(short)
-        guard tap(patient, timeout: 6) else { fail("patient \(patient) in picker"); return }
+        // run 49124248303 (iPad): C01-0008 sat below the medium-detent patient sheet and the open sheet blocked every
+        // later chapter, so scroll inside the sheet and close it when the patient cannot be found.
+        guard pickPatient(patient) else { fail("patient \(patient) in picker"); dismissSheet(); return }
         pause(1.5)
         for f in files {
-            let e = app.buttons["story.file.\(f)"]
-            if e.waitForExistence(timeout: 6) { e.tap(); pause(0.5) } else { fail("story file \(f)") }
+            if !tapStoryFile(f) { continue }
+            pause(0.5)
         }
         mark("pick_\(patient)", caption)
         pause(dwell)
         let open = app.buttons["story.open"]
-        if open.exists && open.isEnabled { open.tap() } else { fail("story.open") }
+        if open.exists && open.isEnabled { open.tap() } else { fail("story.open"); dismissSheet() }
         waitGone("正在本机读取文字…", timeout: 120)
         pause(dwell)
     }
@@ -242,29 +244,38 @@ final class Story: Walk {
             mark("review_dateshift", "日期平移：这位患者的所有日期统一平移，间隔不变")
             pause(dwell)
         } else { fail("date shift row") }
-        let cell = app.cells.containing(.button, identifier: "确认").firstMatch
-        if cell.waitForExistence(timeout: 5) {
-            cell.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.2)).tap()
+        let firstAccept = app.buttons["lab.accept"].firstMatch
+        if firstAccept.waitForExistence(timeout: 6) || scrollToElement(firstAccept, swipes: 4) {
+            let cell = app.cells.containing(.button, identifier: "lab.accept").firstMatch
+            if cell.exists && cell.isHittable {
+                cell.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.2)).tap()
+            } else {
+                firstAccept.coordinate(withNormalizedOffset: CGVector(dx: -2.5, dy: -1.5)).tap()
+            }
             pause(short)
             mark("review_original", "点一行：原文里高亮这个数值的位置（溯源）")
             pause(dwell + 0.6)
-            if !isPad { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap(); pause(short) }
+            if !isPad { dismissSheet() }
         } else { fail("pending lab row") }
-        let accept = app.buttons.matching(NSPredicate(format: "label == %@", "确认")).firstMatch
+        let accept = app.buttons["lab.accept"].firstMatch
+        if !(accept.exists && accept.isHittable) { _ = scrollToElement(accept, swipes: 4) }
         if accept.waitForExistence(timeout: 4), accept.isHittable {
             accept.tap(); pause(short)
             mark("review_accept", "确认：数值正确，写入数据库并留审计记录")
             pause(dwell)
         } else { fail("accept") }
-        let edit = app.buttons.matching(NSPredicate(format: "label == %@", "修改")).firstMatch
+        let edit = app.buttons["lab.edit"].firstMatch
+        if !(edit.exists && edit.isHittable) { _ = scrollToElement(edit, swipes: 4) }
         if edit.waitForExistence(timeout: 4), edit.isHittable {
             edit.tap(); pause(short)
             mark("review_edit", "修改：改项目、数值、单位或时间；可“记住这个写法”")
             pause(dwell)
-            if !tap("保存") { _ = tap("取消") }
+            if !tap("保存") && !tap("取消") { dismissSheet() }
             pause(short)
+            if app.buttons["lab.edit"].exists && !app.buttons["lab.edit"].isHittable { dismissSheet() }
         } else { fail("edit") }
-        let reject = app.buttons.matching(NSPredicate(format: "label == %@", "不采用")).firstMatch
+        let reject = app.buttons["lab.reject"].firstMatch
+        if !(reject.exists && reject.isHittable) { _ = scrollToElement(reject, swipes: 4) }
         if reject.waitForExistence(timeout: 4), reject.isHittable {
             reject.tap(); pause(short)
             mark("review_reject", "不采用：抽错的行不进入数据")
@@ -372,8 +383,7 @@ final class Story: Walk {
             scroll()
             mark("chrono_trend", "可按类别筛选，看化验趋势")
             pause(dwell)
-            let back = app.navigationBars.buttons.element(boundBy: 0)
-            if back.exists && back.isHittable { back.tap(); pause(short) }
+            popBack()
         } else { fail("chronology link") }
         backToList()
         column = isPad ? 0.38 : 0.5
@@ -451,8 +461,7 @@ final class Story: Walk {
             summary.tap(); pause(dwell)
             mark("centre_summary", "多中心汇总：各中心行数、完整度，偏低的变量标出来")
             pause(dwell)
-            let back = app.navigationBars.buttons.element(boundBy: 0)
-            if back.exists && back.isHittable { back.tap(); pause(short) }
+            popBack()
         } else { fail("centre summary") }
     }
 
@@ -583,9 +592,26 @@ final class Story: Walk {
             for _ in 0..<6 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); if cell.isHittable { break } }
             if !cell.isHittable { for _ in 0..<6 { app.collectionViews.firstMatch.swipeDown(velocity: .slow); if cell.isHittable { break } } }
         }
+        if !(cell.exists && cell.isHittable) && !exists(title) {
+            // a sheet left open by a failed step hides the sidebar: close it and look again
+            dismissSheet(); goSidebar()
+            if !cell.waitForExistence(timeout: 3) {
+                for _ in 0..<8 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); if cell.exists && cell.isHittable { break } }
+            }
+        }
         if cell.exists && cell.isHittable { cell.tap() } else if !tap(title) { fail("section \(id)"); return }
         column = isPad ? (["overview", "versions", "export", "evaluation", "sharing", "cohort"].contains(id) ? 0.6 : 0.38) : 0.5
         pause(short)
+    }
+
+    /// Pop one pushed page. iPad: the first bar button can be "显示边栏" (sidebar toggle), so only the system back
+    /// button counts there.
+    func popBack() {
+        let sys = app.navigationBars.buttons.matching(identifier: "BackButton").allElementsBoundByIndex.last { $0.isHittable }
+        if let sys { sys.tap(); pause(short); return }
+        if isPad { return }
+        let back = app.navigationBars.buttons.element(boundBy: 0)
+        if back.exists && back.isHittable { back.tap(); pause(short) }
     }
 
     func openOverviewMenu() -> Bool {
@@ -596,8 +622,71 @@ final class Story: Walk {
 
     func tapStoryFile(_ name: String) -> Bool {
         let e = app.buttons["story.file.\(name)"]
-        if e.waitForExistence(timeout: 8) { e.tap(); return true }
-        fail("story file \(name)"); return false
+        if e.waitForExistence(timeout: 8) {
+            if !e.isHittable { swipeInSheet(up: true) }
+            if !e.isHittable { swipeInSheet(up: true) }
+            if e.isHittable { e.tap(); return true }
+        }
+        fail("story file \(name)"); dismissSheet(); return false
+    }
+
+    /// The documents "+" menu (identifier documents.add); a tap during the section transition can open nothing
+    /// (run 49124248303: "from files" missing on the first try), so retry until the menu item shows.
+    func openDocsMenu(item: String) -> Bool {
+        let plus = app.buttons["documents.add"].firstMatch
+        for _ in 0..<3 {
+            if plus.waitForExistence(timeout: 4), plus.isHittable { plus.tap() } else if !openAddMenu() { pause(0.8); continue }
+            pause(0.8)
+            if element(item) != nil { return true }
+            dismissMenu(); pause(0.8)
+        }
+        return false
+    }
+
+    /// Patient picker sheet ("属于哪位患者"): the row may sit below the medium detent.
+    func pickPatient(_ code: String) -> Bool {
+        _ = app.staticTexts["属于哪位患者"].waitForExistence(timeout: 6)
+        for i in 0..<7 {
+            if let e = element(code) { e.tap(); return true }
+            if i == 0 { pause(0.6); continue }
+            swipeInSheet(up: true)
+        }
+        return false
+    }
+
+    /// Swipe inside the frontmost sheet: grab its list below the sheet's navigation bar.
+    func swipeInSheet(up: Bool) {
+        let bars = app.navigationBars.allElementsBoundByIndex
+        let x: CGFloat = 0.5
+        var y0: CGFloat = 0.72, y1: CGFloat = 0.38
+        if let bar = bars.last, bar.exists {
+            let h = app.frame.height
+            let top = (bar.frame.maxY + 40) / h
+            y0 = min(0.9, max(top + 0.25, 0.6)); y1 = max(top, 0.2)
+        }
+        let a = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? y0 : y1))
+        let b = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? y1 : y0))
+        a.press(forDuration: 0.05, thenDragTo: b, withVelocity: .slow, thenHoldForDuration: 0.1)
+        pause(0.4)
+    }
+
+    /// Close the frontmost sheet: its cancel / done / close button, else drag its navigation bar down.
+    func dismissSheet() {
+        hideKeyboard()
+        for label in ["取消", "完成", "关闭"] {
+            let b = app.navigationBars.buttons[label]
+            if b.exists && b.isHittable { b.tap(); pause(0.8); return }
+        }
+        if let bar = app.navigationBars.allElementsBoundByIndex.last, bar.exists, bar.isHittable {
+            let start = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+            start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)), withVelocity: .fast, thenHoldForDuration: 0)
+            pause(0.8)
+            return
+        }
+        // a sheet without a navigation bar (the original page on iPhone): drag from just below its top edge
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: isPad ? 0.2 : 0.1))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)), withVelocity: .fast, thenHoldForDuration: 0)
+        pause(0.8)
     }
 
     func scrollToElement(_ e: XCUIElement, swipes: Int = 10) -> Bool {
