@@ -103,13 +103,18 @@ struct Pill: View {
     let text: String
     var tint: Color = Theme.textSecondary
     var body: some View {
-        Text(text)
-            .font(.system(.caption2, weight: .semibold))
-            .lineLimit(1)
-            .fixedSize(horizontal: true, vertical: false)   // a chip keeps its whole text; its row wraps instead
+        // One line at its natural width; if even that is wider than the row (German at accessibility sizes,
+        // "Nicht zugeordnet" = 325 pt), wrap at the word break. Never "…" (b7).
+        ViewThatFits(in: .horizontal) {
+            chip(Text(text).lineLimit(1).fixedSize(horizontal: true, vertical: false), radius: 100)
+            chip(Text(text).lineLimit(3).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true), radius: 8)
+        }
+    }
+    private func chip<V: View>(_ t: V, radius: CGFloat) -> some View {
+        t.font(.system(.caption2, weight: .semibold))
             .padding(.horizontal, 7).padding(.vertical, 3)
             .foregroundStyle(tint)
-            .background(tint.opacity(0.12), in: Capsule())
+            .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 }
 
