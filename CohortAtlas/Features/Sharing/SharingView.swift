@@ -333,7 +333,7 @@ struct SharingView: View {
         } footer: {
             Text(L("center.footer")).font(Theme.caption)
         }
-        .fileImporter(isPresented: $importingCenter, allowedContentTypes: [.zip, .data]) { r in
+        .storyFileImporter(isPresented: $importingCenter, allowedContentTypes: [.zip]) { r in
             if case .success(let url) = r { importCenter(url) }
         }
     }

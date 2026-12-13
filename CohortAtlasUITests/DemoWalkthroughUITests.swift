@@ -23,7 +23,7 @@ final class DemoWalkthroughUITests: XCTestCase {
 }
 
 @MainActor
-final class Walk {
+class Walk {
     let test: XCTestCase
     let app = XCUIApplication()
     let out: URL?

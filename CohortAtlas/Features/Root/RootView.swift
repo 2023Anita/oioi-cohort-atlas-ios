@@ -81,7 +81,7 @@ struct RootView: View {
         .overlay(alignment: .bottomTrailing) {
             // UI tests only (-CA_UITEST), iPhone: back to the sidebar root by clearing the selection, the same as
             // the back button (XCUITest cannot always tell the back button from other bar buttons).
-            if AppModel.isUITest && hSize != .regular {
+            if (AppModel.isUITest || StoryMode.isOn) && hSize != .regular {
                 Button("UI test: sidebar") { model.section = nil; detail = nil }
                     .font(.system(size: 8)).frame(width: 28, height: 28).opacity(0.05)
                     .accessibilityIdentifier("uitest.sidebar")

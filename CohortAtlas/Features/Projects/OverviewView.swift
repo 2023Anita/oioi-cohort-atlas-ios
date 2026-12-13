@@ -80,6 +80,8 @@ struct OverviewView: View {
                     Button(L("transferImport.title"), systemImage: "bed.double") { showTransfers = true }.editAction()
                     Button(L("project.edit"), systemImage: "pencil") { editing = true }.editAction()
                 } label: { Image(systemName: "ellipsis.circle") }
+                .accessibilityLabel(L("overview.actions"))
+                .accessibilityIdentifier("overview.menu")
             }
         }
         .sheet(isPresented: $showImport) { TableImportView().appLanguage() }

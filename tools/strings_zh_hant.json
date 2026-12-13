@@ -661,6 +661,7 @@
  "outcome.patient": "生存狀態",
  "outcome.patient.footer": "死亡日期可來自院內病歷、隨訪或死亡登記；沒有死亡日期時，「最後確認存活日期」是生存分析的截尾時間。",
  "outcome.title": "結局",
+ "overview.actions": "項目操作",
  "overview.completeness": "完整度",
  "overview.completeness.caption": "必填與條件必填，含已標註缺失原因",
  "overview.documents": "文檔",

@@ -10,7 +10,7 @@ import CohortStore
 struct TableImportView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var picking = true
+    @State private var picking = !StoryMode.isOn   // story mode: the list is a sheet, opened by the button
     @State private var sheets: [XLSXSheet] = []
     @State private var sheetIndex = 0
     @State private var plan: ImportPlan?
@@ -42,7 +42,7 @@ struct TableImportView: View {
                     ToolbarItem(placement: .confirmationAction) { Button(L("import.run")) { run() } }
                 }
             }
-            .fileImporter(isPresented: $picking, allowedContentTypes: [.spreadsheetXLSX, .commaSeparatedText, .plainText, .xlsLegacy]) { result in
+            .storyFileImporter(isPresented: $picking, allowedContentTypes: [.spreadsheetXLSX, .commaSeparatedText, .plainText, .xlsLegacy]) { result in
                 load(result)
             }
         }

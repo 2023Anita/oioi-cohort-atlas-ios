@@ -1214,6 +1214,7 @@ T = {
     'confirm.deleteCenter.title': ('删除中心 %@ 的导入？', 'Delete the import from centre %@?', '施設 %@ の取り込みを削除しますか？', 'Import von Zentrum %@ löschen?'),
     'confirm.deleteCenter.message': ('该中心的去标识分析表会从本机删除，可以重新导入。', 'That centre\'s de-identified table is removed from this device; you can import it again.', 'その施設の匿名化テーブルはこの端末から削除されます。再度取り込めます。', 'Die anonymisierte Tabelle dieses Zentrums wird von diesem Gerät entfernt; Sie können sie erneut importieren.'),
     'stays.deleted': ('已删除，记录已按时间重新归入病区', 'Deleted; records were placed again by time', '削除しました。記録を時刻で再配置しました', 'Gelöscht; Einträge wurden neu nach Zeit zugeordnet'),
+    'overview.actions': ('项目操作', 'Project actions', 'プロジェクトの操作', 'Projektaktionen'),
     'documents.addMenu': ('添加文档', 'Add documents', '文書を追加', 'Dokumente hinzufügen'),
     'error.generic': ('操作没有完成，请重试。若仍不行，可导出数据备份后联系开发者。（详情：%@）', 'That did not work. Please try again; if it keeps failing, export a backup and contact the developer. (Details: %@)', '操作を完了できませんでした。もう一度お試しください。続く場合はバックアップを書き出して開発者に連絡してください。（詳細：%@）', 'Das hat nicht geklappt. Bitte erneut versuchen; wenn es weiter fehlschlägt, eine Sicherung exportieren und den Entwickler kontaktieren. (Details: %@)'),
     'error.repo.projectNotFound': ('找不到这个项目，可能已被删除。', 'This project could not be found; it may have been deleted.', 'このプロジェクトが見つかりません。削除された可能性があります。', 'Dieses Projekt wurde nicht gefunden; es wurde vielleicht gelöscht.'),

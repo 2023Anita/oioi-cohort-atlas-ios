@@ -99,11 +99,15 @@ struct DocumentListView: View {
         .sheet(isPresented: $choosePatient) {
             PatientPicker(selection: $patientForImport) {
                 choosePatient = false
-                switch pendingAction {
-                case .files: picking = true
-                case .scan: scanning = true
-                case nil: break
+                let open = {
+                    switch pendingAction {
+                    case .files: picking = true
+                    case .scan: scanning = true
+                    case nil: break
+                    }
                 }
+                // Story mode presents its file list as a sheet, which must wait for the patient sheet to close.
+                if StoryMode.isOn { DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: open) } else { open() }
             }
             .appLanguage()
             .presentationDetents([.medium, .large])
@@ -111,7 +115,7 @@ struct DocumentListView: View {
         .sheet(item: $datingDocument) { d in
             DocumentDateEditor(document: d).appLanguage().presentationDetents([.medium])
         }
-        .fileImporter(isPresented: $picking, allowedContentTypes: [.pdf, .image], allowsMultipleSelection: true) { result in
+        .storyFileImporter(isPresented: $picking, allowedContentTypes: [.pdf, .image], allowsMultipleSelection: true) { result in
             guard case .success(let urls) = result else { return }
             importFiles(urls)
         }

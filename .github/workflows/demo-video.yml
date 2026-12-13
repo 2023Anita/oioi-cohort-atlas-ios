@@ -38,7 +38,7 @@ jobs:
       matrix:
         kind: [iphone, ipad]
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - name: Skip device not requested
         id: gate
@@ -122,7 +122,7 @@ jobs:
             -only-testing:"CohortAtlasUITests/${{ inputs.only || 'DemoWalkthroughUITests' }}" \
             -destination "id=$UDID" -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
             -resultBundlePath build/demo.xcresult CODE_SIGNING_ALLOWED=NO > build/logs/test.log 2>&1 &
-          TP=$!; ( sleep 1500; echo "watchdog: killing test after 25 min" >> build/logs/test.log; kill $TP ) & WD=$!
+          TP=$!; ( sleep 2700; echo "watchdog: killing test after 45 min" >> build/logs/test.log; kill $TP ) & WD=$!
           wait $TP; echo "test exit $?" | tee "$OUT/test_exit.txt"; kill $WD 2>/dev/null
           python3 -c 'import time;print(time.time())' > "$OUT/record_end.txt"
           sleep 2

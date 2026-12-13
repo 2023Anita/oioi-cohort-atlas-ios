@@ -34,6 +34,7 @@ struct EvaluationView: View {
                     }
                 }
                 Button(hasGold ? L("eval.gold.replace") : L("eval.gold.import"), systemImage: "square.and.arrow.down") { importingGold = true }
+                    .accessibilityIdentifier("eval.goldImport")
             } footer: {
                 Text(useGold ? L("eval.reference.gold.footer") : L("eval.reference.confirmed.footer")).font(Theme.caption)
             }
@@ -70,7 +71,7 @@ struct EvaluationView: View {
         .navigationTitle(L("section.evaluation"))
         .task(id: "\(useGold)|\(s?.labs.count ?? 0)|\(s?.events.count ?? 0)|\(s?.documents.count ?? 0)|\(s?.settings.goldStandardName ?? "")|\(model.reviewer)") { reload() }
         .onAppear { reload() }
-        .fileImporter(isPresented: $importingGold, allowedContentTypes: [.json], allowsMultipleSelection: true) { result in
+        .storyFileImporter(isPresented: $importingGold, allowedContentTypes: [.json], allowsMultipleSelection: true) { result in
             guard case .success(let urls) = result else { return }
             importGold(urls)
         }

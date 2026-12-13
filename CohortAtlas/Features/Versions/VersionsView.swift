@@ -26,7 +26,7 @@ struct VersionsView: View {
             }
             if tab == 0 {
                 Section {
-                    Button(L("versions.freeze")) { freezing = true }.buttonStyle(.primary)
+                    Button(L("versions.freeze")) { freezing = true }.buttonStyle(.primary).accessibilityIdentifier("versions.freeze")
                         .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                 } footer: {
                     Text(L("versions.freeze.footer")).font(Theme.caption)

@@ -100,6 +100,7 @@ final class AppModel {
     var uiTestFixtureURL: URL?
 
     init() {
+        StoryMode.prepare()
         if Self.isUITest {
             repository = try? CohortRepository(AppDatabase.inMemory())
             startupError = nil

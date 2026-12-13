@@ -11,7 +11,7 @@ import CohortStore
 struct TransferImportView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var picking = true
+    @State private var picking = !StoryMode.isOn
     @State private var plan: TransferImportPlan?
     @State private var fileName = ""
     @State private var error: String?
@@ -39,7 +39,7 @@ struct TransferImportView: View {
                     ToolbarItem(placement: .confirmationAction) { Button(L("import.run")) { run() } }
                 }
             }
-            .fileImporter(isPresented: $picking, allowedContentTypes: [.spreadsheetXLSX, .commaSeparatedText, .plainText]) { load($0) }
+            .storyFileImporter(isPresented: $picking, allowedContentTypes: [.spreadsheetXLSX, .commaSeparatedText, .plainText]) { load($0) }
         }
     }
 

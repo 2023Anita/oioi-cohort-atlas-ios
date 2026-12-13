@@ -133,6 +133,7 @@ struct ModelSetupView: View {
                 .buttonStyle(.borderedProminent)
                 .tint(Theme.accent)
                 .disabled(!models.mirrorsReady)
+                .accessibilityIdentifier("model.agree")
                 if models.mirrorsReady {
                     Label(L("model.setup.wifi"), systemImage: "wifi").font(Theme.body.weight(.semibold)).foregroundStyle(Theme.accent)
                 }
