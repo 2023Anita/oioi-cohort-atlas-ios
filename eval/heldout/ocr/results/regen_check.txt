@@ -1,0 +1,2 @@
+pdf+gold identical to freeze: 512, different: 0
+images identical to freeze: 530, different: 0

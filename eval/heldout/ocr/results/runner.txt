@@ -1,0 +1,5 @@
+ProductName:		macOS
+ProductVersion:		15.8.3
+BuildVersion:		24H241
+OCR scan: 265 images, 256 documents, mean 1.85 s/page
+OCR photo: 265 images, 256 documents, mean 1.54 s/page
