@@ -1,0 +1,58 @@
+name: eval-heldout OCR (non-blocking)
+# Apple Vision OCR of the held-out synthetic page images (eval/heldout). Lives on branch eval-heldout only; never gates
+# a release. Regenerates the frozen set from the generator (pinned versions, fonts checked by SHA-256), compares every
+# PDF / gold / image hash with the freeze manifests, OCRs scan + photo images and commits the OCR text back.
+on:
+  push:
+    branches: [eval-heldout]
+    paths: ["eval/heldout/gen/**", "eval/heldout/ocr/ocr.swift", "eval/heldout/ocr/verify.py", ".github/workflows/eval-heldout.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: eval-heldout
+  cancel-in-progress: true
+jobs:
+  vision-ocr:
+    runs-on: macos-15
+    continue-on-error: true
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generator deps + fonts (SHA-256 checked)
+        run: |
+          pip install -q -r eval/heldout/gen/requirements.txt
+          cd eval/heldout/gen/fonts
+          curl -fsSL -o NotoSansSC-VF.ttf "https://github.com/google/fonts/raw/main/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf"
+          curl -fsSL -o ZCOOLXiaoWei-Regular.ttf "https://github.com/google/fonts/raw/main/ofl/zcoolxiaowei/ZCOOLXiaoWei-Regular.ttf"
+          shasum -a 256 -c SHA256SUMS
+      - name: Regenerate PDFs + images, compare with the freeze
+        run: |
+          cd eval/heldout/gen
+          python3 hogen.py "$RUNNER_TEMP/ho"
+          python3 degrade.py "$RUNNER_TEMP/ho" scan
+          python3 degrade.py "$RUNNER_TEMP/ho" photo
+          python3 ../ocr/verify.py .. "$RUNNER_TEMP/ho" | tee ../ocr/regen_check.txt
+      - name: Vision OCR (zh-Hans, accurate)
+        run: |
+          mkdir -p eval/heldout/ocr/results
+          swiftc -O eval/heldout/ocr/ocr.swift -o "$RUNNER_TEMP/ocr"
+          sw_vers | tee eval/heldout/ocr/results/runner.txt
+          "$RUNNER_TEMP/ocr" "$RUNNER_TEMP/ho/img/scan" scan eval/heldout/ocr/results/frags_scan.json | tee -a eval/heldout/ocr/results/runner.txt
+          "$RUNNER_TEMP/ocr" "$RUNNER_TEMP/ho/img/photo" photo eval/heldout/ocr/results/frags_photo.json | tee -a eval/heldout/ocr/results/runner.txt
+          cp eval/heldout/ocr/regen_check.txt eval/heldout/ocr/results/
+          (cd "$RUNNER_TEMP/ho" && shasum -a 256 img/scan/*.jpg img/photo/*.jpg) > eval/heldout/ocr/results/ci_image_sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: heldout-ocr
+          path: eval/heldout/ocr/results
+      - name: Commit OCR text to eval-heldout
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add eval/heldout/ocr/results
+          git commit -m "eval-heldout: Vision OCR results (CI run ${{ github.run_id }})" || exit 0
+          git pull --rebase -q origin eval-heldout && git push origin HEAD:eval-heldout
