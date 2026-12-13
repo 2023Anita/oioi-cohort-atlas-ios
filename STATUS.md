@@ -24,6 +24,10 @@ No App Review submission, no external testing, no release.
   maps to the pleural item. Dictionary version 2026.12-3.
 - **Evaluator alignment:** one-character unmapped names (氯 / 钠 / 钾) align with "氯cl" etc.; qualitative values compare
   by meaning ("阳性(+)" ≡ "阳性"). These are comparison fixes, not extraction changes (100 rows of 2 200).
+- **Re-run 2026-12-13 09:30 (both versions on the same 220 text-layer PDFs, b3 from tag ios-v1.0.0-b3 in a worktree):**
+  lab rows on lab reports b3 0.894 / 0.623 → b4 1.000 / 1.000 (precision / recall); all fact types b3 0.834 / 0.196 →
+  b4 0.951 / 0.304. Report: work/eval/b4-report.md (project workspace, not in repo). Linux core: 105 tests, 0 failures.
+  Mirror config = work/model-mirror.json (URLs, size, SHA-256 checked); build_strings.py --check passes (5 languages).
 - **Synthetic set, lab rows on lab reports, 220 text-layer PDFs (Linux harness):** before (b3 rules) exact 1 371,
   corrected 59, missed 770, added 104 → precision 0.894, recall 0.623. **After (b4): exact 2 200 / 2 200, 0 corrected,
   0 missed, 0 added → precision 1.000, recall 1.000** (of these, 35 are "--" rows and 100 rows need the 1-character
