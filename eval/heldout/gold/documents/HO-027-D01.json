@@ -1,0 +1,96 @@
+{
+ "doc_date": "2025-08-17",
+ "doc_type": "admission_note",
+ "document_id": "HO-027-D01",
+ "events": [
+  {
+   "kind": "allergy",
+   "name": "阿司匹林",
+   "printed": "阿司匹林"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "右侧胸腔积液",
+   "printed": "右侧胸腔积液（性质待查）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "慢性阻塞性肺疾病",
+   "printed": "慢性阻塞性肺疾病"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "高血压病3级（很高危）",
+   "printed": "高血压病3级（很高危）"
+  }
+ ],
+ "file_text": "HO-027-D01_admission_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H2",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900003,
+   "comparator": "",
+   "concept": "CA125",
+   "context": "narrative",
+   "printed_name": "CA-125",
+   "sample_at": "2025-08-18 06:40",
+   "specimen": "serum",
+   "unit": "U/mL",
+   "value_kind": "numeric",
+   "value_num": 578.1,
+   "value_raw": "578.1"
+  }
+ ],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2025-08-17",
+   "item": "T",
+   "unit": "℃",
+   "value": "37.6"
+  },
+  {
+   "app_item_id": 910002,
+   "date": "2025-08-17",
+   "item": "HR",
+   "unit": "次/分",
+   "value": "91"
+  },
+  {
+   "app_item_id": 910003,
+   "date": "2025-08-17",
+   "item": "RR",
+   "unit": "次/分",
+   "value": "21"
+  },
+  {
+   "app_item_id": 910004,
+   "date": "2025-08-17",
+   "item": "SBP",
+   "unit": "mmHg",
+   "value": "138"
+  },
+  {
+   "app_item_id": 910005,
+   "date": "2025-08-17",
+   "item": "DBP",
+   "unit": "mmHg",
+   "value": "94"
+  },
+  {
+   "app_item_id": 910006,
+   "date": "2025-08-17",
+   "item": "SPO2",
+   "unit": "%",
+   "value": "92"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-027",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "d39257e3aca67ccba7fc8ebe2b8125b6f40554b7d35ad63c8d57e19c5872eb01",
+ "synthetic": true,
+ "template": "REC-B"
+}

@@ -1,0 +1,92 @@
+{
+ "doc_date": "2024-05-03",
+ "doc_type": "admission_note",
+ "document_id": "HO-020-D01",
+ "events": [
+  {
+   "kind": "diagnosis",
+   "name": "右侧胸腔积液",
+   "printed": "右侧胸腔积液（性质待查）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "慢性心力衰竭",
+   "printed": "慢性心力衰竭急性加重"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "心房颤动",
+   "printed": "心房颤动"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "慢性肾脏病3期",
+   "printed": "慢性肾脏病3期"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "脑梗死个人史",
+   "printed": "脑梗死个人史"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "冠状动脉粥样硬化性心脏病",
+   "printed": "冠状动脉粥样硬化性心脏病"
+  }
+ ],
+ "file_text": "HO-020-D01_admission_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H4",
+ "lab_reports": [],
+ "labs": [],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2024-05-03",
+   "item": "T",
+   "unit": "℃",
+   "value": "37.2"
+  },
+  {
+   "app_item_id": 910002,
+   "date": "2024-05-03",
+   "item": "HR",
+   "unit": "次/分",
+   "value": "102"
+  },
+  {
+   "app_item_id": 910003,
+   "date": "2024-05-03",
+   "item": "RR",
+   "unit": "次/分",
+   "value": "19"
+  },
+  {
+   "app_item_id": 910004,
+   "date": "2024-05-03",
+   "item": "SBP",
+   "unit": "mmHg",
+   "value": "105"
+  },
+  {
+   "app_item_id": 910005,
+   "date": "2024-05-03",
+   "item": "DBP",
+   "unit": "mmHg",
+   "value": "63"
+  },
+  {
+   "app_item_id": 910006,
+   "date": "2024-05-03",
+   "item": "SPO2",
+   "unit": "%",
+   "value": "90"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-020",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "650b058a33f48a7c53674c875dfec646065cb77910ab3889a22f69effa58700d",
+ "synthetic": true,
+ "template": "REC-B"
+}

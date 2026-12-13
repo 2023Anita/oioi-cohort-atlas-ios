@@ -1,0 +1,52 @@
+{
+ "doc_date": "2025-10-23",
+ "doc_type": "lab_report",
+ "document_id": "HO-024-D04",
+ "events": [],
+ "file_text": "HO-024-D04_lab_report.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H2",
+ "lab_reports": [
+  {
+   "page": 1,
+   "panel": "bnp",
+   "received_at": "2025-10-23 08:05",
+   "report_no": "259845628359",
+   "reported_at": "2025-10-23 11:47",
+   "sample_at": "2025-10-23 07:37",
+   "specimen": "血清",
+   "template": "L2",
+   "title": "心衰标志物"
+  }
+ ],
+ "labs": [
+  {
+   "app_item_id": null,
+   "comparator": "",
+   "concept": "NTBNP",
+   "context": "table",
+   "flag": "H",
+   "flag_printed": "H",
+   "page": 1,
+   "printed_code": "NTproBNP",
+   "printed_name": "N末端B型利钠肽原",
+   "ref_high": 125,
+   "ref_low": 0,
+   "ref_printed": "<125",
+   "reported_at": "2025-10-23 11:47",
+   "sample_at": "2025-10-23 07:37",
+   "specimen": "serum",
+   "unit": "pg/mL",
+   "value_kind": "numeric",
+   "value_num": 5058.0,
+   "value_raw": "5058"
+  }
+ ],
+ "observations": [],
+ "pages": 1,
+ "patient_id": "HO-024",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "afde46645e28b1259fd2c9a792171ed3a9530551bd4ddb7015bdd05a9a23a628",
+ "synthetic": true,
+ "template": "L2"
+}

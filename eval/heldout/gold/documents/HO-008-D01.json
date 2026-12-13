@@ -1,0 +1,119 @@
+{
+ "doc_date": "2025-01-01",
+ "doc_type": "admission_note",
+ "document_id": "HO-008-D01",
+ "events": [
+  {
+   "kind": "allergy",
+   "name": "青霉素",
+   "printed": "青霉素类"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "右侧胸腔积液",
+   "printed": "右侧胸腔积液（性质待查）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "肺部感染",
+   "printed": "肺部感染"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "心房颤动",
+   "printed": "心房颤动"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "慢性肾脏病3期",
+   "printed": "慢性肾脏病3期"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "脑梗死个人史",
+   "printed": "脑梗死个人史"
+  }
+ ],
+ "file_text": "HO-008-D01_admission_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H3",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900001,
+   "comparator": "",
+   "concept": "CEA",
+   "context": "narrative",
+   "printed_name": "CEA",
+   "sample_at": "2025-01-02 08:10",
+   "specimen": "serum",
+   "unit": "ng/mL",
+   "value_kind": "numeric",
+   "value_num": 3.68,
+   "value_raw": "3.68"
+  },
+  {
+   "app_item_id": 900003,
+   "comparator": "",
+   "concept": "CA125",
+   "context": "narrative",
+   "printed_name": "糖类抗原125",
+   "sample_at": "2025-01-02 08:10",
+   "specimen": "serum",
+   "unit": "U/mL",
+   "value_kind": "numeric",
+   "value_num": 200.7,
+   "value_raw": "200.7"
+  }
+ ],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2025-01-01",
+   "item": "T",
+   "unit": "℃",
+   "value": "38.1"
+  },
+  {
+   "app_item_id": 910002,
+   "date": "2025-01-01",
+   "item": "HR",
+   "unit": "次/分",
+   "value": "91"
+  },
+  {
+   "app_item_id": 910003,
+   "date": "2025-01-01",
+   "item": "RR",
+   "unit": "次/分",
+   "value": "21"
+  },
+  {
+   "app_item_id": 910004,
+   "date": "2025-01-01",
+   "item": "SBP",
+   "unit": "mmHg",
+   "value": "140"
+  },
+  {
+   "app_item_id": 910005,
+   "date": "2025-01-01",
+   "item": "DBP",
+   "unit": "mmHg",
+   "value": "61"
+  },
+  {
+   "app_item_id": 910006,
+   "date": "2025-01-01",
+   "item": "SPO2",
+   "unit": "%",
+   "value": "89"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-008",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "2ae9168064fb5faac563ab817bc1d78591347a504698de26e77d1475e00e3a1f",
+ "synthetic": true,
+ "template": "REC-A"
+}

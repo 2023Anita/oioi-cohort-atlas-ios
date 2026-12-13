@@ -1,0 +1,67 @@
+{
+ "doc_date": "2025-09-18",
+ "doc_type": "admission_note",
+ "document_id": "HO-010-D01",
+ "events": [
+  {
+   "kind": "diagnosis",
+   "name": "右侧胸腔积液",
+   "printed": "右侧胸腔积液（性质待查）"
+  }
+ ],
+ "file_text": "HO-010-D01_admission_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H2",
+ "lab_reports": [],
+ "labs": [],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2025-09-18",
+   "item": "T",
+   "unit": "℃",
+   "value": "38.1"
+  },
+  {
+   "app_item_id": 910002,
+   "date": "2025-09-18",
+   "item": "HR",
+   "unit": "次/分",
+   "value": "77"
+  },
+  {
+   "app_item_id": 910003,
+   "date": "2025-09-18",
+   "item": "RR",
+   "unit": "次/分",
+   "value": "18"
+  },
+  {
+   "app_item_id": 910004,
+   "date": "2025-09-18",
+   "item": "SBP",
+   "unit": "mmHg",
+   "value": "127"
+  },
+  {
+   "app_item_id": 910005,
+   "date": "2025-09-18",
+   "item": "DBP",
+   "unit": "mmHg",
+   "value": "87"
+  },
+  {
+   "app_item_id": 910006,
+   "date": "2025-09-18",
+   "item": "SPO2",
+   "unit": "%",
+   "value": "89"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-010",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "37fe7c04cf76125e32eb9fdb4467b46fd9a238725c6198547a19c266af3d14b7",
+ "synthetic": true,
+ "template": "REC-B"
+}

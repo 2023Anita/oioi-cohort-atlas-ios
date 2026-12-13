@@ -1,0 +1,110 @@
+{
+ "doc_date": "2025-05-18",
+ "doc_type": "discharge_summary",
+ "document_id": "HO-005-D07",
+ "events": [
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸腔穿刺术"
+  },
+  {
+   "kind": "pathology",
+   "name": "恶性肿瘤细胞",
+   "printed": "找到恶性肿瘤细胞"
+  },
+  {
+   "brand": "",
+   "dose": "0.1g",
+   "freq": "d1-3",
+   "kind": "medication",
+   "name": "依托泊苷",
+   "printed": "依托泊苷",
+   "route": "ivgtt"
+  },
+  {
+   "brand": "",
+   "dose": "40mg",
+   "freq": "d1-3",
+   "kind": "medication",
+   "name": "顺铂",
+   "printed": "顺铂",
+   "route": "ivgtt"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "小细胞肺癌",
+   "printed": "小细胞肺癌（广泛期）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "恶性胸腔积液",
+   "printed": "恶性胸腔积液"
+  }
+ ],
+ "file_text": "HO-005-D07_discharge_summary.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H3",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900010,
+   "comparator": "",
+   "concept": "PF_ADA",
+   "context": "narrative",
+   "printed_name": "胸水ADA",
+   "sample_at": "2025-05-01 09:38",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 10.1,
+   "value_raw": "10.1"
+  },
+  {
+   "app_item_id": 900012,
+   "comparator": "",
+   "concept": "PF_LDH",
+   "context": "narrative",
+   "printed_name": "胸水LDH",
+   "sample_at": "2025-05-01 09:38",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 90.0,
+   "value_raw": "90"
+  },
+  {
+   "app_item_id": 900016,
+   "comparator": "",
+   "concept": "PF_GLU",
+   "context": "narrative",
+   "printed_name": "胸水葡萄糖",
+   "sample_at": "2025-05-01 09:38",
+   "specimen": "pleuralFluid",
+   "unit": "mmol/L",
+   "value_kind": "numeric",
+   "value_num": 3.35,
+   "value_raw": "3.35"
+  },
+  {
+   "app_item_id": 900002,
+   "comparator": "",
+   "concept": "PF_CEA",
+   "context": "narrative",
+   "printed_name": "胸水CEA",
+   "sample_at": "2025-05-01 09:40",
+   "specimen": "pleuralFluid",
+   "unit": "ng/ml",
+   "value_kind": "numeric",
+   "value_num": 2.06,
+   "value_raw": "2.06"
+  }
+ ],
+ "observations": [],
+ "pages": 1,
+ "patient_id": "HO-005",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "8ea4a6da9d53421416e2dcb39e324636291b5811d6b038a33960839b4abbff13",
+ "synthetic": true,
+ "template": "REC-A"
+}

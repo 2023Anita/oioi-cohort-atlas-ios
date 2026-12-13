@@ -1,0 +1,110 @@
+{
+ "doc_date": "2025-09-24",
+ "doc_type": "discharge_summary",
+ "document_id": "HO-017-D07",
+ "events": [
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸腔穿刺术"
+  },
+  {
+   "brand": "舒普深",
+   "dose": "3g",
+   "freq": "q12h",
+   "kind": "medication",
+   "name": "头孢哌酮舒巴坦",
+   "printed": "头孢哌酮舒巴坦",
+   "route": "ivgtt"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "脓胸",
+   "printed": "右侧脓胸"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "社区获得性肺炎",
+   "printed": "社区获得性肺炎"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "2型糖尿病",
+   "printed": "2型糖尿病"
+  },
+  {
+   "brand": "诺和锐",
+   "dose": "6U",
+   "freq": "tid",
+   "kind": "medication",
+   "name": "门冬胰岛素",
+   "printed": "门冬胰岛素",
+   "route": "ih"
+  }
+ ],
+ "file_text": "HO-017-D07_discharge_summary.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H2",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900010,
+   "comparator": "",
+   "concept": "PF_ADA",
+   "context": "narrative",
+   "printed_name": "胸水ADA",
+   "sample_at": "2025-09-03 09:52",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 41.3,
+   "value_raw": "41.3"
+  },
+  {
+   "app_item_id": 900012,
+   "comparator": "",
+   "concept": "PF_LDH",
+   "context": "narrative",
+   "printed_name": "胸水LDH",
+   "sample_at": "2025-09-03 09:52",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 2156.0,
+   "value_raw": "2156"
+  },
+  {
+   "app_item_id": 900016,
+   "comparator": "",
+   "concept": "PF_GLU",
+   "context": "narrative",
+   "printed_name": "胸水葡萄糖",
+   "sample_at": "2025-09-03 09:52",
+   "specimen": "pleuralFluid",
+   "unit": "mmol/L",
+   "value_kind": "numeric",
+   "value_num": 1.26,
+   "value_raw": "1.26"
+  },
+  {
+   "app_item_id": 900002,
+   "comparator": "",
+   "concept": "PF_CEA",
+   "context": "narrative",
+   "printed_name": "胸水CEA",
+   "sample_at": "2025-09-03 09:36",
+   "specimen": "pleuralFluid",
+   "unit": "ng/mL",
+   "value_kind": "numeric",
+   "value_num": 0.57,
+   "value_raw": "0.57"
+  }
+ ],
+ "observations": [],
+ "pages": 1,
+ "patient_id": "HO-017",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "c7ef6ecfa741ba09f2dfafbace4e14c51604fe49a188118b7d43c826287953aa",
+ "synthetic": true,
+ "template": "REC-B"
+}

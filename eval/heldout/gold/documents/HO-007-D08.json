@@ -1,0 +1,148 @@
+{
+ "doc_date": "2024-05-12",
+ "doc_type": "discharge_summary",
+ "document_id": "HO-007-D08",
+ "events": [
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸腔穿刺术"
+  },
+  {
+   "kind": "procedure",
+   "name": "内科胸腔镜检查",
+   "printed": "内科胸腔镜检查"
+  },
+  {
+   "kind": "procedure",
+   "name": "胸膜活检术",
+   "printed": "胸膜活检术"
+  },
+  {
+   "kind": "pathology",
+   "name": "肉芽肿性炎",
+   "printed": "（左侧壁层胸膜）肉芽肿性炎伴干酪样坏死，抗酸染色(+)"
+  },
+  {
+   "brand": "",
+   "dose": "0.3g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "异烟肼",
+   "printed": "异烟肼",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "0.45g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "利福平",
+   "printed": "利福平",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "1.5g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "吡嗪酰胺",
+   "printed": "吡嗪酰胺",
+   "route": "po"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "结核性胸膜炎",
+   "printed": "结核性胸膜炎"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "左侧胸腔积液",
+   "printed": "左侧胸腔积液"
+  },
+  {
+   "brand": "",
+   "dose": "0.3g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "异烟肼",
+   "printed": "异烟肼",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "0.45g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "利福平",
+   "printed": "利福平",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "1.5g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "吡嗪酰胺",
+   "printed": "吡嗪酰胺",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "0.75g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "乙胺丁醇",
+   "printed": "乙胺丁醇",
+   "route": "po"
+  },
+  {
+   "brand": "百赛诺",
+   "dose": "25mg",
+   "freq": "tid",
+   "kind": "medication",
+   "name": "双环醇",
+   "printed": "双环醇",
+   "route": "po"
+  }
+ ],
+ "file_text": "HO-007-D08_discharge_summary.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H1",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900012,
+   "comparator": "",
+   "concept": "PF_LDH",
+   "context": "narrative",
+   "printed_name": "胸水LDH",
+   "sample_at": "2024-04-21 09:44",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 409.0,
+   "value_raw": "409"
+  },
+  {
+   "app_item_id": 900016,
+   "comparator": "",
+   "concept": "PF_GLU",
+   "context": "narrative",
+   "printed_name": "胸水葡萄糖",
+   "sample_at": "2024-04-21 09:44",
+   "specimen": "pleuralFluid",
+   "unit": "mmol/L",
+   "value_kind": "numeric",
+   "value_num": 4.92,
+   "value_raw": "4.92"
+  }
+ ],
+ "observations": [],
+ "pages": 1,
+ "patient_id": "HO-007",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "4f3ffd649b434b4d500c354c073afc29d17ea74838176362f9725d7d693271cf",
+ "synthetic": true,
+ "template": "REC-A"
+}

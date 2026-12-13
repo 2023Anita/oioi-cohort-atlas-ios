@@ -1,0 +1,161 @@
+{
+ "doc_date": "2024-05-14",
+ "doc_type": "admission_note",
+ "document_id": "HO-029-D01",
+ "events": [
+  {
+   "kind": "allergy",
+   "name": "头孢呋辛",
+   "printed": "头孢呋辛（西力欣）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "双侧胸腔积液",
+   "printed": "双侧胸腔积液（性质待查）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "脑梗死个人史",
+   "printed": "脑梗死个人史"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "慢性阻塞性肺疾病",
+   "printed": "慢性阻塞性肺疾病"
+  }
+ ],
+ "file_text": "HO-029-D01_admission_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H4",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900041,
+   "comparator": "",
+   "concept": "WBC",
+   "context": "narrative",
+   "printed_name": "WBC",
+   "sample_at": "2024-05-15 08:01",
+   "specimen": "wholeBlood",
+   "unit": "×10^9/L",
+   "value_kind": "numeric",
+   "value_num": 9.71,
+   "value_raw": "9.71"
+  },
+  {
+   "app_item_id": null,
+   "comparator": "",
+   "concept": "NEUT%",
+   "context": "narrative",
+   "printed_name": "NE%",
+   "sample_at": "2024-05-15 08:01",
+   "specimen": "wholeBlood",
+   "unit": "%",
+   "value_kind": "numeric",
+   "value_num": 68.5,
+   "value_raw": "68.5"
+  },
+  {
+   "app_item_id": null,
+   "comparator": "",
+   "concept": "HGB",
+   "context": "narrative",
+   "printed_name": "HGB",
+   "sample_at": "2024-05-15 08:01",
+   "specimen": "wholeBlood",
+   "unit": "g/L",
+   "value_kind": "numeric",
+   "value_num": 112.0,
+   "value_raw": "112"
+  },
+  {
+   "app_item_id": null,
+   "comparator": "",
+   "concept": "PLT",
+   "context": "narrative",
+   "printed_name": "PLT",
+   "sample_at": "2024-05-15 08:01",
+   "specimen": "wholeBlood",
+   "unit": "10^9/L",
+   "value_kind": "numeric",
+   "value_num": 228.0,
+   "value_raw": "228"
+  },
+  {
+   "app_item_id": 900001,
+   "comparator": "",
+   "concept": "CEA",
+   "context": "narrative",
+   "printed_name": "癌胚抗原",
+   "sample_at": "2024-05-15 08:01",
+   "specimen": "serum",
+   "unit": "ng/mL",
+   "value_kind": "numeric",
+   "value_num": 1.81,
+   "value_raw": "1.81"
+  },
+  {
+   "app_item_id": 900003,
+   "comparator": "",
+   "concept": "CA125",
+   "context": "narrative",
+   "printed_name": "CA-125",
+   "sample_at": "2024-05-15 08:01",
+   "specimen": "serum",
+   "unit": "U/mL",
+   "value_kind": "numeric",
+   "value_num": 45.4,
+   "value_raw": "45.4"
+  }
+ ],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2024-05-14",
+   "item": "T",
+   "unit": "℃",
+   "value": "38.4"
+  },
+  {
+   "app_item_id": 910002,
+   "date": "2024-05-14",
+   "item": "HR",
+   "unit": "次/分",
+   "value": "83"
+  },
+  {
+   "app_item_id": 910003,
+   "date": "2024-05-14",
+   "item": "RR",
+   "unit": "次/分",
+   "value": "24"
+  },
+  {
+   "app_item_id": 910004,
+   "date": "2024-05-14",
+   "item": "SBP",
+   "unit": "mmHg",
+   "value": "129"
+  },
+  {
+   "app_item_id": 910005,
+   "date": "2024-05-14",
+   "item": "DBP",
+   "unit": "mmHg",
+   "value": "81"
+  },
+  {
+   "app_item_id": 910006,
+   "date": "2024-05-14",
+   "item": "SPO2",
+   "unit": "%",
+   "value": "96"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-029",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "9eb7dbf28dde479d87434272565d8a0176d38517d5fbeddac54c8ca01b509d65",
+ "synthetic": true,
+ "template": "REC-B"
+}

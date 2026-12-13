@@ -1,0 +1,82 @@
+{
+ "doc_date": "2024-09-10",
+ "doc_type": "admission_note",
+ "document_id": "HO-009-D01",
+ "events": [
+  {
+   "kind": "diagnosis",
+   "name": "双侧胸腔积液",
+   "printed": "双侧胸腔积液（性质待查）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "慢性肾脏病3期",
+   "printed": "慢性肾脏病3期"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "冠状动脉粥样硬化性心脏病",
+   "printed": "冠状动脉粥样硬化性心脏病"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "脑梗死个人史",
+   "printed": "脑梗死个人史"
+  }
+ ],
+ "file_text": "HO-009-D01_admission_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H1",
+ "lab_reports": [],
+ "labs": [],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2024-09-10",
+   "item": "T",
+   "unit": "℃",
+   "value": "38.1"
+  },
+  {
+   "app_item_id": 910002,
+   "date": "2024-09-10",
+   "item": "HR",
+   "unit": "次/分",
+   "value": "86"
+  },
+  {
+   "app_item_id": 910003,
+   "date": "2024-09-10",
+   "item": "RR",
+   "unit": "次/分",
+   "value": "25"
+  },
+  {
+   "app_item_id": 910004,
+   "date": "2024-09-10",
+   "item": "SBP",
+   "unit": "mmHg",
+   "value": "115"
+  },
+  {
+   "app_item_id": 910005,
+   "date": "2024-09-10",
+   "item": "DBP",
+   "unit": "mmHg",
+   "value": "76"
+  },
+  {
+   "app_item_id": 910006,
+   "date": "2024-09-10",
+   "item": "SPO2",
+   "unit": "%",
+   "value": "92"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-009",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "83aed5439b6cb115021df27243b01cdcdf14cf8234a7900f960a0219706cb681",
+ "synthetic": true,
+ "template": "REC-A"
+}

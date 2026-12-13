@@ -1,0 +1,73 @@
+{
+ "doc_date": "2025-08-19",
+ "doc_type": "lab_report",
+ "document_id": "HO-011-D02",
+ "events": [],
+ "file_text": "HO-011-D02_lab_report.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H4",
+ "lab_reports": [
+  {
+   "page": 1,
+   "panel": "inflam",
+   "received_at": "2025-08-19 09:04",
+   "report_no": "889789352414",
+   "reported_at": "2025-08-19 11:36",
+   "sample_at": "2025-08-19 08:33",
+   "specimen": "血清",
+   "template": "L4",
+   "title": "降钙素原+CRP"
+  }
+ ],
+ "labs": [
+  {
+   "app_item_id": 900042,
+   "comparator": "",
+   "concept": "CRP",
+   "context": "table",
+   "flag": "H",
+   "flag_printed": "H",
+   "page": 1,
+   "printed_code": "CRP",
+   "printed_name": "C-反应蛋白",
+   "ref_high": 10,
+   "ref_low": 0,
+   "ref_printed": "≤10.0",
+   "reported_at": "2025-08-19 11:36",
+   "sample_at": "2025-08-19 08:33",
+   "specimen": "serum",
+   "unit": "mg/L",
+   "value_kind": "numeric",
+   "value_num": 12.1,
+   "value_raw": "12.1"
+  },
+  {
+   "app_item_id": null,
+   "comparator": "",
+   "concept": "PCT",
+   "context": "table",
+   "flag": "H",
+   "flag_printed": "H",
+   "page": 1,
+   "printed_code": "PCT",
+   "printed_name": "降钙素原",
+   "ref_high": 0.05,
+   "ref_low": 0,
+   "ref_printed": "≤0.1",
+   "reported_at": "2025-08-19 11:36",
+   "sample_at": "2025-08-19 08:33",
+   "specimen": "serum",
+   "unit": "ng/ml",
+   "value_kind": "numeric",
+   "value_num": 0.06,
+   "value_raw": "0.06"
+  }
+ ],
+ "observations": [],
+ "pages": 1,
+ "patient_id": "HO-011",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "6b82ea88a00ee24528fdfd2cb5101527239138b9dcb8dd31c87b7ef7850d2087",
+ "synthetic": true,
+ "template": "L4"
+}

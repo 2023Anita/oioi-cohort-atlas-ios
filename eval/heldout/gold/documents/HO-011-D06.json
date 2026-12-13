@@ -1,0 +1,156 @@
+{
+ "doc_date": "2025-08-24",
+ "doc_type": "icu_transfer_note",
+ "document_id": "HO-011-D06",
+ "events": [
+  {
+   "kind": "diagnosis",
+   "name": "Ⅰ型呼吸衰竭",
+   "printed": "Ⅰ型呼吸衰竭"
+  },
+  {
+   "kind": "procedure",
+   "name": "中心静脉置管术",
+   "printed": "右锁骨下静脉置管"
+  },
+  {
+   "brand": "甲强龙",
+   "dose": "40mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "甲泼尼龙",
+   "printed": "甲泼尼龙",
+   "route": "iv"
+  },
+  {
+   "brand": "艾贝宁",
+   "dose": "0.4μg/(kg·h)",
+   "freq": "持续",
+   "kind": "medication",
+   "name": "右美托咪定",
+   "printed": "右美托咪定（艾贝宁）",
+   "route": "泵入"
+  }
+ ],
+ "file_text": "HO-011-D06_icu_transfer_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H4",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": null,
+   "comparator": "",
+   "concept": "PH",
+   "context": "narrative",
+   "printed_name": "pH",
+   "sample_at": "2025-08-24 02:58",
+   "specimen": "arterialBlood",
+   "unit": "",
+   "value_kind": "numeric",
+   "value_num": 7.381,
+   "value_raw": "7.381"
+  },
+  {
+   "app_item_id": null,
+   "comparator": "",
+   "concept": "PCO2",
+   "context": "narrative",
+   "printed_name": "PaCO2",
+   "sample_at": "2025-08-24 02:58",
+   "specimen": "arterialBlood",
+   "unit": "mmHg",
+   "value_kind": "numeric",
+   "value_num": 37.7,
+   "value_raw": "37.7"
+  },
+  {
+   "app_item_id": null,
+   "comparator": "",
+   "concept": "PO2",
+   "context": "narrative",
+   "printed_name": "PaO2",
+   "sample_at": "2025-08-24 02:58",
+   "specimen": "arterialBlood",
+   "unit": "mmHg",
+   "value_kind": "numeric",
+   "value_num": 73.8,
+   "value_raw": "73.8"
+  },
+  {
+   "app_item_id": 900050,
+   "comparator": "",
+   "concept": "SAO2",
+   "context": "narrative",
+   "printed_name": "SaO2",
+   "sample_at": "2025-08-24 02:58",
+   "specimen": "arterialBlood",
+   "unit": "%",
+   "value_kind": "numeric",
+   "value_num": 93.3,
+   "value_raw": "93.3"
+  },
+  {
+   "app_item_id": null,
+   "comparator": "",
+   "concept": "LAC",
+   "context": "narrative",
+   "printed_name": "Lac",
+   "sample_at": "2025-08-24 02:58",
+   "specimen": "arterialBlood",
+   "unit": "mmol/L",
+   "value_kind": "numeric",
+   "value_num": 0.4,
+   "value_raw": "0.4"
+  }
+ ],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2025-08-24",
+   "item": "T",
+   "unit": "℃",
+   "value": "39.1"
+  },
+  {
+   "app_item_id": 910002,
+   "date": "2025-08-24",
+   "item": "HR",
+   "unit": "次/分",
+   "value": "129"
+  },
+  {
+   "app_item_id": 910003,
+   "date": "2025-08-24",
+   "item": "RR",
+   "unit": "次/分",
+   "value": "26"
+  },
+  {
+   "app_item_id": 910004,
+   "date": "2025-08-24",
+   "item": "SBP",
+   "unit": "mmHg",
+   "value": "94"
+  },
+  {
+   "app_item_id": 910005,
+   "date": "2025-08-24",
+   "item": "DBP",
+   "unit": "mmHg",
+   "value": "57"
+  },
+  {
+   "app_item_id": 910006,
+   "date": "2025-08-24",
+   "item": "SPO2",
+   "unit": "%",
+   "value": "86"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-011",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "0d27ffb41f9025439e3a3d3c48a836c221c6967c7f48ef5d23c2e26a4e1b6ade",
+ "synthetic": true,
+ "template": "REC-B"
+}

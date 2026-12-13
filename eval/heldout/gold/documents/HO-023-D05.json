@@ -1,0 +1,52 @@
+{
+ "doc_date": "2026-03-03",
+ "doc_type": "lab_report",
+ "document_id": "HO-023-D05",
+ "events": [],
+ "file_text": "HO-023-D05_lab_report.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H3",
+ "lab_reports": [
+  {
+   "page": 1,
+   "panel": "esr",
+   "received_at": "2026-03-03 09:18",
+   "report_no": "464568988077",
+   "reported_at": "2026-03-03 11:24",
+   "sample_at": "2026-03-03 08:21",
+   "specimen": "全血",
+   "template": "L3",
+   "title": "红细胞沉降率"
+  }
+ ],
+ "labs": [
+  {
+   "app_item_id": 900040,
+   "comparator": "",
+   "concept": "ESR",
+   "context": "table",
+   "flag": "H",
+   "flag_printed": "↑",
+   "page": 1,
+   "printed_code": "ESR",
+   "printed_name": "红细胞沉降率",
+   "ref_high": 15,
+   "ref_low": 0,
+   "ref_printed": "(0-15)",
+   "reported_at": "2026-03-03 11:24",
+   "sample_at": "2026-03-03 08:21",
+   "specimen": "wholeBlood",
+   "unit": "mm/h",
+   "value_kind": "numeric",
+   "value_num": 103.0,
+   "value_raw": "103"
+  }
+ ],
+ "observations": [],
+ "pages": 1,
+ "patient_id": "HO-023",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "a5330737c0e88b4105a1a8596e48042207099a34c8167ef669f9dcb36a69b55b",
+ "synthetic": true,
+ "template": "L3"
+}

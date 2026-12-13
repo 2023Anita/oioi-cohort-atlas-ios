@@ -1,0 +1,166 @@
+{
+ "doc_date": "2025-07-01",
+ "doc_type": "admission_note",
+ "document_id": "HO-013-D01",
+ "events": [
+  {
+   "kind": "allergy",
+   "name": "碘造影剂",
+   "printed": "碘对比剂"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "右侧胸腔积液",
+   "printed": "右侧胸腔积液（性质待查）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "高血压病2级",
+   "printed": "高血压病2级"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "慢性肾脏病3期",
+   "printed": "慢性肾脏病3期"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "慢性阻塞性肺疾病",
+   "printed": "慢性阻塞性肺疾病"
+  }
+ ],
+ "file_text": "HO-013-D01_admission_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H4",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900041,
+   "comparator": "",
+   "concept": "WBC",
+   "context": "narrative",
+   "printed_name": "白细胞计数",
+   "sample_at": "2025-07-02 06:44",
+   "specimen": "wholeBlood",
+   "unit": "10*9/L",
+   "value_kind": "numeric",
+   "value_num": 9.54,
+   "value_raw": "9.54"
+  },
+  {
+   "app_item_id": null,
+   "comparator": "",
+   "concept": "NEUT%",
+   "context": "narrative",
+   "printed_name": "NEUT%",
+   "sample_at": "2025-07-02 06:44",
+   "specimen": "wholeBlood",
+   "unit": "%",
+   "value_kind": "numeric",
+   "value_num": 58.1,
+   "value_raw": "58.1"
+  },
+  {
+   "app_item_id": null,
+   "comparator": "",
+   "concept": "HGB",
+   "context": "narrative",
+   "printed_name": "HGB",
+   "sample_at": "2025-07-02 06:44",
+   "specimen": "wholeBlood",
+   "unit": "g/L",
+   "value_kind": "numeric",
+   "value_num": 150.0,
+   "value_raw": "150"
+  },
+  {
+   "app_item_id": null,
+   "comparator": "",
+   "concept": "PLT",
+   "context": "narrative",
+   "printed_name": "血小板计数",
+   "sample_at": "2025-07-02 06:44",
+   "specimen": "wholeBlood",
+   "unit": "×10^9/L",
+   "value_kind": "numeric",
+   "value_num": 161.0,
+   "value_raw": "161"
+  },
+  {
+   "app_item_id": 900001,
+   "comparator": "",
+   "concept": "CEA",
+   "context": "narrative",
+   "printed_name": "CEA",
+   "sample_at": "2025-07-02 06:49",
+   "specimen": "serum",
+   "unit": "ng/ml",
+   "value_kind": "numeric",
+   "value_num": 82.83,
+   "value_raw": "82.83"
+  },
+  {
+   "app_item_id": 900003,
+   "comparator": "",
+   "concept": "CA125",
+   "context": "narrative",
+   "printed_name": "糖类抗原125",
+   "sample_at": "2025-07-02 06:49",
+   "specimen": "serum",
+   "unit": "U/ml",
+   "value_kind": "numeric",
+   "value_num": 122.9,
+   "value_raw": "122.9"
+  }
+ ],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2025-07-01",
+   "item": "T",
+   "unit": "℃",
+   "value": "37.6"
+  },
+  {
+   "app_item_id": 910002,
+   "date": "2025-07-01",
+   "item": "HR",
+   "unit": "次/分",
+   "value": "91"
+  },
+  {
+   "app_item_id": 910003,
+   "date": "2025-07-01",
+   "item": "RR",
+   "unit": "次/分",
+   "value": "25"
+  },
+  {
+   "app_item_id": 910004,
+   "date": "2025-07-01",
+   "item": "SBP",
+   "unit": "mmHg",
+   "value": "134"
+  },
+  {
+   "app_item_id": 910005,
+   "date": "2025-07-01",
+   "item": "DBP",
+   "unit": "mmHg",
+   "value": "90"
+  },
+  {
+   "app_item_id": 910006,
+   "date": "2025-07-01",
+   "item": "SPO2",
+   "unit": "%",
+   "value": "96"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-013",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "23eb7163282863308b2f15327cf703cd71f6472a26507c03b5807b752518e2b5",
+ "synthetic": true,
+ "template": "REC-B"
+}

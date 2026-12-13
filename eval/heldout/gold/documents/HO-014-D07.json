@@ -1,0 +1,146 @@
+{
+ "doc_date": "2024-09-25",
+ "doc_type": "discharge_summary",
+ "document_id": "HO-014-D07",
+ "events": [
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸腔穿刺术"
+  },
+  {
+   "brand": "",
+   "dose": "0.3g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "异烟肼",
+   "printed": "异烟肼片",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "0.45g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "利福平",
+   "printed": "利福平胶囊",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "1.5g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "吡嗪酰胺",
+   "printed": "吡嗪酰胺",
+   "route": "po"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "结核性胸膜炎",
+   "printed": "结核性胸膜炎"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "右侧胸腔积液",
+   "printed": "右侧胸腔积液"
+  },
+  {
+   "brand": "",
+   "dose": "0.3g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "异烟肼",
+   "printed": "异烟肼",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "0.45g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "利福平",
+   "printed": "利福平",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "1.5g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "吡嗪酰胺",
+   "printed": "吡嗪酰胺片",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "0.75g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "乙胺丁醇",
+   "printed": "乙胺丁醇",
+   "route": "po"
+  },
+  {
+   "brand": "百赛诺",
+   "dose": "25mg",
+   "freq": "tid",
+   "kind": "medication",
+   "name": "双环醇",
+   "printed": "双环醇",
+   "route": "po"
+  }
+ ],
+ "file_text": "HO-014-D07_discharge_summary.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H2",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900010,
+   "comparator": "",
+   "concept": "PF_ADA",
+   "context": "narrative",
+   "printed_name": "胸水ADA",
+   "sample_at": "2024-09-04 09:59",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 67.8,
+   "value_raw": "67.8"
+  },
+  {
+   "app_item_id": 900012,
+   "comparator": "",
+   "concept": "PF_LDH",
+   "context": "narrative",
+   "printed_name": "胸水LDH",
+   "sample_at": "2024-09-04 09:59",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 555.0,
+   "value_raw": "555"
+  },
+  {
+   "app_item_id": 900016,
+   "comparator": "",
+   "concept": "PF_GLU",
+   "context": "narrative",
+   "printed_name": "胸水葡萄糖",
+   "sample_at": "2024-09-04 09:59",
+   "specimen": "pleuralFluid",
+   "unit": "mmol/L",
+   "value_kind": "numeric",
+   "value_num": 4.49,
+   "value_raw": "4.49"
+  }
+ ],
+ "observations": [],
+ "pages": 1,
+ "patient_id": "HO-014",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "46386569e61ff1ca6630806880e3ab8fd3b67147f8976294426d460b19bcf9f9",
+ "synthetic": true,
+ "template": "REC-B"
+}

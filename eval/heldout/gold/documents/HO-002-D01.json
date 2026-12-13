@@ -1,0 +1,135 @@
+{
+ "doc_date": "2025-11-04",
+ "doc_type": "admission_note",
+ "document_id": "HO-002-D01",
+ "events": [
+  {
+   "kind": "diagnosis",
+   "name": "右侧胸腔积液",
+   "printed": "右侧胸腔积液（性质待查）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "心房颤动",
+   "printed": "心房颤动"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "2型糖尿病",
+   "printed": "2型糖尿病"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "慢性肾脏病3期",
+   "printed": "慢性肾脏病3期"
+  }
+ ],
+ "file_text": "HO-002-D01_admission_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H1",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900041,
+   "comparator": "",
+   "concept": "WBC",
+   "context": "narrative",
+   "printed_name": "白细胞计数",
+   "sample_at": "2025-11-05 08:40",
+   "specimen": "wholeBlood",
+   "unit": "×10^9/L",
+   "value_kind": "numeric",
+   "value_num": 7.87,
+   "value_raw": "7.87"
+  },
+  {
+   "app_item_id": null,
+   "comparator": "",
+   "concept": "NEUT%",
+   "context": "narrative",
+   "printed_name": "NEUT%",
+   "sample_at": "2025-11-05 08:40",
+   "specimen": "wholeBlood",
+   "unit": "%",
+   "value_kind": "numeric",
+   "value_num": 66.6,
+   "value_raw": "66.6"
+  },
+  {
+   "app_item_id": null,
+   "comparator": "",
+   "concept": "HGB",
+   "context": "narrative",
+   "printed_name": "HGB",
+   "sample_at": "2025-11-05 08:40",
+   "specimen": "wholeBlood",
+   "unit": "g/L",
+   "value_kind": "numeric",
+   "value_num": 142.0,
+   "value_raw": "142"
+  },
+  {
+   "app_item_id": null,
+   "comparator": "",
+   "concept": "PLT",
+   "context": "narrative",
+   "printed_name": "血小板计数",
+   "sample_at": "2025-11-05 08:40",
+   "specimen": "wholeBlood",
+   "unit": "×10^9/L",
+   "value_kind": "numeric",
+   "value_num": 192.0,
+   "value_raw": "192"
+  }
+ ],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2025-11-04",
+   "item": "T",
+   "unit": "℃",
+   "value": "37.2"
+  },
+  {
+   "app_item_id": 910002,
+   "date": "2025-11-04",
+   "item": "HR",
+   "unit": "次/分",
+   "value": "78"
+  },
+  {
+   "app_item_id": 910003,
+   "date": "2025-11-04",
+   "item": "RR",
+   "unit": "次/分",
+   "value": "26"
+  },
+  {
+   "app_item_id": 910004,
+   "date": "2025-11-04",
+   "item": "SBP",
+   "unit": "mmHg",
+   "value": "124"
+  },
+  {
+   "app_item_id": 910005,
+   "date": "2025-11-04",
+   "item": "DBP",
+   "unit": "mmHg",
+   "value": "68"
+  },
+  {
+   "app_item_id": 910006,
+   "date": "2025-11-04",
+   "item": "SPO2",
+   "unit": "%",
+   "value": "91"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-002",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "1a7ec2d255a44cb688d30b0689d2ea8e21562514271f12e9f324211afc5951ee",
+ "synthetic": true,
+ "template": "REC-A"
+}

@@ -1,0 +1,72 @@
+{
+ "doc_date": "2024-04-19",
+ "doc_type": "admission_note",
+ "document_id": "HO-007-D01",
+ "events": [
+  {
+   "kind": "allergy",
+   "name": "左氧氟沙星",
+   "printed": "左氧氟沙星（可乐必妥）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "左侧胸腔积液",
+   "printed": "左侧胸腔积液（性质待查）"
+  }
+ ],
+ "file_text": "HO-007-D01_admission_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H1",
+ "lab_reports": [],
+ "labs": [],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2024-04-19",
+   "item": "T",
+   "unit": "℃",
+   "value": "37.2"
+  },
+  {
+   "app_item_id": 910002,
+   "date": "2024-04-19",
+   "item": "HR",
+   "unit": "次/分",
+   "value": "110"
+  },
+  {
+   "app_item_id": 910003,
+   "date": "2024-04-19",
+   "item": "RR",
+   "unit": "次/分",
+   "value": "23"
+  },
+  {
+   "app_item_id": 910004,
+   "date": "2024-04-19",
+   "item": "SBP",
+   "unit": "mmHg",
+   "value": "119"
+  },
+  {
+   "app_item_id": 910005,
+   "date": "2024-04-19",
+   "item": "DBP",
+   "unit": "mmHg",
+   "value": "65"
+  },
+  {
+   "app_item_id": 910006,
+   "date": "2024-04-19",
+   "item": "SPO2",
+   "unit": "%",
+   "value": "91"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-007",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "0f53f44e73070893eaa9d80ad220879dbea968e0668ba2cb1f796e12ef50a5f0",
+ "synthetic": true,
+ "template": "REC-A"
+}

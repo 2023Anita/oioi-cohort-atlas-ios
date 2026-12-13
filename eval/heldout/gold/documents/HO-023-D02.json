@@ -1,0 +1,99 @@
+{
+ "doc_date": "2026-03-02",
+ "doc_type": "progress_note",
+ "document_id": "HO-023-D02",
+ "events": [
+  {
+   "brand": "富露施",
+   "dose": "0.6g",
+   "freq": "bid",
+   "kind": "medication",
+   "name": "乙酰半胱氨酸",
+   "printed": "富露施",
+   "route": "po"
+  },
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸穿"
+  },
+  {
+   "brand": "",
+   "dose": "0.3g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "异烟肼",
+   "printed": "异烟肼",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "0.45g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "利福平",
+   "printed": "利福平",
+   "route": "po"
+  }
+ ],
+ "file_text": "HO-023-D02_progress_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H3",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900010,
+   "comparator": "",
+   "concept": "PF_ADA",
+   "context": "narrative",
+   "printed_name": "胸水ADA",
+   "sample_at": "2026-03-03 10:36",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 49.2,
+   "value_raw": "49.2"
+  },
+  {
+   "app_item_id": 900012,
+   "comparator": "",
+   "concept": "PF_LDH",
+   "context": "narrative",
+   "printed_name": "胸水LDH",
+   "sample_at": "2026-03-03 10:36",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 506.0,
+   "value_raw": "506"
+  },
+  {
+   "app_item_id": 900014,
+   "comparator": "",
+   "concept": "PF_TP",
+   "context": "narrative",
+   "printed_name": "胸水TP",
+   "sample_at": "2026-03-03 10:36",
+   "specimen": "pleuralFluid",
+   "unit": "g/L",
+   "value_kind": "numeric",
+   "value_num": 33.3,
+   "value_raw": "33.3"
+  }
+ ],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2026-03-04",
+   "item": "T",
+   "unit": "℃",
+   "value": "36.8"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-023",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "7118808846713e3f61a401f6aaa5d1105c7e496c150b0ab97917660d7d39c823",
+ "synthetic": true,
+ "template": "REC-A"
+}

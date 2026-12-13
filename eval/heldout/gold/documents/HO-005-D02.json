@@ -1,0 +1,113 @@
+{
+ "doc_date": "2025-04-29",
+ "doc_type": "progress_note",
+ "document_id": "HO-005-D02",
+ "events": [
+  {
+   "brand": "富露施",
+   "dose": "0.6g",
+   "freq": "bid",
+   "kind": "medication",
+   "name": "乙酰半胱氨酸",
+   "printed": "富露施",
+   "route": "po"
+  },
+  {
+   "brand": "洛赛克",
+   "dose": "40mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "奥美拉唑",
+   "printed": "奥美拉唑（洛赛克）",
+   "route": "ivgtt"
+  },
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸穿"
+  },
+  {
+   "kind": "procedure",
+   "name": "胸腔闭式引流术",
+   "printed": "胸腔闭式引流管"
+  },
+  {
+   "brand": "",
+   "dose": "0.1g",
+   "freq": "d1-3",
+   "kind": "medication",
+   "name": "依托泊苷",
+   "printed": "依托泊苷",
+   "route": "ivgtt"
+  },
+  {
+   "brand": "",
+   "dose": "40mg",
+   "freq": "d1-3",
+   "kind": "medication",
+   "name": "顺铂",
+   "printed": "顺铂",
+   "route": "ivgtt"
+  }
+ ],
+ "file_text": "HO-005-D02_progress_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H3",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900010,
+   "comparator": "",
+   "concept": "PF_ADA",
+   "context": "narrative",
+   "printed_name": "胸水ADA",
+   "sample_at": "2025-05-01 09:38",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 10.1,
+   "value_raw": "10.1"
+  },
+  {
+   "app_item_id": 900012,
+   "comparator": "",
+   "concept": "PF_LDH",
+   "context": "narrative",
+   "printed_name": "胸水LDH",
+   "sample_at": "2025-05-01 09:38",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 90.0,
+   "value_raw": "90"
+  },
+  {
+   "app_item_id": 900014,
+   "comparator": "",
+   "concept": "PF_TP",
+   "context": "narrative",
+   "printed_name": "胸水TP",
+   "sample_at": "2025-05-01 09:38",
+   "specimen": "pleuralFluid",
+   "unit": "g/L",
+   "value_kind": "numeric",
+   "value_num": 46.9,
+   "value_raw": "46.9"
+  }
+ ],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2025-05-02",
+   "item": "T",
+   "unit": "℃",
+   "value": "37.9"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-005",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "8f34ee02f013eae6d1cae22ee2f92bd369e9a9d926d692b56b7ec8e664aa2251",
+ "synthetic": true,
+ "template": "REC-A"
+}

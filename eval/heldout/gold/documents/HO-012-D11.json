@@ -1,0 +1,134 @@
+{
+ "doc_date": "2025-03-01",
+ "doc_type": "discharge_summary",
+ "document_id": "HO-012-D11",
+ "events": [
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸腔穿刺术"
+  },
+  {
+   "kind": "procedure",
+   "name": "内科胸腔镜检查",
+   "printed": "内科胸腔镜检查"
+  },
+  {
+   "kind": "procedure",
+   "name": "胸膜活检术",
+   "printed": "胸膜活检术"
+  },
+  {
+   "kind": "pathology",
+   "name": "腺癌",
+   "printed": "（右侧壁层胸膜）转移性腺癌，免疫组化：TTF-1(+)，NapsinA(+)，CK7(+)，CK20(-)；EGFR 19外显子缺失突变"
+  },
+  {
+   "brand": "易瑞沙",
+   "dose": "250mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "吉非替尼",
+   "printed": "吉非替尼",
+   "route": "po"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "肺腺癌",
+   "printed": "右肺腺癌（cT2aN2M1a IVA期，EGFR 19del）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "恶性胸腔积液",
+   "printed": "恶性胸腔积液"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "高血压病3级（很高危）",
+   "printed": "高血压病3级（很高危）"
+  },
+  {
+   "brand": "易瑞沙",
+   "dose": "250mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "吉非替尼",
+   "printed": "吉非替尼",
+   "route": "po"
+  },
+  {
+   "brand": "络活喜",
+   "dose": "5mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "氨氯地平",
+   "printed": "氨氯地平",
+   "route": "po"
+  }
+ ],
+ "file_text": "HO-012-D11_discharge_summary.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H1",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900010,
+   "comparator": "",
+   "concept": "PF_ADA",
+   "context": "narrative",
+   "printed_name": "胸水ADA",
+   "sample_at": "2025-02-21 12:10",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 10.2,
+   "value_raw": "10.2"
+  },
+  {
+   "app_item_id": 900012,
+   "comparator": "",
+   "concept": "PF_LDH",
+   "context": "narrative",
+   "printed_name": "胸水LDH",
+   "sample_at": "2025-02-21 12:10",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 357.0,
+   "value_raw": "357"
+  },
+  {
+   "app_item_id": 900016,
+   "comparator": "",
+   "concept": "PF_GLU",
+   "context": "narrative",
+   "printed_name": "胸水葡萄糖",
+   "sample_at": "2025-02-21 12:10",
+   "specimen": "pleuralFluid",
+   "unit": "mmol/L",
+   "value_kind": "numeric",
+   "value_num": 5.88,
+   "value_raw": "5.88"
+  },
+  {
+   "app_item_id": 900002,
+   "comparator": "",
+   "concept": "PF_CEA",
+   "context": "narrative",
+   "printed_name": "胸水CEA",
+   "sample_at": "2025-02-21 12:32",
+   "specimen": "pleuralFluid",
+   "unit": "ng/mL",
+   "value_kind": "numeric",
+   "value_num": 422.74,
+   "value_raw": "422.74"
+  }
+ ],
+ "observations": [],
+ "pages": 1,
+ "patient_id": "HO-012",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "abc9e689028e13b6517e45a2e78d45491f127ab02a240ccabdea9036927d43db",
+ "synthetic": true,
+ "template": "REC-A"
+}

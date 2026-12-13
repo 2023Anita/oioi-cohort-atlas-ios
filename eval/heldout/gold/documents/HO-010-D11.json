@@ -1,0 +1,112 @@
+{
+ "doc_date": "2025-10-19",
+ "doc_type": "discharge_summary",
+ "document_id": "HO-010-D11",
+ "events": [
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸腔穿刺术"
+  },
+  {
+   "kind": "procedure",
+   "name": "内科胸腔镜检查",
+   "printed": "内科胸腔镜检查"
+  },
+  {
+   "kind": "procedure",
+   "name": "胸膜活检术",
+   "printed": "胸膜活检术"
+  },
+  {
+   "kind": "pathology",
+   "name": "腺癌",
+   "printed": "（右侧壁层胸膜）转移性腺癌，免疫组化：TTF-1(+)，NapsinA(+)，CK7(+)，CK20(-)；EGFR 19外显子缺失突变"
+  },
+  {
+   "brand": "力比泰",
+   "dose": "0.8g",
+   "freq": "d1",
+   "kind": "medication",
+   "name": "培美曲塞",
+   "printed": "力比泰",
+   "route": "ivgtt"
+  },
+  {
+   "brand": "伯尔定",
+   "dose": "0.4g",
+   "freq": "d1",
+   "kind": "medication",
+   "name": "卡铂",
+   "printed": "卡铂",
+   "route": "ivgtt"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "肺腺癌",
+   "printed": "右肺腺癌（cT2aN2M1a IVA期，EGFR 19del）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "恶性胸腔积液",
+   "printed": "恶性胸腔积液"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "Ⅰ型呼吸衰竭",
+   "printed": "Ⅰ型呼吸衰竭"
+  }
+ ],
+ "file_text": "HO-010-D11_discharge_summary.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H2",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900010,
+   "comparator": "",
+   "concept": "PF_ADA",
+   "context": "narrative",
+   "printed_name": "胸水ADA",
+   "sample_at": "2025-09-19 14:23",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 18.6,
+   "value_raw": "18.6"
+  },
+  {
+   "app_item_id": 900012,
+   "comparator": "",
+   "concept": "PF_LDH",
+   "context": "narrative",
+   "printed_name": "胸水LDH",
+   "sample_at": "2025-09-19 14:23",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 384.0,
+   "value_raw": "384"
+  },
+  {
+   "app_item_id": 900016,
+   "comparator": "",
+   "concept": "PF_GLU",
+   "context": "narrative",
+   "printed_name": "胸水葡萄糖",
+   "sample_at": "2025-09-19 14:23",
+   "specimen": "pleuralFluid",
+   "unit": "mmol/L",
+   "value_kind": "numeric",
+   "value_num": 4.05,
+   "value_raw": "4.05"
+  }
+ ],
+ "observations": [],
+ "pages": 1,
+ "patient_id": "HO-010",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "90e268c907658e4d46527acd3a899cd0e4705d17fc06c1ba3e408685822adc7a",
+ "synthetic": true,
+ "template": "REC-B"
+}

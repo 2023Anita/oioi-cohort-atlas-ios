@@ -1,0 +1,72 @@
+{
+ "doc_date": "2024-01-27",
+ "doc_type": "admission_note",
+ "document_id": "HO-001-D01",
+ "events": [
+  {
+   "kind": "diagnosis",
+   "name": "双侧胸腔积液",
+   "printed": "双侧胸腔积液（性质待查）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "2型糖尿病",
+   "printed": "2型糖尿病"
+  }
+ ],
+ "file_text": "HO-001-D01_admission_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H5",
+ "lab_reports": [],
+ "labs": [],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2024-01-27",
+   "item": "T",
+   "unit": "℃",
+   "value": "36.8"
+  },
+  {
+   "app_item_id": 910002,
+   "date": "2024-01-27",
+   "item": "HR",
+   "unit": "次/分",
+   "value": "112"
+  },
+  {
+   "app_item_id": 910003,
+   "date": "2024-01-27",
+   "item": "RR",
+   "unit": "次/分",
+   "value": "23"
+  },
+  {
+   "app_item_id": 910004,
+   "date": "2024-01-27",
+   "item": "SBP",
+   "unit": "mmHg",
+   "value": "120"
+  },
+  {
+   "app_item_id": 910005,
+   "date": "2024-01-27",
+   "item": "DBP",
+   "unit": "mmHg",
+   "value": "91"
+  },
+  {
+   "app_item_id": 910006,
+   "date": "2024-01-27",
+   "item": "SPO2",
+   "unit": "%",
+   "value": "92"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-001",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "32c7c8606d46b087fdd8167c129fccccc744679e332c37ec675b676a3ac1263e",
+ "synthetic": true,
+ "template": "REC-C"
+}

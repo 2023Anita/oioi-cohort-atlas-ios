@@ -1,0 +1,95 @@
+{
+ "doc_date": "2024-04-19",
+ "doc_type": "progress_note",
+ "document_id": "HO-007-D02",
+ "events": [
+  {
+   "brand": "沐舒坦",
+   "dose": "30mg",
+   "freq": "bid",
+   "kind": "medication",
+   "name": "氨溴索",
+   "printed": "沐舒坦",
+   "route": "ivgtt"
+  },
+  {
+   "brand": "洛赛克",
+   "dose": "40mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "奥美拉唑",
+   "printed": "奥美拉唑",
+   "route": "ivgtt"
+  },
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸穿"
+  },
+  {
+   "brand": "",
+   "dose": "0.3g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "异烟肼",
+   "printed": "异烟肼",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "0.45g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "利福平",
+   "printed": "利福平",
+   "route": "po"
+  }
+ ],
+ "file_text": "HO-007-D02_progress_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H1",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900012,
+   "comparator": "",
+   "concept": "PF_LDH",
+   "context": "narrative",
+   "printed_name": "胸水LDH",
+   "sample_at": "2024-04-21 09:44",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 409.0,
+   "value_raw": "409"
+  },
+  {
+   "app_item_id": 900014,
+   "comparator": "",
+   "concept": "PF_TP",
+   "context": "narrative",
+   "printed_name": "胸水TP",
+   "sample_at": "2024-04-21 09:44",
+   "specimen": "pleuralFluid",
+   "unit": "g/L",
+   "value_kind": "numeric",
+   "value_num": 41.3,
+   "value_raw": "41.3"
+  }
+ ],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2024-04-22",
+   "item": "T",
+   "unit": "℃",
+   "value": "37.9"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-007",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "4e9caadd3401c847f79182a4cf2d5bda94649a36dce70de730e9c741854dcc1d",
+ "synthetic": true,
+ "template": "REC-A"
+}

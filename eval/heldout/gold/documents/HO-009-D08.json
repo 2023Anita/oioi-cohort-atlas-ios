@@ -1,0 +1,140 @@
+{
+ "doc_date": "2024-09-29",
+ "doc_type": "discharge_summary",
+ "document_id": "HO-009-D08",
+ "events": [
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸腔穿刺术"
+  },
+  {
+   "kind": "procedure",
+   "name": "内科胸腔镜检查",
+   "printed": "内科胸腔镜检查"
+  },
+  {
+   "kind": "procedure",
+   "name": "胸膜活检术",
+   "printed": "胸膜活检术"
+  },
+  {
+   "kind": "pathology",
+   "name": "恶性间皮瘤",
+   "printed": "（双侧壁层胸膜）恶性间皮瘤（上皮样型），Calretinin(+)，WT-1(+)，D2-40(+)"
+  },
+  {
+   "brand": "力比泰",
+   "dose": "0.8g",
+   "freq": "d1",
+   "kind": "medication",
+   "name": "培美曲塞",
+   "printed": "培美曲塞",
+   "route": "ivgtt"
+  },
+  {
+   "brand": "",
+   "dose": "40mg",
+   "freq": "d1-3",
+   "kind": "medication",
+   "name": "顺铂",
+   "printed": "顺铂",
+   "route": "ivgtt"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "恶性胸膜间皮瘤",
+   "printed": "恶性胸膜间皮瘤（上皮样型）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "恶性胸腔积液",
+   "printed": "恶性胸腔积液"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "慢性肾脏病3期",
+   "printed": "慢性肾脏病3期"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "冠状动脉粥样硬化性心脏病",
+   "printed": "冠状动脉粥样硬化性心脏病"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "脑梗死个人史",
+   "printed": "脑梗死个人史"
+  },
+  {
+   "brand": "立普妥",
+   "dose": "20mg",
+   "freq": "qn",
+   "kind": "medication",
+   "name": "阿托伐他汀",
+   "printed": "阿托伐他汀钙片（立普妥）",
+   "route": "po"
+  },
+  {
+   "brand": "拜阿司匹灵",
+   "dose": "100mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "阿司匹林",
+   "printed": "阿司匹林",
+   "route": "po"
+  }
+ ],
+ "file_text": "HO-009-D08_discharge_summary.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H1",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900010,
+   "comparator": "",
+   "concept": "PF_ADA",
+   "context": "narrative",
+   "printed_name": "胸水ADA",
+   "sample_at": "2024-09-11 15:42",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 12.1,
+   "value_raw": "12.1"
+  },
+  {
+   "app_item_id": 900012,
+   "comparator": "",
+   "concept": "PF_LDH",
+   "context": "narrative",
+   "printed_name": "胸水LDH",
+   "sample_at": "2024-09-11 15:42",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 689.0,
+   "value_raw": "689"
+  },
+  {
+   "app_item_id": 900016,
+   "comparator": "",
+   "concept": "PF_GLU",
+   "context": "narrative",
+   "printed_name": "胸水葡萄糖",
+   "sample_at": "2024-09-11 15:42",
+   "specimen": "pleuralFluid",
+   "unit": "mmol/L",
+   "value_kind": "numeric",
+   "value_num": 6.0,
+   "value_raw": "6.00"
+  }
+ ],
+ "observations": [],
+ "pages": 1,
+ "patient_id": "HO-009",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "dc9bef6057ebe37c6bf3661b180a67e851e5ca39fa9a83492e3b5a55418b7720",
+ "synthetic": true,
+ "template": "REC-A"
+}

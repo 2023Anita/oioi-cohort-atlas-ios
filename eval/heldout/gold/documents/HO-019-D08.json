@@ -1,0 +1,101 @@
+{
+ "doc_date": "2026-05-21",
+ "doc_type": "discharge_summary",
+ "document_id": "HO-019-D08",
+ "events": [
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸腔穿刺术"
+  },
+  {
+   "brand": "舒普深",
+   "dose": "3g",
+   "freq": "q12h",
+   "kind": "medication",
+   "name": "头孢哌酮舒巴坦",
+   "printed": "头孢哌酮舒巴坦",
+   "route": "ivgtt"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "脓胸",
+   "printed": "右侧脓胸"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "社区获得性肺炎",
+   "printed": "社区获得性肺炎"
+  },
+  {
+   "kind": "allergy",
+   "name": "磺胺类药物",
+   "printed": "磺胺类药物"
+  }
+ ],
+ "file_text": "HO-019-D08_discharge_summary.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H2",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900010,
+   "comparator": "",
+   "concept": "PF_ADA",
+   "context": "narrative",
+   "printed_name": "胸水ADA",
+   "sample_at": "2026-05-08 12:58",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 35.4,
+   "value_raw": "35.4"
+  },
+  {
+   "app_item_id": 900012,
+   "comparator": "",
+   "concept": "PF_LDH",
+   "context": "narrative",
+   "printed_name": "胸水LDH",
+   "sample_at": "2026-05-08 12:58",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 2474.0,
+   "value_raw": "2474"
+  },
+  {
+   "app_item_id": 900016,
+   "comparator": "",
+   "concept": "PF_GLU",
+   "context": "narrative",
+   "printed_name": "胸水葡萄糖",
+   "sample_at": "2026-05-08 12:58",
+   "specimen": "pleuralFluid",
+   "unit": "mmol/L",
+   "value_kind": "numeric",
+   "value_num": 1.6,
+   "value_raw": "1.60"
+  },
+  {
+   "app_item_id": 900040,
+   "comparator": "",
+   "concept": "ESR",
+   "context": "narrative",
+   "printed_name": "血沉",
+   "sample_at": "2026-05-07 08:53",
+   "specimen": "wholeBlood",
+   "unit": "mm/h",
+   "value_kind": "numeric",
+   "value_num": 29.0,
+   "value_raw": "29"
+  }
+ ],
+ "observations": [],
+ "pages": 1,
+ "patient_id": "HO-019",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "51c56716a9182a63cdfec64d0bd4d94892a8a843eab71d697f2685314ba7405e",
+ "synthetic": true,
+ "template": "REC-B"
+}

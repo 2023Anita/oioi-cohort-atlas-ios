@@ -1,0 +1,121 @@
+{
+ "doc_date": "2024-02-06",
+ "doc_type": "discharge_summary",
+ "document_id": "HO-001-D08",
+ "events": [
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸腔穿刺术"
+  },
+  {
+   "kind": "procedure",
+   "name": "内科胸腔镜检查",
+   "printed": "内科胸腔镜检查"
+  },
+  {
+   "kind": "procedure",
+   "name": "胸膜活检术",
+   "printed": "胸膜活检术"
+  },
+  {
+   "kind": "pathology",
+   "name": "恶性间皮瘤",
+   "printed": "（双侧壁层胸膜）恶性间皮瘤（上皮样型），Calretinin(+)，WT-1(+)，D2-40(+)"
+  },
+  {
+   "brand": "力比泰",
+   "dose": "0.8g",
+   "freq": "d1",
+   "kind": "medication",
+   "name": "培美曲塞",
+   "printed": "培美曲塞",
+   "route": "ivgtt"
+  },
+  {
+   "brand": "",
+   "dose": "40mg",
+   "freq": "d1-3",
+   "kind": "medication",
+   "name": "顺铂",
+   "printed": "顺铂",
+   "route": "ivgtt"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "恶性胸膜间皮瘤",
+   "printed": "恶性胸膜间皮瘤（上皮样型）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "恶性胸腔积液",
+   "printed": "恶性胸腔积液"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "2型糖尿病",
+   "printed": "2型糖尿病"
+  },
+  {
+   "brand": "格华止",
+   "dose": "0.5g",
+   "freq": "tid",
+   "kind": "medication",
+   "name": "二甲双胍",
+   "printed": "格华止",
+   "route": "po"
+  }
+ ],
+ "file_text": "HO-001-D08_discharge_summary.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H5",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900010,
+   "comparator": "",
+   "concept": "PF_ADA",
+   "context": "narrative",
+   "printed_name": "胸水ADA",
+   "sample_at": "2024-01-28 15:18",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 15.2,
+   "value_raw": "15.2"
+  },
+  {
+   "app_item_id": 900012,
+   "comparator": "",
+   "concept": "PF_LDH",
+   "context": "narrative",
+   "printed_name": "胸水LDH",
+   "sample_at": "2024-01-28 15:18",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 499.0,
+   "value_raw": "499"
+  },
+  {
+   "app_item_id": 900016,
+   "comparator": "",
+   "concept": "PF_GLU",
+   "context": "narrative",
+   "printed_name": "胸水葡萄糖",
+   "sample_at": "2024-01-28 15:18",
+   "specimen": "pleuralFluid",
+   "unit": "mmol/L",
+   "value_kind": "numeric",
+   "value_num": 4.63,
+   "value_raw": "4.63"
+  }
+ ],
+ "observations": [],
+ "pages": 1,
+ "patient_id": "HO-001",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "a8f14e47c43eedd61abd753f9a3f53e757a781d1db653faa6b66b64b2acfbbb1",
+ "synthetic": true,
+ "template": "REC-C"
+}

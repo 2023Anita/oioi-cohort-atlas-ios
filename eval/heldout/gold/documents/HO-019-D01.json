@@ -1,0 +1,130 @@
+{
+ "doc_date": "2026-05-06",
+ "doc_type": "admission_note",
+ "document_id": "HO-019-D01",
+ "events": [
+  {
+   "kind": "allergy",
+   "name": "磺胺类药物",
+   "printed": "磺胺类药物"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "右侧胸腔积液",
+   "printed": "右侧胸腔积液（性质待查）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "肺部感染",
+   "printed": "肺部感染"
+  }
+ ],
+ "file_text": "HO-019-D01_admission_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H2",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900041,
+   "comparator": "",
+   "concept": "WBC",
+   "context": "narrative",
+   "printed_name": "白细胞计数",
+   "sample_at": "2026-05-07 08:55",
+   "specimen": "wholeBlood",
+   "unit": "×10^9/L",
+   "value_kind": "numeric",
+   "value_num": 14.58,
+   "value_raw": "14.58"
+  },
+  {
+   "app_item_id": null,
+   "comparator": "",
+   "concept": "NEUT%",
+   "context": "narrative",
+   "printed_name": "NEUT%",
+   "sample_at": "2026-05-07 08:55",
+   "specimen": "wholeBlood",
+   "unit": "%",
+   "value_kind": "numeric",
+   "value_num": 82.5,
+   "value_raw": "82.5"
+  },
+  {
+   "app_item_id": null,
+   "comparator": "",
+   "concept": "HGB",
+   "context": "narrative",
+   "printed_name": "HGB",
+   "sample_at": "2026-05-07 08:55",
+   "specimen": "wholeBlood",
+   "unit": "g/L",
+   "value_kind": "numeric",
+   "value_num": 114.0,
+   "value_raw": "114"
+  },
+  {
+   "app_item_id": null,
+   "comparator": "",
+   "concept": "PLT",
+   "context": "narrative",
+   "printed_name": "血小板计数",
+   "sample_at": "2026-05-07 08:55",
+   "specimen": "wholeBlood",
+   "unit": "×10^9/L",
+   "value_kind": "numeric",
+   "value_num": 364.0,
+   "value_raw": "364"
+  }
+ ],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2026-05-06",
+   "item": "T",
+   "unit": "℃",
+   "value": "38.1"
+  },
+  {
+   "app_item_id": 910002,
+   "date": "2026-05-06",
+   "item": "HR",
+   "unit": "次/分",
+   "value": "95"
+  },
+  {
+   "app_item_id": 910003,
+   "date": "2026-05-06",
+   "item": "RR",
+   "unit": "次/分",
+   "value": "24"
+  },
+  {
+   "app_item_id": 910004,
+   "date": "2026-05-06",
+   "item": "SBP",
+   "unit": "mmHg",
+   "value": "108"
+  },
+  {
+   "app_item_id": 910005,
+   "date": "2026-05-06",
+   "item": "DBP",
+   "unit": "mmHg",
+   "value": "65"
+  },
+  {
+   "app_item_id": 910006,
+   "date": "2026-05-06",
+   "item": "SPO2",
+   "unit": "%",
+   "value": "88"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-019",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "5a8121d7dd73396ee4719301940df333030cb2cf0dac2c325dec6fe46c7d337a",
+ "synthetic": true,
+ "template": "REC-B"
+}

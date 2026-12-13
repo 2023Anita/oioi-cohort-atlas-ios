@@ -1,0 +1,145 @@
+{
+ "doc_date": "2025-01-11",
+ "doc_type": "anesthesia_record",
+ "document_id": "HO-004-D05",
+ "events": [
+  {
+   "kind": "diagnosis",
+   "name": "右侧胸腔积液",
+   "printed": "右侧胸腔积液（性质待查）"
+  },
+  {
+   "kind": "procedure",
+   "name": "内科胸腔镜检查",
+   "printed": "内科胸腔镜"
+  },
+  {
+   "kind": "procedure",
+   "name": "胸膜活检术",
+   "printed": "胸膜活检术"
+  },
+  {
+   "kind": "procedure",
+   "name": "气管插管",
+   "printed": "气管插管"
+  },
+  {
+   "brand": "",
+   "dose": "2mg",
+   "freq": "st",
+   "kind": "medication",
+   "name": "咪达唑仑",
+   "printed": "咪达唑仑",
+   "route": "iv"
+  },
+  {
+   "brand": "",
+   "dose": "10μg",
+   "freq": "st",
+   "kind": "medication",
+   "name": "舒芬太尼",
+   "printed": "舒芬太尼",
+   "route": "iv"
+  },
+  {
+   "brand": "得普利麻",
+   "dose": "120mg",
+   "freq": "st",
+   "kind": "medication",
+   "name": "丙泊酚",
+   "printed": "得普利麻",
+   "route": "iv"
+  },
+  {
+   "brand": "爱可松",
+   "dose": "40mg",
+   "freq": "st",
+   "kind": "medication",
+   "name": "罗库溴铵",
+   "printed": "爱可松",
+   "route": "iv"
+  },
+  {
+   "brand": "凯特力",
+   "dose": "1.5%-2%",
+   "freq": "术中",
+   "kind": "medication",
+   "name": "七氟烷",
+   "printed": "七氟烷",
+   "route": "吸入"
+  },
+  {
+   "brand": "瑞捷",
+   "dose": "0.1μg/(kg·min)",
+   "freq": "术中",
+   "kind": "medication",
+   "name": "瑞芬太尼",
+   "printed": "瑞捷",
+   "route": "泵入"
+  },
+  {
+   "brand": "布瑞亭",
+   "dose": "200mg",
+   "freq": "st",
+   "kind": "medication",
+   "name": "舒更葡糖钠",
+   "printed": "舒更葡糖钠",
+   "route": "iv"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "右侧胸膜炎",
+   "printed": "右侧胸膜炎性改变（待病理）"
+  },
+  {
+   "brand": "特耐",
+   "dose": "40mg",
+   "freq": "st",
+   "kind": "medication",
+   "name": "帕瑞昔布",
+   "printed": "帕瑞昔布",
+   "route": "iv"
+  }
+ ],
+ "file_text": "HO-004-D05_anesthesia_record.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H3",
+ "lab_reports": [],
+ "labs": [],
+ "observations": [
+  {
+   "app_item_id": 910002,
+   "date": "2025-01-11",
+   "item": "HR",
+   "unit": "次/分",
+   "value": "63"
+  },
+  {
+   "app_item_id": 910004,
+   "date": "2025-01-11",
+   "item": "SBP",
+   "unit": "mmHg",
+   "value": "107"
+  },
+  {
+   "app_item_id": 910005,
+   "date": "2025-01-11",
+   "item": "DBP",
+   "unit": "mmHg",
+   "value": "84"
+  },
+  {
+   "app_item_id": 910006,
+   "date": "2025-01-11",
+   "item": "SPO2",
+   "unit": "%",
+   "value": "98"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-004",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "2b0ca66f0aab893e8acd8d624b7aa170b4e592a7a308d7188bf0a585406d03e8",
+ "synthetic": true,
+ "template": "REC-A"
+}

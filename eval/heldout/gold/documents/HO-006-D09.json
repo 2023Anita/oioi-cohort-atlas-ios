@@ -1,0 +1,138 @@
+{
+ "doc_date": "2026-01-12",
+ "doc_type": "discharge_summary",
+ "document_id": "HO-006-D09",
+ "events": [
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸腔穿刺术"
+  },
+  {
+   "brand": "舒普深",
+   "dose": "3g",
+   "freq": "q12h",
+   "kind": "medication",
+   "name": "头孢哌酮舒巴坦",
+   "printed": "头孢哌酮舒巴坦",
+   "route": "ivgtt"
+  },
+  {
+   "brand": "美平",
+   "dose": "1g",
+   "freq": "q8h",
+   "kind": "medication",
+   "name": "美罗培南",
+   "printed": "美罗培南（美平）",
+   "route": "ivgtt"
+  },
+  {
+   "brand": "稳可信",
+   "dose": "1g",
+   "freq": "q12h",
+   "kind": "medication",
+   "name": "万古霉素",
+   "printed": "万古霉素",
+   "route": "ivgtt"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "脓胸",
+   "printed": "左侧脓胸"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "社区获得性肺炎",
+   "printed": "社区获得性肺炎"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "感染性休克",
+   "printed": "感染性休克"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "慢性肾脏病3期",
+   "printed": "慢性肾脏病3期"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "高血压病3级（很高危）",
+   "printed": "高血压病3级（很高危）"
+  },
+  {
+   "brand": "络活喜",
+   "dose": "5mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "氨氯地平",
+   "printed": "络活喜",
+   "route": "po"
+  }
+ ],
+ "file_text": "HO-006-D09_discharge_summary.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H3",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900010,
+   "comparator": "",
+   "concept": "PF_ADA",
+   "context": "narrative",
+   "printed_name": "胸水ADA",
+   "sample_at": "2025-12-25 15:29",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 30.5,
+   "value_raw": "30.5"
+  },
+  {
+   "app_item_id": 900012,
+   "comparator": "",
+   "concept": "PF_LDH",
+   "context": "narrative",
+   "printed_name": "胸水LDH",
+   "sample_at": "2025-12-25 15:29",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 1865.0,
+   "value_raw": "1865"
+  },
+  {
+   "app_item_id": 900016,
+   "comparator": "",
+   "concept": "PF_GLU",
+   "context": "narrative",
+   "printed_name": "胸水葡萄糖",
+   "sample_at": "2025-12-25 15:29",
+   "specimen": "pleuralFluid",
+   "unit": "mmol/L",
+   "value_kind": "numeric",
+   "value_num": 1.21,
+   "value_raw": "1.21"
+  },
+  {
+   "app_item_id": 900002,
+   "comparator": "",
+   "concept": "PF_CEA",
+   "context": "narrative",
+   "printed_name": "胸水CEA",
+   "sample_at": "2025-12-25 15:35",
+   "specimen": "pleuralFluid",
+   "unit": "ng/mL",
+   "value_kind": "numeric",
+   "value_num": 0.2,
+   "value_raw": "0.20"
+  }
+ ],
+ "observations": [],
+ "pages": 1,
+ "patient_id": "HO-006",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "6da702c2df21db2de7804c9d765f35183f9a3025a5d4e641e8c9d37d96035c52",
+ "synthetic": true,
+ "template": "REC-A"
+}

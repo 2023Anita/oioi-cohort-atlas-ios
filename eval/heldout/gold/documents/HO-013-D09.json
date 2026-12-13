@@ -1,0 +1,109 @@
+{
+ "doc_date": "2025-07-06",
+ "doc_type": "anesthesia_record",
+ "document_id": "HO-013-D09",
+ "events": [
+  {
+   "kind": "diagnosis",
+   "name": "右侧胸腔积液",
+   "printed": "右侧胸腔积液（性质待查）"
+  },
+  {
+   "kind": "procedure",
+   "name": "内科胸腔镜检查",
+   "printed": "内科胸腔镜检查"
+  },
+  {
+   "kind": "procedure",
+   "name": "胸膜活检术",
+   "printed": "胸膜活检术"
+  },
+  {
+   "kind": "allergy",
+   "name": "碘造影剂",
+   "printed": "碘造影剂"
+  },
+  {
+   "brand": "",
+   "dose": "100mg",
+   "freq": "st",
+   "kind": "medication",
+   "name": "利多卡因",
+   "printed": "利多卡因",
+   "route": "局部浸润"
+  },
+  {
+   "brand": "",
+   "dose": "2mg",
+   "freq": "st",
+   "kind": "medication",
+   "name": "咪达唑仑",
+   "printed": "咪达唑仑",
+   "route": "iv"
+  },
+  {
+   "brand": "",
+   "dose": "10μg",
+   "freq": "st",
+   "kind": "medication",
+   "name": "舒芬太尼",
+   "printed": "舒芬太尼",
+   "route": "iv"
+  },
+  {
+   "brand": "艾贝宁",
+   "dose": "0.4μg/(kg·h)",
+   "freq": "持续",
+   "kind": "medication",
+   "name": "右美托咪定",
+   "printed": "艾贝宁",
+   "route": "泵入"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "右侧胸膜病变",
+   "printed": "右侧胸膜多发结节（待病理）"
+  }
+ ],
+ "file_text": "HO-013-D09_anesthesia_record.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H4",
+ "lab_reports": [],
+ "labs": [],
+ "observations": [
+  {
+   "app_item_id": 910002,
+   "date": "2025-07-06",
+   "item": "HR",
+   "unit": "次/分",
+   "value": "94"
+  },
+  {
+   "app_item_id": 910004,
+   "date": "2025-07-06",
+   "item": "SBP",
+   "unit": "mmHg",
+   "value": "135"
+  },
+  {
+   "app_item_id": 910005,
+   "date": "2025-07-06",
+   "item": "DBP",
+   "unit": "mmHg",
+   "value": "59"
+  },
+  {
+   "app_item_id": 910006,
+   "date": "2025-07-06",
+   "item": "SPO2",
+   "unit": "%",
+   "value": "97"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-013",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "3447a07a9c5332835ebe24f4dada2d9640d35c173197191976eb4ef5ed69c30b",
+ "synthetic": true,
+ "template": "REC-B"
+}

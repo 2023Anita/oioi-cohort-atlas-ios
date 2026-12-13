@@ -1,0 +1,100 @@
+{
+ "doc_date": "2025-03-07",
+ "doc_type": "progress_note",
+ "document_id": "HO-025-D02",
+ "events": [
+  {
+   "brand": "沐舒坦",
+   "dose": "30mg",
+   "freq": "bid",
+   "kind": "medication",
+   "name": "氨溴索",
+   "printed": "沐舒坦",
+   "route": "ivgtt"
+  },
+  {
+   "brand": "洛赛克",
+   "dose": "40mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "奥美拉唑",
+   "printed": "奥美拉唑",
+   "route": "ivgtt"
+  },
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸腔穿刺术"
+  },
+  {
+   "brand": "易瑞沙",
+   "dose": "250mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "吉非替尼",
+   "printed": "吉非替尼",
+   "route": "po"
+  }
+ ],
+ "file_text": "HO-025-D02_progress_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H3",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900010,
+   "comparator": "",
+   "concept": "PF_ADA",
+   "context": "narrative",
+   "printed_name": "胸水ADA",
+   "sample_at": "2025-03-08 13:57",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 14.4,
+   "value_raw": "14.4"
+  },
+  {
+   "app_item_id": 900014,
+   "comparator": "",
+   "concept": "PF_TP",
+   "context": "narrative",
+   "printed_name": "胸水TP",
+   "sample_at": "2025-03-08 13:57",
+   "specimen": "pleuralFluid",
+   "unit": "g/L",
+   "value_kind": "numeric",
+   "value_num": 28.6,
+   "value_raw": "28.6"
+  }
+ ],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2025-03-09",
+   "item": "T",
+   "unit": "℃",
+   "value": "37.4"
+  },
+  {
+   "app_item_id": 910001,
+   "date": "2025-03-10",
+   "item": "T",
+   "unit": "℃",
+   "value": "38.3"
+  },
+  {
+   "app_item_id": 910001,
+   "date": "2025-03-11",
+   "item": "T",
+   "unit": "℃",
+   "value": "36.5"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-025",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "ec2f0f36b770ff772c1b1e8cbf4d4d42b00a37e56eb861228c32a3e2229a5481",
+ "synthetic": true,
+ "template": "REC-A"
+}

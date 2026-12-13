@@ -1,0 +1,113 @@
+{
+ "doc_date": "2025-03-21",
+ "doc_type": "progress_note",
+ "document_id": "HO-026-D02",
+ "events": [
+  {
+   "brand": "沐舒坦",
+   "dose": "30mg",
+   "freq": "bid",
+   "kind": "medication",
+   "name": "氨溴索",
+   "printed": "沐舒坦",
+   "route": "ivgtt"
+  },
+  {
+   "brand": "富露施",
+   "dose": "0.6g",
+   "freq": "bid",
+   "kind": "medication",
+   "name": "乙酰半胱氨酸",
+   "printed": "富露施",
+   "route": "po"
+  },
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸穿"
+  },
+  {
+   "brand": "弗隆",
+   "dose": "2.5mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "来曲唑",
+   "printed": "弗隆",
+   "route": "po"
+  }
+ ],
+ "file_text": "HO-026-D02_progress_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H5",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900010,
+   "comparator": "",
+   "concept": "PF_ADA",
+   "context": "narrative",
+   "printed_name": "胸水ADA",
+   "sample_at": "2025-03-22 12:55",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 29.0,
+   "value_raw": "29.0"
+  },
+  {
+   "app_item_id": 900012,
+   "comparator": "",
+   "concept": "PF_LDH",
+   "context": "narrative",
+   "printed_name": "胸水LDH",
+   "sample_at": "2025-03-22 12:55",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 479.0,
+   "value_raw": "479"
+  },
+  {
+   "app_item_id": 900014,
+   "comparator": "",
+   "concept": "PF_TP",
+   "context": "narrative",
+   "printed_name": "胸水TP",
+   "sample_at": "2025-03-22 12:55",
+   "specimen": "pleuralFluid",
+   "unit": "g/L",
+   "value_kind": "numeric",
+   "value_num": 47.9,
+   "value_raw": "47.9"
+  }
+ ],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2025-03-23",
+   "item": "T",
+   "unit": "℃",
+   "value": "36.5"
+  },
+  {
+   "app_item_id": 910001,
+   "date": "2025-03-24",
+   "item": "T",
+   "unit": "℃",
+   "value": "37.4"
+  },
+  {
+   "app_item_id": 910001,
+   "date": "2025-03-25",
+   "item": "T",
+   "unit": "℃",
+   "value": "36.5"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-026",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "3021249ced2e06c10840a2e1ce4ea6688d5a7cd5aba8e6ab7ac55bdf306609e6",
+ "synthetic": true,
+ "template": "REC-C"
+}

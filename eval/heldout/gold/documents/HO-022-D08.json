@@ -1,0 +1,149 @@
+{
+ "doc_date": "2025-10-06",
+ "doc_type": "discharge_summary",
+ "document_id": "HO-022-D08",
+ "events": [
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸腔穿刺术"
+  },
+  {
+   "kind": "procedure",
+   "name": "内科胸腔镜检查",
+   "printed": "内科胸腔镜检查"
+  },
+  {
+   "kind": "procedure",
+   "name": "胸膜活检术",
+   "printed": "胸膜活检术"
+  },
+  {
+   "kind": "pathology",
+   "name": "转移性乳腺癌",
+   "printed": "（右侧胸膜）转移性癌，符合乳腺来源，GATA3(+)，ER(+)，PR(+)，HER-2(1+)"
+  },
+  {
+   "brand": "弗隆",
+   "dose": "2.5mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "来曲唑",
+   "printed": "来曲唑",
+   "route": "po"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "乳腺癌胸膜转移",
+   "printed": "左乳腺癌术后胸膜转移"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "恶性胸腔积液",
+   "printed": "恶性胸腔积液"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "冠状动脉粥样硬化性心脏病",
+   "printed": "冠状动脉粥样硬化性心脏病"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "心房颤动",
+   "printed": "心房颤动"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "慢性阻塞性肺疾病",
+   "printed": "慢性阻塞性肺疾病"
+  },
+  {
+   "brand": "弗隆",
+   "dose": "2.5mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "来曲唑",
+   "printed": "来曲唑",
+   "route": "po"
+  },
+  {
+   "brand": "立普妥",
+   "dose": "20mg",
+   "freq": "qn",
+   "kind": "medication",
+   "name": "阿托伐他汀",
+   "printed": "阿托伐他汀",
+   "route": "po"
+  },
+  {
+   "brand": "拜阿司匹灵",
+   "dose": "100mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "阿司匹林",
+   "printed": "阿司匹林肠溶片（拜阿司匹灵）",
+   "route": "po"
+  },
+  {
+   "brand": "拜瑞妥",
+   "dose": "15mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "利伐沙班",
+   "printed": "利伐沙班",
+   "route": "po"
+  }
+ ],
+ "file_text": "HO-022-D08_discharge_summary.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H5",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900010,
+   "comparator": "",
+   "concept": "PF_ADA",
+   "context": "narrative",
+   "printed_name": "胸水ADA",
+   "sample_at": "2025-09-23 13:28",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 24.0,
+   "value_raw": "24.0"
+  },
+  {
+   "app_item_id": 900012,
+   "comparator": "",
+   "concept": "PF_LDH",
+   "context": "narrative",
+   "printed_name": "胸水LDH",
+   "sample_at": "2025-09-23 13:28",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 279.0,
+   "value_raw": "279"
+  },
+  {
+   "app_item_id": 900016,
+   "comparator": "",
+   "concept": "PF_GLU",
+   "context": "narrative",
+   "printed_name": "胸水葡萄糖",
+   "sample_at": "2025-09-23 13:28",
+   "specimen": "pleuralFluid",
+   "unit": "mmol/L",
+   "value_kind": "numeric",
+   "value_num": 5.43,
+   "value_raw": "5.43"
+  }
+ ],
+ "observations": [],
+ "pages": 1,
+ "patient_id": "HO-022",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "8913ca506fd6f7bc416c54b4a3053ea07b7c4f23dcf3eb76249be2587c4a616a",
+ "synthetic": true,
+ "template": "REC-C"
+}

@@ -1,0 +1,136 @@
+{
+ "doc_date": "2025-09-18",
+ "doc_type": "discharge_summary",
+ "document_id": "HO-011-D09",
+ "events": [
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸腔穿刺术"
+  },
+  {
+   "kind": "procedure",
+   "name": "内科胸腔镜检查",
+   "printed": "内科胸腔镜检查"
+  },
+  {
+   "kind": "procedure",
+   "name": "胸膜活检术",
+   "printed": "胸膜活检术"
+  },
+  {
+   "kind": "pathology",
+   "name": "腺癌",
+   "printed": "（右侧壁层胸膜）转移性腺癌，免疫组化：TTF-1(+)，NapsinA(+)，CK7(+)，CK20(-)；EGFR 19外显子缺失突变"
+  },
+  {
+   "brand": "力比泰",
+   "dose": "0.8g",
+   "freq": "d1",
+   "kind": "medication",
+   "name": "培美曲塞",
+   "printed": "培美曲塞",
+   "route": "ivgtt"
+  },
+  {
+   "brand": "伯尔定",
+   "dose": "0.4g",
+   "freq": "d1",
+   "kind": "medication",
+   "name": "卡铂",
+   "printed": "伯尔定",
+   "route": "ivgtt"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "肺腺癌",
+   "printed": "右肺腺癌（cT2aN2M1a IVA期，EGFR 19del）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "恶性胸腔积液",
+   "printed": "恶性胸腔积液"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "Ⅰ型呼吸衰竭",
+   "printed": "Ⅰ型呼吸衰竭"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "脑梗死个人史",
+   "printed": "脑梗死个人史"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "2型糖尿病",
+   "printed": "2型糖尿病"
+  },
+  {
+   "kind": "allergy",
+   "name": "碘造影剂",
+   "printed": "碘造影剂"
+  },
+  {
+   "brand": "格华止",
+   "dose": "0.5g",
+   "freq": "tid",
+   "kind": "medication",
+   "name": "二甲双胍",
+   "printed": "二甲双胍",
+   "route": "po"
+  }
+ ],
+ "file_text": "HO-011-D09_discharge_summary.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H4",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900010,
+   "comparator": "",
+   "concept": "PF_ADA",
+   "context": "narrative",
+   "printed_name": "胸水ADA",
+   "sample_at": "2025-08-20 11:32",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 19.4,
+   "value_raw": "19.4"
+  },
+  {
+   "app_item_id": 900012,
+   "comparator": "",
+   "concept": "PF_LDH",
+   "context": "narrative",
+   "printed_name": "胸水LDH",
+   "sample_at": "2025-08-20 11:32",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 345.0,
+   "value_raw": "345"
+  },
+  {
+   "app_item_id": 900016,
+   "comparator": "",
+   "concept": "PF_GLU",
+   "context": "narrative",
+   "printed_name": "胸水葡萄糖",
+   "sample_at": "2025-08-20 11:32",
+   "specimen": "pleuralFluid",
+   "unit": "mmol/L",
+   "value_kind": "numeric",
+   "value_num": 3.43,
+   "value_raw": "3.43"
+  }
+ ],
+ "observations": [],
+ "pages": 1,
+ "patient_id": "HO-011",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "fcdcd516120f786c56ed466a4601f45a6c3dc3927b19ef3442c59e2d28fec8c3",
+ "synthetic": true,
+ "template": "REC-B"
+}

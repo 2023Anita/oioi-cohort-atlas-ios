@@ -1,0 +1,196 @@
+{
+ "doc_date": "2026-03-17",
+ "doc_type": "discharge_summary",
+ "document_id": "HO-023-D07",
+ "events": [
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸腔穿刺术"
+  },
+  {
+   "brand": "",
+   "dose": "0.3g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "异烟肼",
+   "printed": "异烟肼",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "0.45g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "利福平",
+   "printed": "利福平",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "1.5g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "吡嗪酰胺",
+   "printed": "吡嗪酰胺",
+   "route": "po"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "结核性胸膜炎",
+   "printed": "结核性胸膜炎"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "左侧胸腔积液",
+   "printed": "左侧胸腔积液"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "冠状动脉粥样硬化性心脏病",
+   "printed": "冠状动脉粥样硬化性心脏病"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "高血压病3级（很高危）",
+   "printed": "高血压病3级（很高危）"
+  },
+  {
+   "brand": "",
+   "dose": "0.3g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "异烟肼",
+   "printed": "异烟肼",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "0.45g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "利福平",
+   "printed": "利福平",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "1.5g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "吡嗪酰胺",
+   "printed": "吡嗪酰胺",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "0.75g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "乙胺丁醇",
+   "printed": "乙胺丁醇",
+   "route": "po"
+  },
+  {
+   "brand": "百赛诺",
+   "dose": "25mg",
+   "freq": "tid",
+   "kind": "medication",
+   "name": "双环醇",
+   "printed": "双环醇",
+   "route": "po"
+  },
+  {
+   "brand": "立普妥",
+   "dose": "20mg",
+   "freq": "qn",
+   "kind": "medication",
+   "name": "阿托伐他汀",
+   "printed": "立普妥",
+   "route": "po"
+  },
+  {
+   "brand": "拜阿司匹灵",
+   "dose": "100mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "阿司匹林",
+   "printed": "阿司匹林（拜阿司匹灵）",
+   "route": "po"
+  },
+  {
+   "brand": "络活喜",
+   "dose": "5mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "氨氯地平",
+   "printed": "络活喜",
+   "route": "po"
+  }
+ ],
+ "file_text": "HO-023-D07_discharge_summary.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H3",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900010,
+   "comparator": "",
+   "concept": "PF_ADA",
+   "context": "narrative",
+   "printed_name": "胸水ADA",
+   "sample_at": "2026-03-03 10:36",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 49.2,
+   "value_raw": "49.2"
+  },
+  {
+   "app_item_id": 900012,
+   "comparator": "",
+   "concept": "PF_LDH",
+   "context": "narrative",
+   "printed_name": "胸水LDH",
+   "sample_at": "2026-03-03 10:36",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 506.0,
+   "value_raw": "506"
+  },
+  {
+   "app_item_id": 900016,
+   "comparator": "",
+   "concept": "PF_GLU",
+   "context": "narrative",
+   "printed_name": "胸水葡萄糖",
+   "sample_at": "2026-03-03 10:36",
+   "specimen": "pleuralFluid",
+   "unit": "mmol/L",
+   "value_kind": "numeric",
+   "value_num": 4.59,
+   "value_raw": "4.59"
+  },
+  {
+   "app_item_id": 900040,
+   "comparator": "",
+   "concept": "ESR",
+   "context": "narrative",
+   "printed_name": "ESR",
+   "sample_at": "2026-03-03 08:21",
+   "specimen": "wholeBlood",
+   "unit": "mm/1h",
+   "value_kind": "numeric",
+   "value_num": 103.0,
+   "value_raw": "103"
+  }
+ ],
+ "observations": [],
+ "pages": 1,
+ "patient_id": "HO-023",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "a6bcea614f78736c9264eeed9ee958c6ca41c37626998198b4e57995350a4694",
+ "synthetic": true,
+ "template": "REC-A"
+}

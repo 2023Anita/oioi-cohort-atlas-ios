@@ -1,0 +1,169 @@
+{
+ "doc_date": "2025-03-04",
+ "doc_type": "discharge_summary",
+ "document_id": "HO-021-D07",
+ "events": [
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸腔穿刺术"
+  },
+  {
+   "brand": "速尿",
+   "dose": "20mg",
+   "freq": "bid",
+   "kind": "medication",
+   "name": "呋塞米",
+   "printed": "速尿",
+   "route": "iv"
+  },
+  {
+   "brand": "安体舒通",
+   "dose": "20mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "螺内酯",
+   "printed": "螺内酯片（安体舒通）",
+   "route": "po"
+  },
+  {
+   "brand": "诺欣妥",
+   "dose": "50mg",
+   "freq": "bid",
+   "kind": "medication",
+   "name": "沙库巴曲缬沙坦",
+   "printed": "沙库巴曲缬沙坦",
+   "route": "po"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "慢性心力衰竭",
+   "printed": "慢性心力衰竭急性加重"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "心功能Ⅳ级",
+   "printed": "心功能Ⅳ级（NYHA分级）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "双侧胸腔积液",
+   "printed": "双侧胸腔积液"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "冠状动脉粥样硬化性心脏病",
+   "printed": "冠状动脉粥样硬化性心脏病"
+  },
+  {
+   "brand": "安体舒通",
+   "dose": "20mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "螺内酯",
+   "printed": "安体舒通",
+   "route": "po"
+  },
+  {
+   "brand": "诺欣妥",
+   "dose": "50mg",
+   "freq": "bid",
+   "kind": "medication",
+   "name": "沙库巴曲缬沙坦",
+   "printed": "沙库巴曲缬沙坦",
+   "route": "po"
+  },
+  {
+   "brand": "倍他乐克",
+   "dose": "23.75mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "美托洛尔",
+   "printed": "美托洛尔（倍他乐克）",
+   "route": "po"
+  },
+  {
+   "brand": "立普妥",
+   "dose": "20mg",
+   "freq": "qn",
+   "kind": "medication",
+   "name": "阿托伐他汀",
+   "printed": "阿托伐他汀（立普妥）",
+   "route": "po"
+  },
+  {
+   "brand": "拜阿司匹灵",
+   "dose": "100mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "阿司匹林",
+   "printed": "阿司匹林（拜阿司匹灵）",
+   "route": "po"
+  }
+ ],
+ "file_text": "HO-021-D07_discharge_summary.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H4",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900010,
+   "comparator": "",
+   "concept": "PF_ADA",
+   "context": "narrative",
+   "printed_name": "胸水ADA",
+   "sample_at": "2025-02-17 14:08",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 9.4,
+   "value_raw": "9.4"
+  },
+  {
+   "app_item_id": 900012,
+   "comparator": "",
+   "concept": "PF_LDH",
+   "context": "narrative",
+   "printed_name": "胸水LDH",
+   "sample_at": "2025-02-17 14:08",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 115.0,
+   "value_raw": "115"
+  },
+  {
+   "app_item_id": 900016,
+   "comparator": "",
+   "concept": "PF_GLU",
+   "context": "narrative",
+   "printed_name": "胸水葡萄糖",
+   "sample_at": "2025-02-17 14:08",
+   "specimen": "pleuralFluid",
+   "unit": "mmol/L",
+   "value_kind": "numeric",
+   "value_num": 5.32,
+   "value_raw": "5.32"
+  },
+  {
+   "app_item_id": 900040,
+   "comparator": "",
+   "concept": "ESR",
+   "context": "narrative",
+   "printed_name": "血沉",
+   "sample_at": "2025-02-16 06:22",
+   "specimen": "wholeBlood",
+   "unit": "mm/h",
+   "value_kind": "numeric",
+   "value_num": 3.0,
+   "value_raw": "3"
+  }
+ ],
+ "observations": [],
+ "pages": 1,
+ "patient_id": "HO-021",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "c8313e6dce0b75a7ed3e4f37d1150231e879bda5d9f31a18bd891aec67e94d1f",
+ "synthetic": true,
+ "template": "REC-B"
+}

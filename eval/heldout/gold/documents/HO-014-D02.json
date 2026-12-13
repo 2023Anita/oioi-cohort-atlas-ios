@@ -1,0 +1,106 @@
+{
+ "doc_date": "2024-09-02",
+ "doc_type": "progress_note",
+ "document_id": "HO-014-D02",
+ "events": [
+  {
+   "brand": "速碧林",
+   "dose": "0.4ml",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "低分子肝素钙",
+   "printed": "低分子肝素钙（速碧林）",
+   "route": "ih"
+  },
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸腔穿刺术"
+  },
+  {
+   "brand": "",
+   "dose": "0.3g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "异烟肼",
+   "printed": "异烟肼片",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "0.45g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "利福平",
+   "printed": "利福平",
+   "route": "po"
+  }
+ ],
+ "file_text": "HO-014-D02_progress_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H2",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900010,
+   "comparator": "",
+   "concept": "PF_ADA",
+   "context": "narrative",
+   "printed_name": "胸水ADA",
+   "sample_at": "2024-09-04 09:59",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 67.8,
+   "value_raw": "67.8"
+  },
+  {
+   "app_item_id": 900012,
+   "comparator": "",
+   "concept": "PF_LDH",
+   "context": "narrative",
+   "printed_name": "胸水LDH",
+   "sample_at": "2024-09-04 09:59",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 555.0,
+   "value_raw": "555"
+  },
+  {
+   "app_item_id": 900014,
+   "comparator": "",
+   "concept": "PF_TP",
+   "context": "narrative",
+   "printed_name": "胸水TP",
+   "sample_at": "2024-09-04 09:59",
+   "specimen": "pleuralFluid",
+   "unit": "g/L",
+   "value_kind": "numeric",
+   "value_num": 46.8,
+   "value_raw": "46.8"
+  }
+ ],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2024-09-05",
+   "item": "T",
+   "unit": "℃",
+   "value": "37.1"
+  },
+  {
+   "app_item_id": 910001,
+   "date": "2024-09-06",
+   "item": "T",
+   "unit": "℃",
+   "value": "37.1"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-014",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "9f68151fb6aa0f22d49de9afa5183bf2b0803e0d63d5ad4fcd6c083263f41e16",
+ "synthetic": true,
+ "template": "REC-B"
+}

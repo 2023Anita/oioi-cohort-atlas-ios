@@ -1,0 +1,108 @@
+{
+ "doc_date": "2025-02-20",
+ "doc_type": "progress_note",
+ "document_id": "HO-012-D02",
+ "events": [
+  {
+   "brand": "沐舒坦",
+   "dose": "30mg",
+   "freq": "bid",
+   "kind": "medication",
+   "name": "氨溴索",
+   "printed": "氨溴索",
+   "route": "ivgtt"
+  },
+  {
+   "brand": "富露施",
+   "dose": "0.6g",
+   "freq": "bid",
+   "kind": "medication",
+   "name": "乙酰半胱氨酸",
+   "printed": "乙酰半胱氨酸泡腾片（富露施）",
+   "route": "po"
+  },
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸腔穿刺术"
+  },
+  {
+   "brand": "力比泰",
+   "dose": "0.8g",
+   "freq": "d1",
+   "kind": "medication",
+   "name": "培美曲塞",
+   "printed": "力比泰",
+   "route": "ivgtt"
+  },
+  {
+   "brand": "伯尔定",
+   "dose": "0.4g",
+   "freq": "d1",
+   "kind": "medication",
+   "name": "卡铂",
+   "printed": "卡铂",
+   "route": "ivgtt"
+  }
+ ],
+ "file_text": "HO-012-D02_progress_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H1",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900010,
+   "comparator": "",
+   "concept": "PF_ADA",
+   "context": "narrative",
+   "printed_name": "胸水ADA",
+   "sample_at": "2025-02-21 12:10",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 10.2,
+   "value_raw": "10.2"
+  },
+  {
+   "app_item_id": 900012,
+   "comparator": "",
+   "concept": "PF_LDH",
+   "context": "narrative",
+   "printed_name": "胸水LDH",
+   "sample_at": "2025-02-21 12:10",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 357.0,
+   "value_raw": "357"
+  },
+  {
+   "app_item_id": 900014,
+   "comparator": "",
+   "concept": "PF_TP",
+   "context": "narrative",
+   "printed_name": "胸水TP",
+   "sample_at": "2025-02-21 12:10",
+   "specimen": "pleuralFluid",
+   "unit": "g/L",
+   "value_kind": "numeric",
+   "value_num": 46.7,
+   "value_raw": "46.7"
+  }
+ ],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2025-02-22",
+   "item": "T",
+   "unit": "℃",
+   "value": "37.1"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-012",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "1416b2bd4d8ac6addacb20b33be4a043bc5864e8be9413021d58099adb2d784f",
+ "synthetic": true,
+ "template": "REC-A"
+}

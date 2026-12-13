@@ -1,0 +1,202 @@
+{
+ "doc_date": "2025-10-22",
+ "doc_type": "discharge_summary",
+ "document_id": "HO-016-D08",
+ "events": [
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸腔穿刺术"
+  },
+  {
+   "kind": "procedure",
+   "name": "内科胸腔镜检查",
+   "printed": "内科胸腔镜检查"
+  },
+  {
+   "kind": "procedure",
+   "name": "胸膜活检术",
+   "printed": "胸膜活检术"
+  },
+  {
+   "kind": "pathology",
+   "name": "肉芽肿性炎",
+   "printed": "（双侧壁层胸膜）肉芽肿性炎伴干酪样坏死，抗酸染色(+)"
+  },
+  {
+   "brand": "",
+   "dose": "0.3g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "异烟肼",
+   "printed": "异烟肼片",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "0.45g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "利福平",
+   "printed": "利福平",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "1.5g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "吡嗪酰胺",
+   "printed": "吡嗪酰胺",
+   "route": "po"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "结核性胸膜炎",
+   "printed": "结核性胸膜炎"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "双侧胸腔积液",
+   "printed": "双侧胸腔积液"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "2型糖尿病",
+   "printed": "2型糖尿病"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "高血压病3级（很高危）",
+   "printed": "高血压病3级（很高危）"
+  },
+  {
+   "brand": "",
+   "dose": "0.3g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "异烟肼",
+   "printed": "异烟肼",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "0.45g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "利福平",
+   "printed": "利福平胶囊",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "1.5g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "吡嗪酰胺",
+   "printed": "吡嗪酰胺",
+   "route": "po"
+  },
+  {
+   "brand": "",
+   "dose": "0.75g",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "乙胺丁醇",
+   "printed": "乙胺丁醇",
+   "route": "po"
+  },
+  {
+   "brand": "百赛诺",
+   "dose": "25mg",
+   "freq": "tid",
+   "kind": "medication",
+   "name": "双环醇",
+   "printed": "百赛诺",
+   "route": "po"
+  },
+  {
+   "brand": "诺和锐",
+   "dose": "6U",
+   "freq": "tid",
+   "kind": "medication",
+   "name": "门冬胰岛素",
+   "printed": "诺和锐",
+   "route": "ih"
+  },
+  {
+   "brand": "络活喜",
+   "dose": "5mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "氨氯地平",
+   "printed": "络活喜",
+   "route": "po"
+  }
+ ],
+ "file_text": "HO-016-D08_discharge_summary.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H1",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900010,
+   "comparator": "",
+   "concept": "PF_ADA",
+   "context": "narrative",
+   "printed_name": "胸水ADA",
+   "sample_at": "2025-10-03 16:55",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 57.2,
+   "value_raw": "57.2"
+  },
+  {
+   "app_item_id": 900012,
+   "comparator": "",
+   "concept": "PF_LDH",
+   "context": "narrative",
+   "printed_name": "胸水LDH",
+   "sample_at": "2025-10-03 16:55",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 297.0,
+   "value_raw": "297"
+  },
+  {
+   "app_item_id": 900016,
+   "comparator": "",
+   "concept": "PF_GLU",
+   "context": "narrative",
+   "printed_name": "胸水葡萄糖",
+   "sample_at": "2025-10-03 16:55",
+   "specimen": "pleuralFluid",
+   "unit": "mmol/L",
+   "value_kind": "numeric",
+   "value_num": 6.74,
+   "value_raw": "6.74"
+  },
+  {
+   "app_item_id": 900040,
+   "comparator": "",
+   "concept": "ESR",
+   "context": "narrative",
+   "printed_name": "ESR",
+   "sample_at": "2025-10-03 07:10",
+   "specimen": "wholeBlood",
+   "unit": "mm/1h",
+   "value_kind": "numeric",
+   "value_num": 69.0,
+   "value_raw": "69"
+  }
+ ],
+ "observations": [],
+ "pages": 1,
+ "patient_id": "HO-016",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "013fa4db751f1834b87dd8e526527153d059da598cc843ae1858766af3a02154",
+ "synthetic": true,
+ "template": "REC-A"
+}

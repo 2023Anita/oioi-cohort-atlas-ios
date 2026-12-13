@@ -1,0 +1,104 @@
+{
+ "doc_date": "2025-10-02",
+ "doc_type": "admission_note",
+ "document_id": "HO-016-D01",
+ "events": [
+  {
+   "kind": "diagnosis",
+   "name": "双侧胸腔积液",
+   "printed": "双侧胸腔积液（性质待查）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "2型糖尿病",
+   "printed": "2型糖尿病"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "高血压病3级（很高危）",
+   "printed": "高血压病3级（很高危）"
+  }
+ ],
+ "file_text": "HO-016-D01_admission_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H1",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900001,
+   "comparator": "",
+   "concept": "CEA",
+   "context": "narrative",
+   "printed_name": "癌胚抗原",
+   "sample_at": "2025-10-03 07:10",
+   "specimen": "serum",
+   "unit": "ng/mL",
+   "value_kind": "numeric",
+   "value_num": 3.47,
+   "value_raw": "3.47"
+  },
+  {
+   "app_item_id": 900003,
+   "comparator": "",
+   "concept": "CA125",
+   "context": "narrative",
+   "printed_name": "CA-125",
+   "sample_at": "2025-10-03 07:10",
+   "specimen": "serum",
+   "unit": "U/mL",
+   "value_kind": "numeric",
+   "value_num": 33.8,
+   "value_raw": "33.8"
+  }
+ ],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2025-10-02",
+   "item": "T",
+   "unit": "℃",
+   "value": "36.6"
+  },
+  {
+   "app_item_id": 910002,
+   "date": "2025-10-02",
+   "item": "HR",
+   "unit": "次/分",
+   "value": "95"
+  },
+  {
+   "app_item_id": 910003,
+   "date": "2025-10-02",
+   "item": "RR",
+   "unit": "次/分",
+   "value": "19"
+  },
+  {
+   "app_item_id": 910004,
+   "date": "2025-10-02",
+   "item": "SBP",
+   "unit": "mmHg",
+   "value": "152"
+  },
+  {
+   "app_item_id": 910005,
+   "date": "2025-10-02",
+   "item": "DBP",
+   "unit": "mmHg",
+   "value": "88"
+  },
+  {
+   "app_item_id": 910006,
+   "date": "2025-10-02",
+   "item": "SPO2",
+   "unit": "%",
+   "value": "94"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-016",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "91bacdc04de246466cc4b2c0d37b0c2df730386d2d36a6f51f3a5d44c4b4334e",
+ "synthetic": true,
+ "template": "REC-A"
+}

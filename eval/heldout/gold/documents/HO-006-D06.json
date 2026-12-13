@@ -1,0 +1,157 @@
+{
+ "doc_date": "2025-12-27",
+ "doc_type": "icu_transfer_note",
+ "document_id": "HO-006-D06",
+ "events": [
+  {
+   "kind": "diagnosis",
+   "name": "感染性休克",
+   "printed": "感染性休克"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "左侧脓胸",
+   "printed": "左侧脓胸"
+  },
+  {
+   "kind": "procedure",
+   "name": "中心静脉置管术",
+   "printed": "CVC置管"
+  },
+  {
+   "brand": "美平",
+   "dose": "1g",
+   "freq": "q8h",
+   "kind": "medication",
+   "name": "美罗培南",
+   "printed": "美平",
+   "route": "ivgtt"
+  },
+  {
+   "brand": "稳可信",
+   "dose": "1g",
+   "freq": "q12h",
+   "kind": "medication",
+   "name": "万古霉素",
+   "printed": "万古霉素（稳可信）",
+   "route": "ivgtt"
+  },
+  {
+   "brand": "",
+   "dose": "0.15μg/(kg·min)",
+   "freq": "持续",
+   "kind": "medication",
+   "name": "去甲肾上腺素",
+   "printed": "去甲肾上腺素",
+   "route": "泵入"
+  }
+ ],
+ "file_text": "HO-006-D06_icu_transfer_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H3",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": null,
+   "comparator": "",
+   "concept": "PH",
+   "context": "narrative",
+   "printed_name": "pH",
+   "sample_at": "2025-12-27 06:29",
+   "specimen": "arterialBlood",
+   "unit": "",
+   "value_kind": "numeric",
+   "value_num": 7.474,
+   "value_raw": "7.474"
+  },
+  {
+   "app_item_id": null,
+   "comparator": "",
+   "concept": "PCO2",
+   "context": "narrative",
+   "printed_name": "PaCO2",
+   "sample_at": "2025-12-27 06:29",
+   "specimen": "arterialBlood",
+   "unit": "mmHg",
+   "value_kind": "numeric",
+   "value_num": 25.0,
+   "value_raw": "25.0"
+  },
+  {
+   "app_item_id": null,
+   "comparator": "",
+   "concept": "PO2",
+   "context": "narrative",
+   "printed_name": "PaO2",
+   "sample_at": "2025-12-27 06:29",
+   "specimen": "arterialBlood",
+   "unit": "mmHg",
+   "value_kind": "numeric",
+   "value_num": 57.8,
+   "value_raw": "57.8"
+  },
+  {
+   "app_item_id": 900050,
+   "comparator": "",
+   "concept": "SAO2",
+   "context": "narrative",
+   "printed_name": "SaO2",
+   "sample_at": "2025-12-27 06:29",
+   "specimen": "arterialBlood",
+   "unit": "%",
+   "value_kind": "numeric",
+   "value_num": 91.9,
+   "value_raw": "91.9"
+  }
+ ],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2025-12-27",
+   "item": "T",
+   "unit": "℃",
+   "value": "38.6"
+  },
+  {
+   "app_item_id": 910002,
+   "date": "2025-12-27",
+   "item": "HR",
+   "unit": "次/分",
+   "value": "130"
+  },
+  {
+   "app_item_id": 910003,
+   "date": "2025-12-27",
+   "item": "RR",
+   "unit": "次/分",
+   "value": "30"
+  },
+  {
+   "app_item_id": 910004,
+   "date": "2025-12-27",
+   "item": "SBP",
+   "unit": "mmHg",
+   "value": "104"
+  },
+  {
+   "app_item_id": 910005,
+   "date": "2025-12-27",
+   "item": "DBP",
+   "unit": "mmHg",
+   "value": "48"
+  },
+  {
+   "app_item_id": 910006,
+   "date": "2025-12-27",
+   "item": "SPO2",
+   "unit": "%",
+   "value": "86"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-006",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "68657b5c25d904d16d213d38cfc90da6e0bd1e1d27220592aec0b89e89631682",
+ "synthetic": true,
+ "template": "REC-A"
+}

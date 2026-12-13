@@ -1,0 +1,52 @@
+{
+ "doc_date": "2024-04-20",
+ "doc_type": "lab_report",
+ "document_id": "HO-007-D04",
+ "events": [],
+ "file_text": "HO-007-D04_lab_report.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H1",
+ "lab_reports": [
+  {
+   "page": 1,
+   "panel": "bnp",
+   "received_at": "2024-04-20 06:33",
+   "report_no": "186813011893",
+   "reported_at": "2024-04-20 09:19",
+   "sample_at": "2024-04-20 06:05",
+   "specimen": "血清",
+   "template": "L1",
+   "title": "心衰标志物"
+  }
+ ],
+ "labs": [
+  {
+   "app_item_id": null,
+   "comparator": "",
+   "concept": "NTBNP",
+   "context": "table",
+   "flag": "H",
+   "flag_printed": "↑",
+   "page": 1,
+   "printed_code": "NTproBNP",
+   "printed_name": "N端脑钠肽前体",
+   "ref_high": 125,
+   "ref_low": 0,
+   "ref_printed": "0-125",
+   "reported_at": "2024-04-20 09:19",
+   "sample_at": "2024-04-20 06:05",
+   "specimen": "serum",
+   "unit": "pg/mL",
+   "value_kind": "numeric",
+   "value_num": 137.0,
+   "value_raw": "137"
+  }
+ ],
+ "observations": [],
+ "pages": 1,
+ "patient_id": "HO-007",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "6243c8c4dccd922b1dcb230c9d318a083385301fca2c1cdf07cf8e4937670c6c",
+ "synthetic": true,
+ "template": "L1"
+}

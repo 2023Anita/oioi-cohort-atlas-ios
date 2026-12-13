@@ -1,0 +1,104 @@
+{
+ "doc_date": "2026-03-02",
+ "doc_type": "admission_note",
+ "document_id": "HO-023-D01",
+ "events": [
+  {
+   "kind": "diagnosis",
+   "name": "左侧胸腔积液",
+   "printed": "左侧胸腔积液（性质待查）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "冠状动脉粥样硬化性心脏病",
+   "printed": "冠状动脉粥样硬化性心脏病"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "高血压病3级（很高危）",
+   "printed": "高血压病3级（很高危）"
+  }
+ ],
+ "file_text": "HO-023-D01_admission_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H3",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900001,
+   "comparator": "",
+   "concept": "CEA",
+   "context": "narrative",
+   "printed_name": "癌胚抗原",
+   "sample_at": "2026-03-03 08:20",
+   "specimen": "serum",
+   "unit": "ng/ml",
+   "value_kind": "numeric",
+   "value_num": 2.25,
+   "value_raw": "2.25"
+  },
+  {
+   "app_item_id": 900003,
+   "comparator": "",
+   "concept": "CA125",
+   "context": "narrative",
+   "printed_name": "CA-125",
+   "sample_at": "2026-03-03 08:20",
+   "specimen": "serum",
+   "unit": "U/mL",
+   "value_kind": "numeric",
+   "value_num": 24.5,
+   "value_raw": "24.5"
+  }
+ ],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2026-03-02",
+   "item": "T",
+   "unit": "℃",
+   "value": "38.1"
+  },
+  {
+   "app_item_id": 910002,
+   "date": "2026-03-02",
+   "item": "HR",
+   "unit": "次/分",
+   "value": "99"
+  },
+  {
+   "app_item_id": 910003,
+   "date": "2026-03-02",
+   "item": "RR",
+   "unit": "次/分",
+   "value": "26"
+  },
+  {
+   "app_item_id": 910004,
+   "date": "2026-03-02",
+   "item": "SBP",
+   "unit": "mmHg",
+   "value": "119"
+  },
+  {
+   "app_item_id": 910005,
+   "date": "2026-03-02",
+   "item": "DBP",
+   "unit": "mmHg",
+   "value": "62"
+  },
+  {
+   "app_item_id": 910006,
+   "date": "2026-03-02",
+   "item": "SPO2",
+   "unit": "%",
+   "value": "91"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-023",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "c3d104634aca352483217617389df615bb3c5857798b193c379654505744c586",
+ "synthetic": true,
+ "template": "REC-A"
+}

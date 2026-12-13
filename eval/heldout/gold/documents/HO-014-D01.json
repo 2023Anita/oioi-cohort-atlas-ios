@@ -1,0 +1,94 @@
+{
+ "doc_date": "2024-09-02",
+ "doc_type": "admission_note",
+ "document_id": "HO-014-D01",
+ "events": [
+  {
+   "kind": "diagnosis",
+   "name": "右侧胸腔积液",
+   "printed": "右侧胸腔积液（性质待查）"
+  }
+ ],
+ "file_text": "HO-014-D01_admission_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H2",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900001,
+   "comparator": "",
+   "concept": "CEA",
+   "context": "narrative",
+   "printed_name": "癌胚抗原",
+   "sample_at": "2024-09-03 06:24",
+   "specimen": "serum",
+   "unit": "ng/ml",
+   "value_kind": "numeric",
+   "value_num": 2.98,
+   "value_raw": "2.98"
+  },
+  {
+   "app_item_id": 900003,
+   "comparator": "",
+   "concept": "CA125",
+   "context": "narrative",
+   "printed_name": "CA125",
+   "sample_at": "2024-09-03 06:24",
+   "specimen": "serum",
+   "unit": "U/mL",
+   "value_kind": "numeric",
+   "value_num": 30.5,
+   "value_raw": "30.5"
+  }
+ ],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2024-09-02",
+   "item": "T",
+   "unit": "℃",
+   "value": "37.6"
+  },
+  {
+   "app_item_id": 910002,
+   "date": "2024-09-02",
+   "item": "HR",
+   "unit": "次/分",
+   "value": "88"
+  },
+  {
+   "app_item_id": 910003,
+   "date": "2024-09-02",
+   "item": "RR",
+   "unit": "次/分",
+   "value": "24"
+  },
+  {
+   "app_item_id": 910004,
+   "date": "2024-09-02",
+   "item": "SBP",
+   "unit": "mmHg",
+   "value": "156"
+  },
+  {
+   "app_item_id": 910005,
+   "date": "2024-09-02",
+   "item": "DBP",
+   "unit": "mmHg",
+   "value": "92"
+  },
+  {
+   "app_item_id": 910006,
+   "date": "2024-09-02",
+   "item": "SPO2",
+   "unit": "%",
+   "value": "92"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-014",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "1118e114c650e804f313b49d857d064f87e7596a7883ac32dfa11cfcff83905d",
+ "synthetic": true,
+ "template": "REC-B"
+}

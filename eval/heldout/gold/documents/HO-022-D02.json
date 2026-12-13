@@ -1,0 +1,118 @@
+{
+ "doc_date": "2025-09-21",
+ "doc_type": "progress_note",
+ "document_id": "HO-022-D02",
+ "events": [
+  {
+   "brand": "沐舒坦",
+   "dose": "30mg",
+   "freq": "bid",
+   "kind": "medication",
+   "name": "氨溴索",
+   "printed": "氨溴索（沐舒坦）",
+   "route": "ivgtt"
+  },
+  {
+   "brand": "富露施",
+   "dose": "0.6g",
+   "freq": "bid",
+   "kind": "medication",
+   "name": "乙酰半胱氨酸",
+   "printed": "乙酰半胱氨酸",
+   "route": "po"
+  },
+  {
+   "kind": "procedure",
+   "name": "胸腔穿刺术",
+   "printed": "胸穿"
+  },
+  {
+   "kind": "procedure",
+   "name": "胸腔闭式引流术",
+   "printed": "中心静脉导管行胸腔闭式引流"
+  },
+  {
+   "brand": "弗隆",
+   "dose": "2.5mg",
+   "freq": "qd",
+   "kind": "medication",
+   "name": "来曲唑",
+   "printed": "来曲唑",
+   "route": "po"
+  }
+ ],
+ "file_text": "HO-022-D02_progress_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H5",
+ "lab_reports": [],
+ "labs": [
+  {
+   "app_item_id": 900010,
+   "comparator": "",
+   "concept": "PF_ADA",
+   "context": "narrative",
+   "printed_name": "胸水ADA",
+   "sample_at": "2025-09-23 13:28",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 24.0,
+   "value_raw": "24.0"
+  },
+  {
+   "app_item_id": 900012,
+   "comparator": "",
+   "concept": "PF_LDH",
+   "context": "narrative",
+   "printed_name": "胸水LDH",
+   "sample_at": "2025-09-23 13:28",
+   "specimen": "pleuralFluid",
+   "unit": "U/L",
+   "value_kind": "numeric",
+   "value_num": 279.0,
+   "value_raw": "279"
+  },
+  {
+   "app_item_id": 900014,
+   "comparator": "",
+   "concept": "PF_TP",
+   "context": "narrative",
+   "printed_name": "胸水TP",
+   "sample_at": "2025-09-23 13:28",
+   "specimen": "pleuralFluid",
+   "unit": "g/L",
+   "value_kind": "numeric",
+   "value_num": 50.4,
+   "value_raw": "50.4"
+  }
+ ],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2025-09-24",
+   "item": "T",
+   "unit": "℃",
+   "value": "37.1"
+  },
+  {
+   "app_item_id": 910001,
+   "date": "2025-09-25",
+   "item": "T",
+   "unit": "℃",
+   "value": "37.4"
+  },
+  {
+   "app_item_id": 940001,
+   "date": "2025-09-25",
+   "item": "DRAIN",
+   "unit": "ml",
+   "value": "260"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-022",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "13e2c7241790e6b93c3280c7b96cf8ccef9c69fd024c4639435d2d4a096d2dff",
+ "synthetic": true,
+ "template": "REC-C"
+}

@@ -1,0 +1,82 @@
+{
+ "doc_date": "2025-12-23",
+ "doc_type": "admission_note",
+ "document_id": "HO-006-D01",
+ "events": [
+  {
+   "kind": "diagnosis",
+   "name": "左侧胸腔积液",
+   "printed": "左侧胸腔积液（性质待查）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "肺部感染",
+   "printed": "肺部感染"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "慢性肾脏病3期",
+   "printed": "慢性肾脏病3期"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "高血压病3级（很高危）",
+   "printed": "高血压病3级（很高危）"
+  }
+ ],
+ "file_text": "HO-006-D01_admission_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H3",
+ "lab_reports": [],
+ "labs": [],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2025-12-23",
+   "item": "T",
+   "unit": "℃",
+   "value": "36.8"
+  },
+  {
+   "app_item_id": 910002,
+   "date": "2025-12-23",
+   "item": "HR",
+   "unit": "次/分",
+   "value": "93"
+  },
+  {
+   "app_item_id": 910003,
+   "date": "2025-12-23",
+   "item": "RR",
+   "unit": "次/分",
+   "value": "25"
+  },
+  {
+   "app_item_id": 910004,
+   "date": "2025-12-23",
+   "item": "SBP",
+   "unit": "mmHg",
+   "value": "109"
+  },
+  {
+   "app_item_id": 910005,
+   "date": "2025-12-23",
+   "item": "DBP",
+   "unit": "mmHg",
+   "value": "75"
+  },
+  {
+   "app_item_id": 910006,
+   "date": "2025-12-23",
+   "item": "SPO2",
+   "unit": "%",
+   "value": "94"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-006",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "ecf79bfbb04aa9d4eeea02c1b045ad375fca54b417b7fa03de2a4308a6ce6730",
+ "synthetic": true,
+ "template": "REC-A"
+}

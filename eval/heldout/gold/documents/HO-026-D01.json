@@ -1,0 +1,82 @@
+{
+ "doc_date": "2025-03-21",
+ "doc_type": "admission_note",
+ "document_id": "HO-026-D01",
+ "events": [
+  {
+   "kind": "diagnosis",
+   "name": "右侧胸腔积液",
+   "printed": "右侧胸腔积液（性质待查）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "慢性肾脏病3期",
+   "printed": "慢性肾脏病3期"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "慢性阻塞性肺疾病",
+   "printed": "慢性阻塞性肺疾病"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "冠状动脉粥样硬化性心脏病",
+   "printed": "冠状动脉粥样硬化性心脏病"
+  }
+ ],
+ "file_text": "HO-026-D01_admission_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H5",
+ "lab_reports": [],
+ "labs": [],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2025-03-21",
+   "item": "T",
+   "unit": "℃",
+   "value": "38.4"
+  },
+  {
+   "app_item_id": 910002,
+   "date": "2025-03-21",
+   "item": "HR",
+   "unit": "次/分",
+   "value": "105"
+  },
+  {
+   "app_item_id": 910003,
+   "date": "2025-03-21",
+   "item": "RR",
+   "unit": "次/分",
+   "value": "20"
+  },
+  {
+   "app_item_id": 910004,
+   "date": "2025-03-21",
+   "item": "SBP",
+   "unit": "mmHg",
+   "value": "136"
+  },
+  {
+   "app_item_id": 910005,
+   "date": "2025-03-21",
+   "item": "DBP",
+   "unit": "mmHg",
+   "value": "69"
+  },
+  {
+   "app_item_id": 910006,
+   "date": "2025-03-21",
+   "item": "SPO2",
+   "unit": "%",
+   "value": "97"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-026",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "e129bcca2ca4d6ffac4550025fb12feb4453e69a168c0c1e792acdf4115f229b",
+ "synthetic": true,
+ "template": "REC-C"
+}

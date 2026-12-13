@@ -1,0 +1,2 @@
+- NotoSansSC-VF.ttf: https://github.com/google/fonts/raw/main/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf (SIL OFL 1.1)
+- ZCOOLXiaoWei-Regular.ttf: https://github.com/google/fonts/raw/main/ofl/zcoolxiaowei/ZCOOLXiaoWei-Regular.ttf (SIL OFL 1.1)

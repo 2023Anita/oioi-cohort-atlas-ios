@@ -1,0 +1,82 @@
+{
+ "doc_date": "2026-01-20",
+ "doc_type": "admission_note",
+ "document_id": "HO-018-D01",
+ "events": [
+  {
+   "kind": "allergy",
+   "name": "磺胺类药物",
+   "printed": "磺胺"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "右侧胸腔积液",
+   "printed": "右侧胸腔积液（性质待查）"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "肺部感染",
+   "printed": "肺部感染"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "2型糖尿病",
+   "printed": "2型糖尿病"
+  }
+ ],
+ "file_text": "HO-018-D01_admission_note.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H4",
+ "lab_reports": [],
+ "labs": [],
+ "observations": [
+  {
+   "app_item_id": 910001,
+   "date": "2026-01-20",
+   "item": "T",
+   "unit": "℃",
+   "value": "36.8"
+  },
+  {
+   "app_item_id": 910002,
+   "date": "2026-01-20",
+   "item": "HR",
+   "unit": "次/分",
+   "value": "84"
+  },
+  {
+   "app_item_id": 910003,
+   "date": "2026-01-20",
+   "item": "RR",
+   "unit": "次/分",
+   "value": "22"
+  },
+  {
+   "app_item_id": 910004,
+   "date": "2026-01-20",
+   "item": "SBP",
+   "unit": "mmHg",
+   "value": "113"
+  },
+  {
+   "app_item_id": 910005,
+   "date": "2026-01-20",
+   "item": "DBP",
+   "unit": "mmHg",
+   "value": "63"
+  },
+  {
+   "app_item_id": 910006,
+   "date": "2026-01-20",
+   "item": "SPO2",
+   "unit": "%",
+   "value": "89"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-018",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "65d7d5760b32dace7d2be69522b26bb987f2bce21e79ced42c5522ba324ffd00",
+ "synthetic": true,
+ "template": "REC-B"
+}

@@ -1,0 +1,168 @@
+{
+ "doc_date": "2025-03-11",
+ "doc_type": "anesthesia_record",
+ "document_id": "HO-025-D07",
+ "events": [
+  {
+   "kind": "diagnosis",
+   "name": "左侧胸腔积液",
+   "printed": "左侧胸腔积液（性质待查）"
+  },
+  {
+   "kind": "procedure",
+   "name": "内科胸腔镜检查",
+   "printed": "内科胸腔镜"
+  },
+  {
+   "kind": "procedure",
+   "name": "胸膜活检术",
+   "printed": "胸膜活检术"
+  },
+  {
+   "kind": "allergy",
+   "name": "阿司匹林",
+   "printed": "阿司匹林"
+  },
+  {
+   "kind": "procedure",
+   "name": "气管插管",
+   "printed": "气管插管"
+  },
+  {
+   "brand": "",
+   "dose": "2mg",
+   "freq": "st",
+   "kind": "medication",
+   "name": "咪达唑仑",
+   "printed": "咪达唑仑",
+   "route": "iv"
+  },
+  {
+   "brand": "",
+   "dose": "10μg",
+   "freq": "st",
+   "kind": "medication",
+   "name": "舒芬太尼",
+   "printed": "舒芬太尼",
+   "route": "iv"
+  },
+  {
+   "brand": "得普利麻",
+   "dose": "120mg",
+   "freq": "st",
+   "kind": "medication",
+   "name": "丙泊酚",
+   "printed": "丙泊酚（得普利麻）",
+   "route": "iv"
+  },
+  {
+   "brand": "爱可松",
+   "dose": "40mg",
+   "freq": "st",
+   "kind": "medication",
+   "name": "罗库溴铵",
+   "printed": "爱可松",
+   "route": "iv"
+  },
+  {
+   "brand": "凯特力",
+   "dose": "1.5%-2%",
+   "freq": "术中",
+   "kind": "medication",
+   "name": "七氟烷",
+   "printed": "七氟烷",
+   "route": "吸入"
+  },
+  {
+   "brand": "瑞捷",
+   "dose": "0.1μg/(kg·min)",
+   "freq": "术中",
+   "kind": "medication",
+   "name": "瑞芬太尼",
+   "printed": "瑞芬太尼",
+   "route": "泵入"
+  },
+  {
+   "brand": "",
+   "dose": "5mg",
+   "freq": "st",
+   "kind": "medication",
+   "name": "地塞米松",
+   "printed": "地塞米松",
+   "route": "iv"
+  },
+  {
+   "brand": "",
+   "dose": "4mg",
+   "freq": "st",
+   "kind": "medication",
+   "name": "昂丹司琼",
+   "printed": "昂丹司琼",
+   "route": "iv"
+  },
+  {
+   "brand": "布瑞亭",
+   "dose": "200mg",
+   "freq": "st",
+   "kind": "medication",
+   "name": "舒更葡糖钠",
+   "printed": "舒更葡糖钠（布瑞亭）",
+   "route": "iv"
+  },
+  {
+   "kind": "diagnosis",
+   "name": "左侧胸膜病变",
+   "printed": "左侧胸膜多发结节（待病理）"
+  },
+  {
+   "brand": "特耐",
+   "dose": "40mg",
+   "freq": "st",
+   "kind": "medication",
+   "name": "帕瑞昔布",
+   "printed": "帕瑞昔布",
+   "route": "iv"
+  }
+ ],
+ "file_text": "HO-025-D07_anesthesia_record.pdf",
+ "generator_seed": "OIOI-HELDOUT-2026-12-13-v1",
+ "hospital": "H3",
+ "lab_reports": [],
+ "labs": [],
+ "observations": [
+  {
+   "app_item_id": 910002,
+   "date": "2025-03-11",
+   "item": "HR",
+   "unit": "次/分",
+   "value": "71"
+  },
+  {
+   "app_item_id": 910004,
+   "date": "2025-03-11",
+   "item": "SBP",
+   "unit": "mmHg",
+   "value": "133"
+  },
+  {
+   "app_item_id": 910005,
+   "date": "2025-03-11",
+   "item": "DBP",
+   "unit": "mmHg",
+   "value": "70"
+  },
+  {
+   "app_item_id": 910006,
+   "date": "2025-03-11",
+   "item": "SPO2",
+   "unit": "%",
+   "value": "95"
+  }
+ ],
+ "pages": 1,
+ "patient_id": "HO-025",
+ "schema": "oioi-heldout-gold/1",
+ "sha256_text": "6d449445d7db3a54bd2ae366e0ad8052e7cdeac660bbec1aad42696cfea0f8af",
+ "synthetic": true,
+ "template": "REC-A"
+}
