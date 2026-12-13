@@ -266,8 +266,45 @@ public enum LLMExtraction {
     }
 
     /// The first balanced {...} in a response (tolerates ```json fences and chatter).
+    /// The model's JSON object from a free-text answer. Real MedGemma answers (device test, b4) start with a
+    /// ```json markdown fence; others add a sentence before or after, or stop mid-object at the token limit.
+    /// Order: (1) the body of the first ```json / ``` fence, (2) every "{" in turn whose balanced object parses as a
+    /// JSON object, (3) a truncated object closed by `repairTruncated`. Returns the JSON text of the object.
     public static func firstJSONObject(in s: String) -> String? {
-        guard let start = s.firstIndex(of: "{") else { return nil }
+        var candidates: [String] = []
+        if let fenced = fencedBody(s) { candidates.append(fenced) }
+        candidates.append(s)
+        for text in candidates {
+            var from = text.startIndex
+            while let start = text[from...].firstIndex(of: "{") {
+                // Unbalanced from here = truncated: an inner object must not be taken for the answer.
+                guard let obj = balancedObject(text, from: start) else { break }
+                if isJSONObject(obj) { return obj }
+                from = text.index(after: start)
+            }
+        }
+        // Truncated answer: close what is open, keep it only if it then parses.
+        for text in candidates {
+            guard let start = text.firstIndex(of: "{"), balancedObject(text, from: start) == nil,
+                  let repaired = repairTruncated(String(text[start...])), isJSONObject(repaired) else { continue }
+            return repaired
+        }
+        return nil
+    }
+
+    /// Body of the first markdown code fence (```json … ``` or ``` … ```); an unclosed fence runs to the end.
+    static func fencedBody(_ s: String) -> String? {
+        guard let open = s.range(of: "```") else { return nil }
+        var body = s[open.upperBound...]
+        if let nl = body.firstIndex(of: "\n") , body[..<nl].allSatisfy({ $0.isLetter || $0 == " " }) {
+            body = body[body.index(after: nl)...]          // language tag ("json", "JSON")
+        }
+        if let close = body.range(of: "```") { body = body[..<close.lowerBound] }
+        let t = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? nil : t
+    }
+
+    static func balancedObject(_ s: String, from start: String.Index) -> String? {
         var depth = 0, inString = false, escaped = false
         var i = start
         while i < s.endIndex {
@@ -280,5 +317,45 @@ public enum LLMExtraction {
             i = s.index(after: i)
         }
         return nil
+    }
+
+    static func isJSONObject(_ s: String) -> Bool {
+        guard let d = s.data(using: .utf8) else { return false }
+        return (try? JSONSerialization.jsonObject(with: d)) is [String: Any]
+    }
+
+    /// Close an object cut off at the token limit: drop a dangling partial token after the last complete value,
+    /// close an open string, then the open arrays / objects in reverse order. Values cut mid-way are lost, never invented.
+    static func repairTruncated(_ s: String) -> String? {
+        var stack: [Character] = []
+        var inString = false, escaped = false
+        var lastSafe: String.Index?            // after the last complete value / container end, outside strings
+        var stackAtSafe: [Character] = []
+        var i = s.startIndex
+        while i < s.endIndex {
+            let c = s[i]
+            if inString {
+                if escaped { escaped = false } else if c == "\\" { escaped = true }
+                else if c == "\"" { inString = false }
+            } else {
+                switch c {
+                case "\"": inString = true
+                case "{": stack.append("}")
+                case "[": stack.append("]")
+                case "}", "]":
+                    guard stack.popLast() == c else { return nil }
+                    lastSafe = s.index(after: i); stackAtSafe = stack
+                case ",":
+                    lastSafe = i; stackAtSafe = stack
+                default: break
+                }
+            }
+            i = s.index(after: i)
+        }
+        guard let cut = lastSafe, !stackAtSafe.isEmpty else { return nil }
+        var out = String(s[..<cut])
+        while let last = out.last, last == "," || last.isWhitespace { out.removeLast() }
+        out += String(stackAtSafe.reversed())
+        return out
     }
 }

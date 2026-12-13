@@ -217,3 +217,33 @@ final class TemplateTests: XCTestCase {
         XCTAssertNoThrow(try back.validate())
     }
 }
+
+/// MedGemma answers on a real device (b4, iPhone, 2026-12-13) start with a ```json fence; the parser must not depend on
+/// the answer being bare JSON.
+final class ModelJSONTests: XCTestCase {
+    let facts = #"{"diagnoses":[{"text":"恶性胸腔积液","evidence":"恶性胸腔积液","page":1,"confidence":0.9}],"procedures":[],"medications":[],"allergies":[],"lab_corrections":[]}"#
+
+    func testCodeFenceAndLeadingText() throws {
+        for answer in ["```json\n\(facts)\n```", "```JSON\n\(facts)\n```\n", "```\n\(facts)\n```",
+                       "Here is the JSON:\n```json\n\(facts)\n```\nLet me know {if} you need more.",
+                       "Note {draft}: \(facts) done", "  \n\(facts)", "```json\n\(facts)"] {
+            let obj = try XCTUnwrap(LLMExtraction.firstJSONObject(in: answer), answer)
+            XCTAssertEqual(obj, facts, answer)
+        }
+        let r = ModelFacts.parse("```json\n\(facts)\n```", pages: [PageText(page: 1, lines: [TextLine(text: "诊断：恶性胸腔积液", page: 1)], source: .pdfText)],
+                                 labs: [], patientId: "p", documentId: "d", modelVersion: "m")
+        XCTAssertEqual(r.events.first?.name, "恶性胸腔积液")
+    }
+
+    func testBracesInsideStringsAndTruncatedAnswers() throws {
+        let braces = #"```json{"fields":[{"key":"k","value":"1 {见原文}","evidence":"a } b","page":1,"confidence":0.8}]}```"#
+        XCTAssertEqual(LLMExtraction.firstJSONObject(in: braces), #"{"fields":[{"key":"k","value":"1 {见原文}","evidence":"a } b","page":1,"confidence":0.8}]}"#)
+        // Cut off at the token limit: complete items are kept, the partial one is dropped.
+        let cut = #"```json\n{"diagnoses":[{"text":"结核性胸膜炎","evidence":"结核性胸膜炎","page":1,"confidence":0.8},{"text":"肺"#
+        let obj = try XCTUnwrap(LLMExtraction.firstJSONObject(in: cut))
+        let d = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(obj.utf8)) as? [String: Any])
+        XCTAssertEqual((d["diagnoses"] as? [[String: Any]])?.count, 1)
+        XCTAssertNil(LLMExtraction.firstJSONObject(in: "no json here"))
+        XCTAssertNil(LLMExtraction.firstJSONObject(in: "```json\n```"))
+    }
+}

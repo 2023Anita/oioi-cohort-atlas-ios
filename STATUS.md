@@ -1,10 +1,85 @@
-# STATUS — OiOi Cohort Atlas v1 (P0) · 2026-12-13
+# STATUS — OiOi Cohort Atlas v1 (P0 + P1) · 2026-12-13
 
-**b4 = TestFlight 1.0.0 (4) VALID, IN_BETA_TESTING in group "Internal" (tester 524607986@qq.com), uploaded 2026-12-13
-10:45 CST — tag ios-v1.0.0-b4 on d2c6358, run 49054511516 attempt 2. Includes the Extended Virtual Addressing
-entitlement.** CI on main green (d2c6358 run 49053729279: core 105 / 1 skipped, ios 6/6 + iPad, ios-medgemma; e5812c4 green).
-b3 = 1.0.0 (3) VALID (tag ios-v1.0.0-b3 on c8f7f1a). Public repo https://github.com/2023Anita/oioi-cohort-atlas-ios.
-No App Review submission, no external testing, no release.
+**b5 = P1 (field dictionary editor, template library, variable catalog pages / Codebook, synonym table) — commit 4fa8e63,
+CI run 49061591453 green (core-linux 122 tests / 1 skipped, strings, ios build + 6 hosted tests + iPad, ios-medgemma).
+Tag ios-v1.0.0-b5 → ios-testflight.yml run 49062708540 (run number 5 = build 1.0.0 (5)); TestFlight state: see the b5
+section.** b4 = TestFlight 1.0.0 (4) VALID, IN_BETA_TESTING in group "Internal" (tester 524607986@qq.com), tag
+ios-v1.0.0-b4 on d2c6358. Public repo https://github.com/2023Anita/oioi-cohort-atlas-ios. No App Review submission,
+no external testing, no release.
+
+## P0 device result — MedGemma 2 E4B on a real iPhone (b4, 2026-12-13 11:42 CST, reported by the user)
+
+- Device iPhone19,2, 11.36 GB RAM; TestFlight 1.0.0 (4); Settings → "在本机测试模型" (fixed synthetic prompt).
+- Model download from the ModelScope mirror (4.69 GB, Wi-Fi): about 10 min.
+- **Time to first token 0.3 s · prefill 581.6 tok/s · decode 28.2 tok/s · whole test answer 5.3 s.**
+- **Memory: 5.21 GB available before load, peak footprint 4.44 GB** — the model loads and runs inside the app's limit
+  (Increased Memory Limit + Extended Virtual Addressing entitlements); no memory error, no termination during load.
+- First real answer begins with a ```json markdown fence. b4's parser already started at the first "{"; on main after
+  b5 (`LLMExtraction.firstJSONObject`) it now takes the fenced body first, skips braces in prose before the object,
+  ignores braces inside strings and closes an answer cut off at the token limit (complete items kept, the partial one
+  dropped, nothing invented). Tests: ModelJSONTests (fences in several forms, leading / trailing prose, braces in
+  strings, truncated answer, empty fence). Ships in the next build after b5.
+- Still open: extraction quality on real or synthetic documents with the model on (accuracy vs rules only, per-document
+  latency); measured so far = speed and memory only.
+
+## b5 (2026-12-13) — P1: field dictionary editor, template library, variable catalog pages, synonym table
+
+Full description: docs/catalog-p1.md.
+- **Field dictionary editor** (变量目录 → ⋯ → 新建变量; field page → 编辑 / 停用 / 恢复 / 删除): names in 5 languages
+  (`label` zh-Hans required, `labelEn`, `labels[ja|de|zh-Hant]`, fallback → English → Chinese; the whole UI uses
+  `FieldDefinition.label(for:)`), type, unit, coding table editor, min / max, requirement, collection, repeated
+  instances, definition, condition, **extraction hint** (shown on the field page, added to the model prompt), source
+  lab / observation item. **Field ID assigned once (next free number) and never changed.** Every definition change
+  bumps `revision`; new table `fieldRevision` keeps each revision (full JSON, actor, time, note); the field page lists
+  the history with what changed. **A field with values, a rule or a frozen release cannot be deleted or renamed — it is
+  deprecated** (keeps Field ID, values, history; leaves the missing dashboard, new export field lists, the model prompt;
+  restorable). Fields without data can be renamed / deleted. Errors: invalid / duplicate key, key in use, range, codes.
+- **Template library** (变量目录 → ⋯ → 模板库; also in 新建项目): `ProjectTemplate` JSON (schema
+  `oioi-cohort-atlas/project-template` v1: fields with Field IDs + labels, derivation rules, QC rules, synonyms; no
+  patient data; validated on import). Bundled synthetic designs: **胸腔积液（合成示例）** (Wang score + ward-stay /
+  outcome variables, 20 fields, 14 rules) and **围术期 / 麻醉（通用）** (ASA, urgency, anaesthesia type, airway,
+  durations, intra-op hypotension / blood loss / transfusion, pre-op creatinine / albumin / glucose / WBC / ALT and
+  post-op CRP / creatinine maxima around the index operation, PONV, NRS, delirium, ICU, LOS, death; 27 fields, 10
+  rules, QC GA ⇒ airway). Apply to the current project (new keys keep the template Field ID when free; same key keeps
+  its Field ID, takes the template definition as a new revision; existing rules kept), save current project as a
+  template, import / export JSON (share sheet). Stored in new table `projectTemplate`.
+  `anchor.indexEvent` / `review.setIndex` now say 索引事件 (index event = thoracentesis or operation).
+- **Variable catalog pages / Codebook:** `VariableCatalog` → per field coverage (patients with a value / all, values,
+  missing codes, patients per instance, code counts incl. codes not in the table, pending, observed min / median / max),
+  instance rule, time rule (rule text or summary + rule key / version). Field page shows labels, hint, revision,
+  instance rule, coverage per instance, observed range, history. 变量目录 → ⋯ → 导出 Codebook = zip of `codebook.md`
+  (one section per field, coding table with counts) + `codebook.csv` (34 columns, one row per field).
+- **Synonym table** (变量目录 → ⋯ → 同义词表; Settings): kinds lab item / unit / drug. Bundled default set
+  (`SynonymTable.version` 2026.12-p1: 26 item names incl. 谷丙转氨酶 / 谷草转氨酶 → new built-in items **ALT 900060 /
+  AST 900061** (LOINC 1742-6 / 1920-8), 16 units incl. 毫摩尔/升 / 微摩尔/升 / 单位/升, 27 drug names incl. 罗氏芬 →
+  头孢曲松, 甲强龙 → 甲泼尼龙, anaesthesia drugs). User rows and names learned in review live in new table `synonym`
+  (device-wide); a stored row overrides a built-in with the same term; built-ins can be switched off; deleting the
+  override restores the built-in. Used by the **rule extractor** (`LabDictionary.applying`, `canonicalUnit`, Chinese
+  unit words recognised), the **model output** (medication names → generic, printed name in `detail.printedName`;
+  units) and the **evaluation** (`ExtractionEvaluator.compare(…, dictionary:)` re-keys unmapped names the dictionary
+  now knows, maps units and drug names on both sides). Dictionary version 2026.12-4.
+- **Matching fix:** a Latin abbreviation must end its word in containment matching ("ALT" is not inside "Rivalta" /
+  李凡他试验 — found by the synthetic re-run, where it had turned Rivalta results into 21 spurious ALT values).
+- **Migration `v6_catalog`:** fieldDefinition + labels / extractionHint / revision / deprecatedAt / deprecationNote /
+  replacedByKey (defaults), baseline revision row for every existing field, `synonym` table (learned synonyms that b4
+  stored as labItem rows of built-in items move here as `learned`; user items 990001+ kept), `projectTemplate` table.
+  `AppDatabase.schemaVersion` = v6_catalog (was still reporting v4_evaluation in b4).
+- **Tests:** core 122 on Linux (P1Tests: synonyms improve rule matching 0 → 4 of 4 rows on a synthetic liver panel with
+  Chinese spellings, user override / disable, drug + unit synonyms, model drug names, evaluation alignment 0 → 3 of 3
+  exact; Rivalta guard; labels / fallback, old JSON decodes, fingerprint / changes, catalog coverage + Markdown + CSV;
+  bundled templates valid + round trip + labels in every language + no institution names, bad template files,
+  instantiate / from project. P1StoreTests: **upgrade from a b4 (v5) database** with a field holding values, a learned
+  synonym and a user item; field editor (Field ID stable, revisions, invalid / duplicate key, rename / delete without
+  data, deprecate / restore with data, rule counts as in use); templates (new project from template, apply on top,
+  idempotent re-apply, save / JSON / import keeps Field IDs and synonyms); synonym editing feeds extraction, invalid
+  target, disable / restore built-in, learned once). build_strings.py --check passes: 885 keys × 5 languages.
+- **Synthetic re-run (220 text-layer PDFs, b5 code):** identical to b4 — lab rows on lab reports exact 2 200 / 2 200
+  (P 1.000 / R 1.000); all fact types exact 2 338, corrected 81, missed 5 282, added 40 (P 0.951 / R 0.304). ALT / AST
+  rows are now keyed to items 900060 / 900061 instead of their printed names. Files: work/eval/comparisons_b5.csv,
+  field_accuracy_b5.csv (project workspace, not in repo).
+- **Not verified on a device:** the new screens (field editor, template library, synonym table, codebook share) only
+  compiled and passed hosted tests on CI; no UI walkthrough yet. Synonyms apply to new extractions (stored facts are not
+  re-matched; re-extract a document to apply them).
 
 ## b4 (2026-12-13) — two-column lab tables, model setup screen, model metrics
 
