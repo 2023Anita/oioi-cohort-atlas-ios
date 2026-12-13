@@ -27,6 +27,7 @@ struct DocumentListView: View {
     var body: some View {
         let docs = model.snapshot?.documents ?? []
         List(selection: Binding<String?>(get: { if case .document(let id) = detail { id } else { nil } }, set: { detail = $0.map(DetailSelection.document) })) {
+            if model.readOnly { ReadOnlyBanner() }
             ForEach(docs) { d in
                 HStack(spacing: 12) {
                     Image(systemName: d.kind == .labReport ? "testtube.2" : "doc.text").foregroundStyle(Theme.accent).frame(width: 24)
@@ -54,12 +55,15 @@ struct DocumentListView: View {
                 }
                 .tag(d.id)
                 .contextMenu {
-                    Button(L("documents.extract"), systemImage: "wand.and.stars") { extract(d) }
-                    Button(L("documents.setClinicalDate"), systemImage: "calendar") { datingDocument = d }
+                    Button(L("documents.extract"), systemImage: "wand.and.stars") { extract(d) }.editAction()
+                    Button(L("documents.setClinicalDate"), systemImage: "calendar") { datingDocument = d }.editAction()
                     Button(L("documents.delete"), systemImage: "trash", role: .destructive) {
-                        if let url = DocumentPipeline.fileURL(d) { try? FileManager.default.removeItem(at: url) }
+                        // b7: delete the row first; the file goes only when the store accepted it (read-only devices keep both).
+                        guard (try? model.repository?.access(projectId: d.projectId).readOnly) != true else { return }
                         model.perform({ try $0.deleteDocument(id: d.id) })
+                        if let url = DocumentPipeline.fileURL(d) { try? FileManager.default.removeItem(at: url) }
                     }
+                    .editAction()
                 }
             }
         }
@@ -79,6 +83,8 @@ struct DocumentListView: View {
                     Divider()
                     Button(L("documents.extractAll"), systemImage: "wand.and.stars") { extractAll() }
                 } label: { Image(systemName: "plus") }
+                .accessibilityIdentifier("documents.add")
+                .editAction()
             }
         }
         .overlay {

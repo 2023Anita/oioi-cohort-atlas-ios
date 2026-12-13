@@ -92,7 +92,7 @@ struct TemplateLibraryView: View {
             }
             Text(LF("templates.counts", t.fields.count, t.rules.count)).font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary)
             HStack(spacing: 16) {
-                Button(L("templates.apply")) { applying = t }.disabled(model.project == nil)
+                Button(L("templates.apply")) { applying = t }.disabled(model.project == nil).editAction()
                 Button(L("templates.export")) { export(t) }
                 if t.source != .builtIn {
                     Button(L("common.delete"), role: .destructive) {

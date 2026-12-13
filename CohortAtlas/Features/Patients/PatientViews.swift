@@ -18,6 +18,7 @@ struct PatientListView: View {
             .map { ($0.patientId, $0.completeness) })
         let patients = (s?.patients ?? []).filter { query.isEmpty || $0.studyCode.localizedCaseInsensitiveContains(query) || $0.sourceRecordId == query }
         List(selection: Binding<String?>(get: { if case .patient(let id) = detail { id } else { nil } }, set: { detail = $0.map(DetailSelection.patient) })) {
+            if model.readOnly { ReadOnlyBanner() }
             ForEach(patients) { p in
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -41,6 +42,7 @@ struct PatientListView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel(L("patients.add"))
+                    .accessibilityIdentifier("patients.add").editAction()
             }
         }
         .overlay {
@@ -64,7 +66,9 @@ struct PatientListView: View {
     private func addPatient() {
         guard let s = model.snapshot else { return }
         let prefix = s.project.centerCode.isEmpty ? "P" : s.project.centerCode
-        let p = Patient(projectId: s.project.id, studyCode: Deidentifier.studyCode(prefix: prefix, index: s.patients.count + 1),
+        // b7: in a department space each member numbers inside its own block (A01-M2-0001), so codes never collide.
+        let code = (try? model.repository?.nextStudyCode(projectId: s.project.id)) ?? Deidentifier.studyCode(prefix: prefix, index: s.patients.count + 1)
+        let p = Patient(projectId: s.project.id, studyCode: code,
                         dateShiftDays: Deidentifier.dateShift(seed: Deidentifier.randomSeed()))
         model.perform({ try $0.addPatient(p, actor: model.reviewer) })
         detail = .patient(p.id)
@@ -81,10 +85,16 @@ struct PatientDetailView: View {
             let values = model.values(patientId: p.id)
             List {
                 Section {
+                    ReadOnlyBanner()
                     KeyValueRow(key: L("patients.studyCode"), value: p.studyCode, mono: true)
                     KeyValueRow(key: L("patients.sex"), value: L("sex.\(p.sex.rawValue)"))
                     if let y = p.birthYear { KeyValueRow(key: L("patients.birthYearLabel"), value: String(y), mono: true) }
                     KeyValueRow(key: L("patients.dateShift"), value: L("patients.dateShift.value"))
+                    // b7 (P3): the whole patient on one time line, days relative to the index event, lab trends.
+                    NavigationLink { PatientChronologyView(patientId: p.id) } label: {
+                        Label(L("chrono.open"), systemImage: "calendar.day.timeline.left")
+                    }
+                    .accessibilityIdentifier("patient.chronology")
                 }
                 ForEach(groupFields(s.fields)) { g in
                     let group = g.name, fields = g.fields
@@ -92,6 +102,7 @@ struct PatientDetailView: View {
                         ForEach(fields) { f in
                             Button { editingField = f } label: { valueRow(f, values.filter { $0.fieldKey == f.key }) }
                                 .buttonStyle(.plain)
+                                .editAction()
                         }
                     }
                 }
@@ -200,7 +211,7 @@ struct ValueEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L("common.cancel")) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button(L("common.save")) { save() } }
+                ToolbarItem(placement: .confirmationAction) { Button(L("common.save")) { save() }.editAction() }
             }
             .onAppear {
                 text = current?.value ?? ""

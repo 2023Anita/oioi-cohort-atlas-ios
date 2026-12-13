@@ -328,11 +328,13 @@ public final class AppDatabase: Sendable {
         // device-wide synonym table (learned synonyms move here from labItem rows of built-in items); saved templates.
         m.registerMigration("v6_catalog") { db in try Self.migrateV6(db) }
         m.registerMigration("v7_sync") { db in try Self.migrateV7(db) }
+        // v8 · b7: device binding of spaces (read-only lock, Field ID blocks), saved cohort queries, centre mappings.
+        m.registerMigration("v8_b7") { db in try Self.migrateV8(db) }
         return m
     }
 
     /// Name of the newest migration (recorded in frozen releases).
-    public static let schemaVersion = "v7_sync"
+    public static let schemaVersion = "v8_b7"
 
     static func migrateV6(_ db: Database) throws {
         try db.alter(table: "fieldDefinition") { t in

@@ -79,7 +79,10 @@ struct RootView: View {
         }
         .overlay(alignment: .bottom) { ToastView() }
         .overlay { if let busy = model.busy { BusyOverlay(text: busy) } }
-        .onAppear { if !model.hasSeenIntro { model.showIntro = true } }
+        .onAppear {
+            if AppModel.isUITest { NearbySelfTest.start(model) }
+            if !model.hasSeenIntro { model.showIntro = true }
+        }
     }
 }
 
@@ -223,6 +226,7 @@ struct SectionContent: View {
                 case .documents: DocumentListView(detail: $detail)
                 case .review: ReviewQueueView(detail: $detail, columns: $columns)
                 case .qc: QCView(detail: $detail)
+                case .cohort: CohortSearchView()
                 case .versions: VersionsView()
                 case .export: ExportView()
                 case .evaluation: EvaluationView()

@@ -68,6 +68,12 @@ public enum RepositoryError: Error, Equatable {
     case fieldNotFound
     /// Synonym term or target is empty, or the target item does not exist.
     case invalidSynonym
+    /// b7: this device is a viewer of the department space (or was removed): the project is read-only here.
+    case readOnly
+    /// b7: a member adds variables with Field IDs from its owner-assigned block; it has none yet (sync with the owner once).
+    case fieldBlockPending
+    /// b7: the member's block of 1 000 Field IDs is used up.
+    case fieldBlockFull
 }
 
 /// Counts after placing facts in admissions and ward stays.
@@ -111,6 +117,7 @@ public final class CohortRepository: Sendable {
 
     public func updateProject(_ p: Project, actor: String) throws {
         try writer.write { db in
+            try self.ensureWritable(db, projectId: p.id)
             let old = try Project.fetchOne(db, key: p.id)
             try p.update(db)
             try AuditEntry(projectId: p.id, actor: actor, action: .update, entity: "project", entityId: p.id,
@@ -153,8 +160,9 @@ public final class CohortRepository: Sendable {
     public func applyDictionary(_ dict: FieldDictionary, projectId: String, actor: String) throws -> (added: Int, updated: Int) {
         try writer.write { db in
             var added = 0, updated = 0
+            try self.ensureWritable(db, projectId: projectId)
             let existing = try FieldDefinition.filter(Column("projectId") == projectId).fetchAll(db)
-            var nextNumber = (existing.map(\.fieldNumber).max() ?? 1000) + 1
+            var taken = Set(existing.map(\.fieldNumber))
             var nextOrder = (existing.map(\.sortOrder).max() ?? 0) + 1
             for var f in dict.fields {
                 f.projectId = projectId
@@ -170,8 +178,8 @@ public final class CohortRepository: Sendable {
                                    oldValue: before, newValue: "\(f.label)|\(f.type.rawValue)|\(f.codingTable?.codes.map(\.code) ?? [])").insert(db)
                     updated += 1
                 } else {
-                    if existing.contains(where: { $0.fieldNumber == f.fieldNumber }) { f.fieldNumber = nextNumber; nextNumber += 1 }
-                    else { nextNumber = max(nextNumber, f.fieldNumber + 1) }
+                    if f.fieldNumber <= 0 || taken.contains(f.fieldNumber) { f.fieldNumber = try self.allocateFieldNumber(db, projectId: projectId, taken: taken) }
+                    taken.insert(f.fieldNumber)
                     f.sortOrder = nextOrder; nextOrder += 1
                     try f.insert(db)
                     try FieldRevision(field: f, actor: actor, note: "imported").insert(db)
@@ -191,6 +199,7 @@ public final class CohortRepository: Sendable {
     public func saveField(_ f: FieldDefinition, actor: String, note: String = "") throws -> FieldDefinition {
         try writer.write { db in
             var f = f
+            try self.ensureWritable(db, projectId: f.projectId)
             let old = try FieldDefinition.fetchOne(db, key: f.id)
             guard FieldDictionaryLoader.sanitizeKey(f.key) == f.key, !f.key.isEmpty else { throw RepositoryError.invalidFieldKey }
             if try FieldDefinition.filter(Column("projectId") == f.projectId && Column("key") == f.key && Column("id") != f.id).fetchCount(db) > 0 {
@@ -205,8 +214,12 @@ public final class CohortRepository: Sendable {
                 f.revision = o.definitionFingerprint != f.definitionFingerprint || o.isDeprecated != f.isDeprecated ? o.revision + 1 : o.revision
             } else {
                 let existing = try FieldDefinition.filter(Column("projectId") == f.projectId).fetchAll(db)
-                if f.fieldNumber <= 0 || existing.contains(where: { $0.fieldNumber == f.fieldNumber }) {
-                    f.fieldNumber = (existing.map(\.fieldNumber).max() ?? 1000) + 1
+                let taken = Set(existing.map(\.fieldNumber))
+                // b7: in a department space a member's new variables take Field IDs from its own block.
+                let a = try self.access(db, projectId: f.projectId)
+                let outside = a.shared && a.role != .owner && !(a.fieldRange?.contains(f.fieldNumber) ?? false)
+                if f.fieldNumber <= 0 || taken.contains(f.fieldNumber) || outside {
+                    f.fieldNumber = try self.allocateFieldNumber(db, projectId: f.projectId, taken: taken)
                 }
                 if f.sortOrder == 0 { f.sortOrder = (existing.map(\.sortOrder).max() ?? 0) + 1 }
                 f.revision = 1
@@ -255,6 +268,7 @@ public final class CohortRepository: Sendable {
             guard let f = try FieldDefinition.filter(Column("projectId") == projectId && Column("key") == key).fetchOne(db) else {
                 throw RepositoryError.fieldNotFound
             }
+            try self.ensureWritable(db, projectId: projectId)
             if try Self.fieldInUse(f, db) { throw RepositoryError.fieldHasData }
             _ = try FieldDefinition.deleteOne(db, key: f.id)
             _ = try FieldRevision.filter(Column("fieldId") == f.id).deleteAll(db)
@@ -277,9 +291,7 @@ public final class CohortRepository: Sendable {
 
     /// Next free Field ID in a project.
     public func nextFieldNumber(projectId: String) throws -> Int {
-        try writer.read { db in
-            (try Int.fetchOne(db, sql: "SELECT MAX(fieldNumber) FROM fieldDefinition WHERE projectId = ?", arguments: [projectId]) ?? 1000) + 1
-        }
+        try writer.read { db in try self.allocateFieldNumber(db, projectId: projectId, taken: try self.takenFieldNumbers(db, projectId: projectId)) }
     }
 
     // MARK: templates
@@ -310,8 +322,8 @@ public final class CohortRepository: Sendable {
         try t.validate()
         let summary: TemplateApplySummary = try writer.write { db in
             var sum = TemplateApplySummary()
+            try self.ensureWritable(db, projectId: projectId)
             var existing = try FieldDefinition.filter(Column("projectId") == projectId).fetchAll(db)
-            var nextNumber = (existing.map(\.fieldNumber).max() ?? 1000) + 1
             var nextOrder = (existing.map(\.sortOrder).max() ?? 0) + 1
             for tf in t.fields {
                 if let old = existing.first(where: { $0.key == tf.key }) {
@@ -327,8 +339,9 @@ public final class CohortRepository: Sendable {
                 } else {
                     var f = tf
                     f.id = NewID.make(); f.projectId = projectId; f.revision = 1; f.deprecatedAt = nil
-                    if f.fieldNumber <= 0 || existing.contains(where: { $0.fieldNumber == f.fieldNumber }) { f.fieldNumber = nextNumber }
-                    nextNumber = max(nextNumber, f.fieldNumber + 1)
+                    if f.fieldNumber <= 0 || existing.contains(where: { $0.fieldNumber == f.fieldNumber }) {
+                        f.fieldNumber = try self.allocateFieldNumber(db, projectId: projectId, taken: Set(existing.map(\.fieldNumber)))
+                    }
                     f.sortOrder = nextOrder; nextOrder += 1
                     try f.insert(db)
                     try FieldRevision(field: f, actor: actor, note: "template \(t.name)").insert(db)
@@ -368,6 +381,7 @@ public final class CohortRepository: Sendable {
     /// `applyOnImport` (DateShift).
     public func importTable(_ result: ImportResult, projectId: String, source: String, actor: String) throws {
         try writer.write { db in
+            try self.ensureWritable(db, projectId: projectId)
             var result = result
             if let p = try Project.fetchOne(db, key: projectId), p.dateShiftPolicy == .applyOnImport {
                 let fields = try FieldDefinition.filter(Column("projectId") == projectId).fetchAll(db)
@@ -419,6 +433,7 @@ public final class CohortRepository: Sendable {
     public func setValue(projectId: String, patientId: String, fieldKey: String, instance: Int = 0, arrayIndex: Int = 0,
                          value: String?, missing: MissingCode?, actor: String) throws {
         try writer.write { db in
+            try self.ensureWritable(db, projectId: projectId)
             let v = FieldValue(projectId: projectId, patientId: patientId, fieldKey: fieldKey, instance: instance, arrayIndex: arrayIndex,
                                value: missing == nil ? value : nil, missing: missing, origin: .manual, confidence: 1,
                                reviewStatus: .edited, updatedAt: Date(), updatedBy: actor)
@@ -430,6 +445,7 @@ public final class CohortRepository: Sendable {
 
     public func addDocument(_ d: Document, actor: String) throws {
         try writer.write { db in
+            try self.ensureWritable(db, projectId: d.projectId)
             if try Document.filter(Column("projectId") == d.projectId && Column("sha256") == d.sha256).fetchCount(db) > 0 {
                 throw RepositoryError.duplicateDocument
             }
@@ -442,12 +458,19 @@ public final class CohortRepository: Sendable {
 
     public func updateDocument(_ d: Document) throws {
         try writer.write { db in
+            try self.ensureWritable(db, projectId: d.projectId)
             try d.update(db)
             if let pid = d.patientId { try reassign(patientIds: [pid], db: db) }
         }
     }
 
-    public func deleteDocument(id: String) throws { _ = try writer.write { try Document.deleteOne($0, key: id) } }
+    public func deleteDocument(id: String) throws {
+        try writer.write { db in
+            guard let d = try Document.fetchOne(db, key: id) else { return }
+            try self.ensureWritable(db, projectId: d.projectId)
+            _ = try d.delete(db)
+        }
+    }
 
     /// Store an extraction run's facts (pending review). Re-running replaces earlier *pending* facts from the
     /// same document; reviewed facts are kept. A report that was already stored from another document (same
@@ -456,6 +479,7 @@ public final class CohortRepository: Sendable {
     @discardableResult
     public func saveExtraction(_ out: ExtractionOutput, document: Document, actor: String, run: ExtractionRun? = nil) throws -> ExtractionSaveSummary {
         try writer.write { db in
+            try self.ensureWritable(db, projectId: document.projectId)
             // Date shift on import: the document's dates move by its patient's shift (project policy).
             var out = out
             if let p = try Project.fetchOne(db, key: document.projectId), p.dateShiftPolicy == .applyOnImport,
@@ -553,6 +577,7 @@ public final class CohortRepository: Sendable {
     public func setDocumentDate(documentId: String, date: Date?, precision: TimePrecision?, actor: String) throws {
         try writer.write { db in
             guard var d = try Document.fetchOne(db, key: documentId) else { throw RepositoryError.documentNotFound }
+            try self.ensureWritable(db, projectId: d.projectId)
             let old = d.documentDate.map { DayMath.iso($0, precision: d.documentDatePrecision) } ?? ""
             d.documentDate = date
             d.documentDatePrecision = date == nil ? nil : (precision ?? .minute)
@@ -581,6 +606,7 @@ public final class CohortRepository: Sendable {
 
     public func review(labId: String, decision: ReviewDecision, actor: String, projectId: String) throws {
         try writer.write { db in
+            try self.ensureWritable(db, projectId: projectId)
             guard var r = try LabResult.fetchOne(db, key: labId) else { return }
             let old = r.displayValue + " " + r.unit
             switch decision {
@@ -606,6 +632,7 @@ public final class CohortRepository: Sendable {
 
     public func reviewEvent(id: String, accept: Bool, isIndex: Bool? = nil, startAt: Date? = nil, actor: String, projectId: String) throws {
         try writer.write { db in
+            try self.ensureWritable(db, projectId: projectId)
             guard var e = try ClinicalEvent.fetchOne(db, key: id) else { return }
             e.reviewStatus = accept ? (startAt != nil ? .edited : .accepted) : .rejected
             if let i = isIndex { e.isIndexEvent = i }
@@ -620,6 +647,7 @@ public final class CohortRepository: Sendable {
 
     public func addEvent(_ e: ClinicalEvent, projectId: String, actor: String) throws {
         try writer.write { db in
+            try self.ensureWritable(db, projectId: projectId)
             try e.insert(db)
             try reassign(patientIds: [e.patientId], db: db)
             try AuditEntry(projectId: projectId, actor: actor, action: .create, entity: "clinicalEvent", entityId: e.id, newValue: e.name).insert(db)
@@ -628,6 +656,7 @@ public final class CohortRepository: Sendable {
 
     public func addPatient(_ p: Patient, actor: String) throws {
         try writer.write { db in
+            try self.ensureWritable(db, projectId: p.projectId)
             try p.insert(db)
             try AuditEntry(projectId: p.projectId, actor: actor, action: .create, entity: "patient", entityId: p.id, newValue: p.studyCode).insert(db)
         }
@@ -669,6 +698,7 @@ public final class CohortRepository: Sendable {
     public func saveRule(_ r: DerivationRule, actor: String) throws -> DerivationRule {
         try writer.write { db in
             var r = r
+            try self.ensureWritable(db, projectId: r.projectId)
             if r.ruleKey.isEmpty { r.ruleKey = r.targetFieldKey }
             let old = try DerivationRule.fetchOne(db, key: r.id)
             if let o = old { r.version = o.definitionHash == r.definitionHash ? max(o.version, r.version) : max(o.version, r.version) + 1 }
@@ -796,7 +826,12 @@ public final class CohortRepository: Sendable {
         try writer.read { try AuditEntry.filter(Column("projectId") == projectId).order(Column("at").desc).limit(limit).fetchAll($0) }
     }
 
-    public func saveSettings(_ s: ProjectSettings) throws { try writer.write { try s.save($0) } }
+    public func saveSettings(_ s: ProjectSettings) throws {
+        try writer.write { db in
+            try self.ensureWritable(db, projectId: s.projectId)
+            try s.save(db)
+        }
+    }
 
     // MARK: admissions & ward stays
 
@@ -812,6 +847,7 @@ public final class CohortRepository: Sendable {
     public func saveEncounter(_ e: Encounter, actor: String) throws {
         let e = e.normalized()
         try writer.write { db in
+            try self.ensureWritable(db, patientId: e.patientId)
             let old = try Encounter.fetchOne(db, key: e.id)
             try e.save(db)
             try reassign(patientIds: [e.patientId], db: db)
@@ -825,6 +861,7 @@ public final class CohortRepository: Sendable {
     public func deleteEncounter(id: String, actor: String) throws {
         try writer.write { db in
             guard let e = try Encounter.fetchOne(db, key: id) else { return }
+            try self.ensureWritable(db, patientId: e.patientId)
             try e.delete(db)
             try reassign(patientIds: [e.patientId], db: db)
             if let pid = try projectId(patientId: e.patientId, db: db) {
@@ -837,6 +874,7 @@ public final class CohortRepository: Sendable {
     /// it starts; the patient's facts are placed again in the same transaction.
     public func saveTransfer(_ t: Transfer, actor: String) throws {
         try writer.write { db in
+            try self.ensureWritable(db, patientId: t.patientId)
             guard let e = try Encounter.fetchOne(db, key: t.encounterId) else { throw RepositoryError.encounterNotFound }
             guard e.patientId == t.patientId else { throw RepositoryError.transferEncounterMismatch }
             if let o = t.outAt, o < t.inAt { throw RepositoryError.invalidStayTimes }
@@ -853,6 +891,7 @@ public final class CohortRepository: Sendable {
     public func deleteTransfer(id: String, actor: String) throws {
         try writer.write { db in
             guard let t = try Transfer.fetchOne(db, key: id) else { return }
+            try self.ensureWritable(db, patientId: t.patientId)
             try t.delete(db)
             try reassign(patientIds: [t.patientId], db: db)
             if let pid = try projectId(patientId: t.patientId, db: db) {
@@ -936,6 +975,7 @@ public final class CohortRepository: Sendable {
                                    actor: String) throws {
         try writer.write { db in
             guard var p = try Patient.fetchOne(db, key: patientId) else { throw RepositoryError.patientNotFound }
+            try self.ensureWritable(db, projectId: p.projectId)
             func day(_ d: Date?) -> String { d.map { DayMath.iso($0, time: false) } ?? "-" }
             let old = "\(day(p.deathDate))|\(day(p.lastKnownAliveDate))"
             p.deathDate = deathDate; p.deathSource = deathDate == nil ? nil : (deathSource ?? .unknown); p.lastKnownAliveDate = lastKnownAliveDate
@@ -947,6 +987,7 @@ public final class CohortRepository: Sendable {
 
     public func saveObservation(_ o: ClinicalObservation, actor: String) throws {
         try writer.write { db in
+            try self.ensureWritable(db, patientId: o.patientId)
             let old = try ClinicalObservation.fetchOne(db, key: o.id)
             var o = o
             if o.method == .manual { o.verifiedBy = try reviewerId(actor, db: db); o.verifiedAt = Date() }
@@ -962,6 +1003,7 @@ public final class CohortRepository: Sendable {
     public func reviewObservation(id: String, accept: Bool, actor: String) throws {
         try writer.write { db in
             guard var o = try ClinicalObservation.fetchOne(db, key: id) else { return }
+            try self.ensureWritable(db, patientId: o.patientId)
             o.reviewStatus = accept ? .accepted : .rejected
             o.verifiedBy = try reviewerId(actor, db: db); o.verifiedAt = Date()
             try o.update(db)
@@ -975,6 +1017,7 @@ public final class CohortRepository: Sendable {
     public func deleteObservation(id: String, actor: String) throws {
         try writer.write { db in
             guard let o = try ClinicalObservation.fetchOne(db, key: id) else { return }
+            try self.ensureWritable(db, patientId: o.patientId)
             try o.delete(db)
             if let pid = try projectId(patientId: o.patientId, db: db) {
                 try AuditEntry(projectId: pid, actor: actor, action: .delete, entity: "observation", entityId: id, oldValue: o.valueRaw).insert(db)
@@ -985,6 +1028,7 @@ public final class CohortRepository: Sendable {
     /// Store ward stays read from a spreadsheet (new patients and admissions included) and place the facts.
     public func importTransfers(_ r: TransferImportResult, projectId: String, source: String, actor: String) throws {
         try writer.write { db in
+            try self.ensureWritable(db, projectId: projectId)
             for p in r.newPatients { try p.insert(db) }
             for e in r.newEncounters { try e.insert(db) }
             for t in r.transfers { try t.insert(db) }
@@ -1027,6 +1071,7 @@ public final class CohortRepository: Sendable {
     /// A fact the extraction missed, added by the reviewer for a document (counts as "missed" in the evaluation).
     public func addMissedLab(_ l: LabResult, projectId: String, actor: String) throws {
         try writer.write { db in
+            try self.ensureWritable(db, projectId: projectId)
             var l = l
             l.method = .manual; l.reviewStatus = .accepted
             l.verifiedBy = try reviewerId(actor, db: db); l.verifiedAt = Date()

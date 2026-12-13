@@ -26,6 +26,7 @@ struct OverviewView: View {
                     }
                 }
 
+                ReadOnlyBanner()
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Theme.gap)], spacing: Theme.gap) {
                     StatTile(label: L("overview.patients"), value: "\(s?.patients.count ?? 0)")
                     StatTile(label: L("overview.fields"), value: "\(s?.fields.count ?? 0)")
@@ -40,9 +41,9 @@ struct OverviewView: View {
 
                 VStack(alignment: .leading, spacing: 0) {
                     Overline(text: L("overview.workflow")).padding(.bottom, 8)
-                    step(1, L("workflow.dictionary"), done: !(s?.fields.isEmpty ?? true)) { showDictionary = true }
+                    step(1, L("workflow.dictionary"), done: !(s?.fields.isEmpty ?? true)) { showDictionary = true }.editAction()
                     Divider().overlay(Theme.hairline)
-                    step(2, L("workflow.importTable"), done: !(s?.patients.isEmpty ?? true)) { showImport = true }
+                    step(2, L("workflow.importTable"), done: !(s?.patients.isEmpty ?? true)) { showImport = true }.editAction()
                     Divider().overlay(Theme.hairline)
                     step(3, L("workflow.documents"), done: !(s?.documents.isEmpty ?? true)) { model.section = .documents }
                     Divider().overlay(Theme.hairline)
@@ -74,10 +75,10 @@ struct OverviewView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    Button(L("workflow.dictionary"), systemImage: "list.bullet.rectangle") { showDictionary = true }
-                    Button(L("workflow.importTable"), systemImage: "tablecells") { showImport = true }
-                    Button(L("transferImport.title"), systemImage: "bed.double") { showTransfers = true }
-                    Button(L("project.edit"), systemImage: "pencil") { editing = true }
+                    Button(L("workflow.dictionary"), systemImage: "list.bullet.rectangle") { showDictionary = true }.editAction()
+                    Button(L("workflow.importTable"), systemImage: "tablecells") { showImport = true }.editAction()
+                    Button(L("transferImport.title"), systemImage: "bed.double") { showTransfers = true }.editAction()
+                    Button(L("project.edit"), systemImage: "pencil") { editing = true }.editAction()
                 } label: { Image(systemName: "ellipsis.circle") }
             }
         }

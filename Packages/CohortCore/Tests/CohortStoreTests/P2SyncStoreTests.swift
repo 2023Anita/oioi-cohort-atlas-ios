@@ -171,7 +171,11 @@ final class P2SyncStoreTests: XCTestCase {
         XCTAssertEqual(try carol.repo.snapshot(projectId: p.id).patients.count, 3, "viewers read everything")
         // A viewer's local edit never leaves as data.
         let key = try XCTUnwrap(try carol.repo.snapshot(projectId: p.id).fields.first { $0.type == .number || $0.type == .integer }?.key)
-        try carol.repo.setValue(projectId: p.id, patientId: pts[2].id, fieldKey: key, value: "99", missing: nil, actor: "Carol")
+        // b7: the viewer's UI and store refuse edits; a change made anyway (b6 build, direct write) never leaves as data.
+        XCTAssertThrowsError(try carol.repo.setValue(projectId: p.id, patientId: pts[2].id, fieldKey: key, value: "99", missing: nil, actor: "Carol")) {
+            XCTAssertEqual($0 as? RepositoryError, .readOnly)
+        }
+        try carol.repo.writer.write { try FieldValue(projectId: p.id, patientId: pts[2].id, fieldKey: key, value: "99").insert($0) }
         let cp = try XCTUnwrap(try carol.repo.makePackage(spaceId: spaceId, me: carol.me, files: carol.files))
         XCTAssertEqual(cp.records, 0)
         let s = try owner.repo.importPackage(cp.data, me: owner.me, files: owner.files)
@@ -217,17 +221,18 @@ final class P2SyncStoreTests: XCTestCase {
             return doc
         }
         let mine = try add(owner, "主任")
-        _ = try add(bob, "Bob")
+        let theirs = try add(bob, "Bob")
+        let kept = min(mine.id, theirs.id)          // b7: every device keeps the copy with the smaller id
         let pk = try XCTUnwrap(try bob.repo.makePackage(spaceId: spaceId, me: bob.me, files: bob.files))
         let s = try owner.repo.importPackage(pk.data, me: owner.me, files: owner.files)
-        XCTAssertEqual(s.duplicateDocuments, 1); XCTAssertEqual(s.files, 0)
+        XCTAssertEqual(s.duplicateDocuments, 1); XCTAssertEqual(s.files, 0, "the file is already here")
         let snap = try owner.repo.snapshot(projectId: p.id)
-        XCTAssertEqual(snap.documents.filter { $0.sha256 == sha }.map(\.id), [mine.id], "one document per PDF")
+        XCTAssertEqual(snap.documents.filter { $0.sha256 == sha }.map(\.id), [kept], "one document per PDF")
         XCTAssertEqual(snap.labs.filter { $0.itemId == 900061 }.count, 1, "its result is not counted twice")
         // Bob's next package does not resend it, and the owner's own copy never comes back as a tombstone.
         try exchange(owner, bob, spaceId)
         XCTAssertEqual(try owner.repo.snapshot(projectId: p.id).documents.filter { $0.sha256 == sha }.count, 1)
-        XCTAssertEqual(try bob.repo.snapshot(projectId: p.id).documents.filter { $0.sha256 == sha }.count, 1)
+        XCTAssertEqual(try bob.repo.snapshot(projectId: p.id).documents.filter { $0.sha256 == sha }.map(\.id), [kept])
         XCTAssertEqual(try bob.repo.snapshot(projectId: p.id).labs.filter { $0.itemId == 900061 }.count, 1)
     }
 

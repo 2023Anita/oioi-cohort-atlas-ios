@@ -142,10 +142,12 @@ struct ReviewWorkspace: View {
                         Button(L("review.addMissedEvent"), systemImage: "text.badge.plus") { addingEvent = true }
                     } label: { Label(L("review.addMissed"), systemImage: "plus.circle") }
                         .disabled(doc.patientId == nil)
+                        .editAction()
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button(L("review.acceptAllHigh")) { acceptAllHigh(labs) }
                         .disabled(!labs.contains { $0.reviewStatus == .pending && $0.confidence >= (model.snapshot?.settings.qc.lowConfidence ?? 0.8) })
+                        .editAction()
                 }
             }
             .sheet(item: $editingLab) { l in LabEditor(lab: l).appLanguage().presentationDetents([.medium, .large]) }
@@ -242,9 +244,9 @@ struct ReviewWorkspace: View {
                     ConfidenceBadge(confidence: l.confidence, threshold: model.snapshot?.settings.qc.lowConfidence ?? 0.8)
                     if l.itemId == nil { Pill(text: L("review.unmapped"), tint: Theme.caution) }
                     Spacer()
-                    Button(L("review.accept")) { decide(l, .accept) }.buttonStyle(.primary)
-                    Button(L("review.edit")) { editingLab = l }.buttonStyle(.quiet)
-                    Button(L("review.reject")) { decide(l, .reject) }.buttonStyle(.quiet)
+                    Button(L("review.accept")) { decide(l, .accept) }.buttonStyle(.primary).editAction()
+                    Button(L("review.edit")) { editingLab = l }.buttonStyle(.quiet).editAction()
+                    Button(L("review.reject")) { decide(l, .reject) }.buttonStyle(.quiet).editAction()
                 } else {
                     ReviewStatusPill(status: l.reviewStatus)
                     if let by = model.reviewerName(l.verifiedBy) { Text(by).font(Theme.caption).foregroundStyle(Theme.textTertiary) }
@@ -275,8 +277,8 @@ struct ReviewWorkspace: View {
                 HStack(spacing: 8) {
                     ConfidenceBadge(confidence: o.confidence)
                     Spacer()
-                    Button(L("review.accept")) { model.perform({ try $0.reviewObservation(id: o.id, accept: true, actor: model.reviewer) }) }.buttonStyle(.primary)
-                    Button(L("review.reject")) { model.perform({ try $0.reviewObservation(id: o.id, accept: false, actor: model.reviewer) }) }.buttonStyle(.quiet)
+                    Button(L("review.accept")) { model.perform({ try $0.reviewObservation(id: o.id, accept: true, actor: model.reviewer) }) }.buttonStyle(.primary).editAction()
+                    Button(L("review.reject")) { model.perform({ try $0.reviewObservation(id: o.id, accept: false, actor: model.reviewer) }) }.buttonStyle(.quiet).editAction()
                 }
                 .controlSize(.small)
             }
@@ -299,7 +301,7 @@ struct ReviewWorkspace: View {
                     Button(L("review.accept")) {
                         model.perform({ try $0.setValue(projectId: v.projectId, patientId: v.patientId, fieldKey: v.fieldKey, instance: v.instance,
                                                         arrayIndex: v.arrayIndex, value: v.value, missing: v.missing, actor: model.reviewer) })
-                    }.buttonStyle(.primary)
+                    }.buttonStyle(.primary).editAction()
                     Menu {
                         ForEach(MissingCode.allCases, id: \.self) { m in
                             Button(m.localized) {
@@ -313,6 +315,7 @@ struct ReviewWorkspace: View {
                             .padding(.horizontal, 14).frame(minHeight: Theme.buttonHeight - 6)
                             .background(Theme.well, in: RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous))
                     }
+                    .editAction()
                 } else {
                     ReviewStatusPill(status: v.reviewStatus)
                     Spacer()
@@ -350,14 +353,14 @@ struct ReviewWorkspace: View {
                                 try repo.reviewEvent(id: e.id, accept: true, isIndex: true, actor: model.reviewer, projectId: model.project?.id ?? "")
                                 try repo.runDerivations(projectId: model.project?.id ?? "", actor: "rule")
                             })
-                        }.buttonStyle(.secondary)
+                        }.buttonStyle(.secondary).editAction()
                     }
                     Button(L("review.accept")) {
                         model.perform({ try $0.reviewEvent(id: e.id, accept: true, actor: model.reviewer, projectId: model.project?.id ?? "") })
-                    }.buttonStyle(.primary)
+                    }.buttonStyle(.primary).editAction()
                     Button(L("review.reject")) {
                         model.perform({ try $0.reviewEvent(id: e.id, accept: false, actor: model.reviewer, projectId: model.project?.id ?? "") })
-                    }.buttonStyle(.quiet)
+                    }.buttonStyle(.quiet).editAction()
                 }
             } else {
                 HStack { ReviewStatusPill(status: e.reviewStatus); if e.isIndexEvent { Pill(text: L("review.indexEvent"), tint: Theme.accent) } }

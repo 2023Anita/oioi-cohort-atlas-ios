@@ -8,7 +8,7 @@ SRC = os.path.join(ROOT, "CohortAtlas")
 PAT = re.compile(r'\bLF?\(\s*"([a-zA-Z0-9_.]+)"')
 
 ENUMS = {
-    "section": ["overview", "patients", "fields", "missing", "documents", "review", "qc", "versions", "export", "evaluation", "sharing"],
+    "section": ["overview", "patients", "fields", "missing", "documents", "review", "qc", "cohort", "versions", "export", "evaluation", "sharing"],
     "missing": ["ND", "NR", "NA", "UV"],
     "sex": ["male", "female", "other", "unknown"],
     "origin": ["imported", "manual", "extracted", "derived"],
@@ -53,7 +53,9 @@ ENUMS = {
     "nearby.phase": ["found", "handshake", "sending", "importing", "done", "error", "lost"],
     "sync.log": ["export", "import", "nearby", "invite", "join", "create", "member", "resolve"],
     "sync.entity": ["project", "projectSettings", "reviewer", "patient", "encounter", "transfer", "document", "specimen", "fieldDefinition",
-                    "fieldRevision", "derivationRule", "fieldValue", "labResult", "clinicalEvent", "observation", "auditEntry"],
+                    "fieldRevision", "derivationRule", "fieldValue", "labResult", "clinicalEvent", "observation", "cohortQuery", "auditEntry"],
+    "cohort.op": ["present", "missing", "equals", "notEquals", "less", "lessOrEqual", "greater", "greaterOrEqual", "between", "inCodes", "notInCodes", "contains"],
+    "chrono.filter": ["all", "labs", "events", "observations", "documents", "abnormal"],
     "center.mismatch": ["missingInRemote", "extraInRemote", "fieldIdKeyDiffer", "keyFieldIdDiffer", "typeDiffers", "unitDiffers", "codesDiffer",
                         "definitionChanged", "outOfRange", "unknownCode"],
     "field.change": ["key", "labels", "type", "unit", "codes", "range", "definition", "hint", "requirement", "group", "source", "instances", "status"],

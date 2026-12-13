@@ -7,6 +7,11 @@ import VisionKit
 import CohortCore
 import CohortStore
 
+/// Readable text for any error the app shows (b7: one place for sync, store, nearby and cohort errors).
+enum AppErrorText {
+    @MainActor static func message(_ e: Error) -> String { SyncText.error(e) }
+}
+
 enum SyncText {
     @MainActor static func role(_ r: SpaceRole?) -> String { r.map { L("space.role.\($0.rawValue)") } ?? L("space.role.none") }
 
@@ -23,6 +28,29 @@ enum SyncText {
             case .removedFromSpace: return L("sync.error.removed")
             case .cannotRemoveOwner: return L("sync.error.notOwner")
             case .noConflict: return L("sync.error.unreadable")
+            case .malformedPackage: return L("sync.error.unreadable")
+            }
+        }
+        if let r = e as? RepositoryError {
+            switch r {
+            case .readOnly: return L("access.readOnly.error")
+            case .fieldBlockPending: return L("access.fieldBlockPending")
+            case .fieldBlockFull: return L("access.fieldBlockFull")
+            default: return String(describing: r)
+            }
+        }
+        if let n = e as? NearbySyncError {
+            switch n {
+            case .removedMember: return L("sync.error.removed")
+            case .notAMember, .badProof: return L("sync.error.notMember")
+            case .wrongSpace: return L("sync.error.unknownSpace")
+            default: return L("nearby.error.interrupted")
+            }
+        }
+        if let q = e as? CohortQueryError {
+            switch q {
+            case .badFile: return L("cohort.error.badFile")
+            case .emptyName: return L("cohort.error.emptyName")
             }
         }
         if let c = e as? SyncCryptoError {
@@ -68,6 +96,7 @@ struct SharingView: View {
     @State private var importingCenter = false
     @State private var centers: [CenterImport] = []
     @State private var report: CenterMatchReport?
+    @State private var duplicateCodes: [String] = []
 
     var body: some View {
         List {
@@ -124,6 +153,18 @@ struct SharingView: View {
                 }
                 if info.myRole == nil {
                     Label(L("sync.error.removed"), systemImage: "person.crop.circle.badge.xmark").font(Theme.caption).foregroundStyle(Theme.critical)
+                }
+                // b7: which Field IDs this device gives new variables.
+                if let r = model.access.fieldRange {
+                    LabeledContent(L("access.fieldRange"), value: "F\(r.lowerBound) – F\(r.upperBound)").accessibilityIdentifier("sharing.fieldRange")
+                } else if model.access.fieldBlockPending {
+                    Label(L("access.fieldBlockPending"), systemImage: "number.circle").font(Theme.caption).foregroundStyle(Theme.caution)
+                } else if info.myRole == .owner {
+                    LabeledContent(L("access.fieldRange"), value: L("access.fieldRange.owner"))
+                }
+                if !duplicateCodes.isEmpty {
+                    Label(LF("access.duplicateCodes", duplicateCodes.joined(separator: ", ")), systemImage: "exclamationmark.triangle")
+                        .font(Theme.caption).foregroundStyle(Theme.caution)
                 }
                 ForEach(info.members, id: \.deviceId) { m in memberRow(m, info: info) }
                 if info.myRole == .owner {
@@ -224,11 +265,16 @@ struct SharingView: View {
             }
             Button { importing = true } label: { Label(L("sync.import"), systemImage: "square.and.arrow.down.on.square") }
                 .accessibilityIdentifier("sharing.import")
+            if let url = model.uiTestFixtureURL {
+                // UI tests only: hands the waiting package to the same handler iOS calls for an opened .cohortsync file.
+                Button("UI test: open \(url.lastPathComponent)") { model.open(url: url) }.accessibilityIdentifier("uitest.openFixture")
+            }
             if let url = packageURL {
                 ShareLink(item: url) { Label(LF("export.share", url.lastPathComponent), systemImage: "square.and.arrow.up") }
             }
-            if let s = lastSummary {
+            if let s = lastSummary ?? model.lastImport {
                 Text(s.alreadyImported ? L("sync.import.already") : SyncText.summary(s)).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                    .accessibilityIdentifier("sync.lastImport")
             }
         } header: {
             Overline(text: L("sync.packages"))
@@ -247,8 +293,8 @@ struct SharingView: View {
             if let url = centerURL { ShareLink(item: url) { Label(LF("export.share", url.lastPathComponent), systemImage: "square.and.arrow.up") } }
             Button { importingCenter = true } label: { Label(L("center.import"), systemImage: "tray.and.arrow.down") }
             ForEach(centers) { c in
-                Button {
-                    report = c.matchReport
+                NavigationLink {
+                    CenterDetailView(importId: c.id)
                 } label: {
                     HStack {
                         Text(c.centerCode).font(Theme.mono(.body))
@@ -260,6 +306,8 @@ struct SharingView: View {
                 .swipeActions { Button(L("common.delete"), role: .destructive) { act { try $0.deleteCenterImport(id: c.id) } } }
             }
             if !centers.isEmpty {
+                NavigationLink { CenterSummaryView() } label: { Label(L("center.summary"), systemImage: "chart.bar.doc.horizontal") }
+                    .accessibilityIdentifier("sharing.centerSummary")
                 Button { exportMerged() } label: { Label(L("center.merged"), systemImage: "square.stack.3d.down.right") }
                 if let url = mergedURL { ShareLink(item: url) { Label(LF("export.share", url.lastPathComponent), systemImage: "square.and.arrow.up") } }
             }
@@ -278,6 +326,7 @@ struct SharingView: View {
     private func reload() {
         info = model.space.flatMap { model.spaceInfo($0.id) }
         centers = model.project.flatMap { try? model.repository?.centerImports(projectId: $0.id) } ?? []
+        duplicateCodes = model.project.flatMap { try? model.repository?.duplicateStudyCodes(projectId: $0.id) } ?? []
     }
 
     private func act(_ f: (CohortRepository) throws -> Void) {
@@ -465,6 +514,8 @@ struct InviteSheet: View {
     @State private var days = 7
     @State private var uses = 1
     @State private var invite: InvitePayload?
+    /// Rendered once per invite (b7: rebuilding the QR on every redraw kept the main thread busy).
+    @State private var qr: UIImage?
 
     var body: some View {
         NavigationStack {
@@ -482,7 +533,7 @@ struct InviteSheet: View {
                 }
                 if let invite {
                     Section {
-                        if let img = QRCode.image(QRCode.joinURL(code: invite.code)) {
+                        if let img = qr {
                             Image(uiImage: img).interpolation(.none).resizable().scaledToFit().frame(maxWidth: 260).frame(maxWidth: .infinity)
                                 .accessibilityLabel(L("space.invite.qr"))
                         }
@@ -501,8 +552,10 @@ struct InviteSheet: View {
     }
 
     private func make() {
-        do { invite = try model.repository?.makeInvite(spaceId: spaceId, role: role, validDays: days, maxUses: uses, me: model.device) }
-        catch { model.errorMessage = SyncText.error(error) }
+        do {
+            invite = try model.repository?.makeInvite(spaceId: spaceId, role: role, validDays: days, maxUses: uses, me: model.device)
+            qr = invite.flatMap { QRCode.image(QRCode.joinURL(code: $0.code)) }
+        } catch { model.errorMessage = SyncText.error(error) }
     }
 }
 

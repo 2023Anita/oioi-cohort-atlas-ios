@@ -41,6 +41,7 @@ struct PatientStaySections: View {
                 Button { editingEncounter = Encounter(patientId: patient.id, admitAt: DayMath.utc.startOfDay(for: Date())) } label: {
                     Label(L("stays.addEncounter"), systemImage: "plus.circle")
                 }
+                .editAction()
                 if let last = tl?.encounters.last {
                     Button {
                         let start = last.stays.last?.stay.span.end ?? last.interval.start ?? Date()
@@ -48,6 +49,7 @@ struct PatientStaySections: View {
                     } label: {
                         Label(L("stays.addTransfer"), systemImage: "arrow.right.circle")
                     }
+                    .editAction()
                 }
             } header: {
                 Text(L("stays.title"))
@@ -83,14 +85,16 @@ struct PatientStaySections: View {
             }
             .contentShape(Rectangle())
             .contextMenu {
-                Button(L("stays.edit")) { editingEncounter = node.encounter }
+                Button(L("stays.edit")) { editingEncounter = node.encounter }.editAction()
                 Button(L("stays.addTransfer")) {
                     editingTransfer = Transfer(encounterId: node.encounter.id, patientId: patient.id, department: "",
                                                inAt: node.stays.last?.stay.span.end ?? node.interval.start ?? Date())
                 }
+                .editAction()
                 Button(L("common.delete"), role: .destructive) {
                     model.perform({ try $0.deleteEncounter(id: node.encounter.id, actor: model.reviewer) })
                 }
+                .editAction()
             }
             ForEach(node.stays) { s in
                 DisclosureGroup {
@@ -101,10 +105,11 @@ struct PatientStaySections: View {
                 } label: {
                     stayLabel(s)
                         .contextMenu {
-                            Button(L("stays.edit")) { editingTransfer = s.transfer }
+                            Button(L("stays.edit")) { editingTransfer = s.transfer }.editAction()
                             Button(L("common.delete"), role: .destructive) {
                                 model.perform({ try $0.deleteTransfer(id: s.transfer.id, actor: model.reviewer) })
                             }
+                            .editAction()
                         }
                 }
             }
@@ -374,7 +379,7 @@ struct PatientOutcomeSection: View {
                 KeyValueRow(key: L("outcome.deathSource"), value: L("deathSource.\((patient.deathSource ?? .unknown).rawValue)"))
             }
             KeyValueRow(key: L("outcome.lastKnownAlive"), value: patient.lastKnownAliveDate.map { DayMath.iso($0, time: false) } ?? "—", mono: true)
-            Button(L("outcome.edit")) { editing = true }
+            Button(L("outcome.edit")) { editing = true }.editAction()
         } header: {
             Text(L("outcome.patient"))
         } footer: {
@@ -449,12 +454,13 @@ struct PatientObservationSection: View {
         Section {
             if obs.isEmpty { Text(L("observations.empty")).font(Theme.caption).foregroundStyle(Theme.textSecondary) }
             ForEach(obs.prefix(200)) { o in
-                Button { editing = o } label: { ObservationRow(observation: o) }.buttonStyle(.plain)
+                Button { editing = o } label: { ObservationRow(observation: o) }.buttonStyle(.plain).editAction()
             }
             Button {
                 editing = ClinicalObservation(patientId: patient.id, itemId: model.labDictionary.observationItems.first?.id ?? ItemIDs.temperature,
                                       observedAt: Date(), method: .manual, reviewStatus: .accepted)
             } label: { Label(L("observations.add"), systemImage: "plus.circle") }
+            .editAction()
         } header: {
             Text(LF("observations.title", obs.count))
         }

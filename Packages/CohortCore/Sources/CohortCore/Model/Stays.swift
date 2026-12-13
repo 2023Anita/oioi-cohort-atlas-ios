@@ -433,6 +433,10 @@ public struct TimelineFact: Sendable, Hashable, Identifiable {
     public var eventKind: ClinicalEventKind?
     public var documentKind: DocumentKind?
     public var isIndexEvent: Bool
+    /// b7: lab / observation flagged outside its reference range (H, L, A, HH, LL).
+    public var abnormal: Bool = false
+    /// b7: ward / admission label of where the fact sits (filled by `PatientChronology`).
+    public var place: String = ""
     public var id: String { kind.rawValue + ":" + factId }
 }
 
@@ -485,7 +489,8 @@ public struct PatientTimeline: Sendable, Hashable {
             facts["lab:" + l.id] = TimelineFact(kind: .lab, factId: l.id, at: l.timelineAt, status: .undated, labItemId: l.itemId,
                                                 name: l.rawName, detail: ([l.displayValue, l.unit] + [l.flag?.rawValue].compactMap { $0 })
                                                     .filter { !$0.isEmpty }.joined(separator: " "),
-                                                reviewStatus: l.reviewStatus, eventKind: nil, documentKind: nil, isIndexEvent: false)
+                                                reviewStatus: l.reviewStatus, eventKind: nil, documentKind: nil, isIndexEvent: false,
+                                                abnormal: l.flag.map { $0 != .normal } ?? false)
         }
         for e in events {
             facts["event:" + e.id] = TimelineFact(kind: .event, factId: e.id, at: e.startAt, status: .undated, labItemId: nil,

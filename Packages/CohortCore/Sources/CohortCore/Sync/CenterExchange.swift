@@ -143,7 +143,7 @@ public enum CenterExchange {
     }
 
     /// Match a centre's table to the local dictionary.
-    public static func match(_ t: CenterTable, local fields: [FieldDefinition]) -> CenterMatchReport {
+    public static func match(_ t: CenterTable, local fields: [FieldDefinition], mapping: CenterMapping = CenterMapping()) -> CenterMatchReport {
         let active = fields.filter(isExported)
         var map: [String: String] = [:]
         var mm: [CenterMismatch] = []
@@ -152,7 +152,8 @@ public enum CenterExchange {
             let byId = active.first { $0.fieldNumber == rf.fieldId }
             let byKey = active.first { $0.key == rf.key }
             let local: FieldDefinition?
-            if let a = byId, a.key == rf.key { local = a }
+            if let target = mapping.fieldMap[rf.key], let m = active.first(where: { $0.key == target }) { local = m }   // b7 mapping
+            else if let a = byId, a.key == rf.key { local = a }
             else if let a = byId {
                 local = a
                 mm.append(CenterMismatch(kind: .fieldIdKeyDiffer, key: a.key, remoteKey: rf.key, detail: "F\(rf.fieldId): \(rf.key) → \(a.key)", count: 0))
@@ -169,12 +170,15 @@ public enum CenterExchange {
             if f.type != rf.type {
                 mm.append(CenterMismatch(kind: .typeDiffers, key: f.key, remoteKey: rf.key, detail: "\(rf.type.rawValue) → \(f.type.rawValue)", count: 0))
             }
-            if Units.normalize(f.unit).lowercased() != Units.normalize(rf.unit).lowercased() {
+            let factor = mapping.unitFactor[f.key]
+            let codeMap = mapping.codeMap[f.key] ?? [:]
+            if factor == nil, Units.normalize(f.unit).lowercased() != Units.normalize(rf.unit).lowercased() {
                 mm.append(CenterMismatch(kind: .unitDiffers, key: f.key, remoteKey: rf.key, detail: "\(rf.unit) → \(f.unit)", count: 0))
             }
             let localCodes = Set((f.codingTable?.codes ?? []).map(\.code))
-            if !rf.codes.isEmpty || !localCodes.isEmpty, Set(rf.codes.keys) != localCodes {
-                let only = Set(rf.codes.keys).subtracting(localCodes).sorted()
+            let remoteCodes = Set(rf.codes.keys.map { codeMap[$0] ?? $0 })
+            if !rf.codes.isEmpty || !localCodes.isEmpty, remoteCodes != localCodes {
+                let only = remoteCodes.subtracting(localCodes).sorted()
                 mm.append(CenterMismatch(kind: .codesDiffer, key: f.key, remoteKey: rf.key,
                                          detail: only.isEmpty ? "-" : only.joined(separator: ","), count: only.count))
             }
@@ -188,10 +192,11 @@ public enum CenterExchange {
             for c in rf.columns {
                 guard let idx = t.header.firstIndex(of: c) else { continue }
                 for r in t.rows where idx < r.count {
-                    let v = r[idx]
+                    let v = codeMap[r[idx]] ?? r[idx]
                     if v.isEmpty || missingCodes.contains(v) { continue }
                     if f.type == .categorical, !localCodes.isEmpty, !localCodes.contains(v) { unknown += 1 }
-                    if f.type == .number || f.type == .integer, let x = Num.parse(v) {
+                    if f.type == .number || f.type == .integer, let x0 = Num.parse(v) {
+                        let x = x0 * (factor ?? 1)
                         if let lo = f.minValue, x < lo { out += 1 } else if let hi = f.maxValue, x > hi { out += 1 }
                     }
                 }
@@ -208,7 +213,13 @@ public enum CenterExchange {
 
     /// Local table + every imported centre on the local columns (unmatched remote columns dropped; empty where a
     /// centre lacks a column). One row per centre × research ID; a centre's re-import replaces its rows.
-    public static func merge(local: CenterTable, others: [(CenterTable, CenterMatchReport)]) -> String {
+    public static func merge(local: CenterTable, others: [(CenterTable, CenterMatchReport)], mappings: [String: CenterMapping] = [:]) -> String {
+        CSV.write(mergedGrid(local: local, others: others, mappings: mappings))
+    }
+
+    /// Merged table as a grid (header + rows). b7: a centre's mapping recodes its categories and rescales its
+    /// numbers (unit factor) on the way in; missing codes are never rescaled.
+    public static func mergedGrid(local: CenterTable, others: [(CenterTable, CenterMatchReport)], mappings: [String: CenterMapping] = [:]) -> [[String]] {
         let header = local.header
         var rows = local.rows
         var seen = Set(rows.map { "\($0[0])|\($0[1])" })
@@ -220,12 +231,13 @@ public enum CenterExchange {
                 if seen.contains(k) { continue }
                 seen.insert(k)
                 var out = [r.first ?? t.manifest.centerCode, r.count > 1 ? r[1] : ""]
+                let m = mappings[t.manifest.centerCode] ?? CenterMapping()
                 for col in header.dropFirst(2) {
-                    if let rc = inverse[col], let i = idx[rc], i < r.count { out.append(r[i]) } else { out.append("") }
+                    if let rc = inverse[col], let i = idx[rc], i < r.count { out.append(m.apply(r[i], localColumn: col)) } else { out.append("") }
                 }
                 rows.append(out)
             }
         }
-        return CSV.write([header] + rows)
+        return [header] + rows
     }
 }

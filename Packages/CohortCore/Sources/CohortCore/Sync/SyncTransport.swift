@@ -73,6 +73,10 @@ public protocol SyncEndpoint: Sendable {
 
 public enum NearbySyncError: Error, Equatable, Sendable {
     case protocolError(String), wrongSpace, notAMember, removedMember, badProof, timeout
+    /// b7: the channel closed (peer out of range, app sent to the background) before the exchange finished.
+    case disconnected
+    /// b7: the peer could not store our package (it sent `reject(reason: "import …")`).
+    case peerFailed(String)
 }
 
 /// Wire messages of the nearby exchange (JSON).
@@ -135,13 +139,28 @@ public struct NearbyExchangeResult: Sendable, Hashable {
 public enum NearbyExchange {
     public static func run(channel: SyncPeerChannel, endpoint: SyncEndpoint, spaceId: String,
                            progress: (@Sendable (String) -> Void)? = nil) async throws -> NearbyExchangeResult {
+        do {
+            return try await exchange(channel: channel, endpoint: endpoint, spaceId: spaceId, progress: progress)
+        } catch {
+            // b7: whatever failed on this side (unknown space, store error, bad proof), tell the peer so it never waits
+            // for a message that will not come. Best effort: the link may already be gone.
+            if !(error is NearbySyncError && (error as! NearbySyncError) == .disconnected) {
+                try? await channel.send(NearbyMessage.reject(reason: String(describing: error)).encoded())
+            }
+            throw error
+        }
+    }
+
+    static func exchange(channel: SyncPeerChannel, endpoint: SyncEndpoint, spaceId: String,
+                         progress: (@Sendable (String) -> Void)?) async throws -> NearbyExchangeResult {
         let ctx = try endpoint.handshakeContext(spaceId: spaceId)
         guard let mine = ctx.myMember, mine.revokedAt == nil else { throw NearbySyncError.notAMember }
         let nonce = SyncCrypto.randomBytes(16)
         try await channel.send(NearbyMessage.hello(spaceId: spaceId, deviceId: ctx.me.deviceId, nonce: nonce,
                                                    epoch: ctx.currentEpoch, member: mine).encoded())
-        guard case let .hello(peerSpace, peerId, peerNonce, peerEpoch, peerMember) = try NearbyMessage.decode(try await channel.receive())
-        else { throw NearbySyncError.protocolError("hello") }
+        let hm = try NearbyMessage.decode(try await channel.receive())
+        if case let .reject(reason) = hm { throw NearbySyncError.peerFailed(reason) }
+        guard case let .hello(peerSpace, peerId, peerNonce, peerEpoch, peerMember) = hm else { throw NearbySyncError.protocolError("hello") }
         guard peerSpace == spaceId else {
             try? await channel.send(NearbyMessage.reject(reason: "space").encoded())
             throw NearbySyncError.wrongSpace
@@ -151,7 +170,7 @@ public enum NearbyExchange {
         progress?("handshake")
         try await channel.send(try NearbyHandshake.proof(ctx: ctx, epoch: epoch, peerId: peerId, myNonce: nonce, peerNonce: peerNonce).encoded())
         let msg = try NearbyMessage.decode(try await channel.receive())
-        if case .reject = msg { throw NearbySyncError.notAMember }
+        if case let .reject(reason) = msg { throw reason == "space" ? NearbySyncError.wrongSpace : NearbySyncError.peerFailed(reason) }
         guard case let .proof(mac, sig) = msg else { throw NearbySyncError.protocolError("proof") }
         do {
             try NearbyHandshake.verify(ctx: ctx, epoch: epoch, peerMember: peerMember, peerNonce: peerNonce, myNonce: nonce, mac: mac, signature: sig)
@@ -165,13 +184,22 @@ public enum NearbyExchange {
         let pkg = try endpoint.makePackage(spaceId: spaceId, forPeer: peerId)
         progress?("sending")
         try await channel.send(NearbyMessage.package(data: pkg?.data, throughSeq: pkg?.throughSeq ?? 0).encoded())
-        guard case let .package(theirs, _) = try NearbyMessage.decode(try await channel.receive()) else { throw NearbySyncError.protocolError("package") }
+        let pm = try NearbyMessage.decode(try await channel.receive())
+        if case let .reject(reason) = pm { throw NearbySyncError.peerFailed(reason) }
+        guard case let .package(theirs, _) = pm else { throw NearbySyncError.protocolError("package") }
         progress?("importing")
         var summary: SyncImportSummary?
-        if let theirs { summary = try endpoint.importPackage(theirs) }
+        if let theirs {
+            do { summary = try endpoint.importPackage(theirs) } catch {
+                // b7: tell the peer instead of leaving it waiting for an acknowledgement; it keeps the rows unacknowledged.
+                try? await channel.send(NearbyMessage.reject(reason: "import \(error)").encoded())
+                throw error
+            }
+        }
         try await channel.send(NearbyMessage.ack(throughSeq: 0, changed: summary?.changed ?? 0, conflicts: summary?.conflicts ?? 0).encoded())
-        guard case let .ack(_, peerChanged, peerConflicts) = try NearbyMessage.decode(try await channel.receive())
-        else { throw NearbySyncError.protocolError("ack") }
+        let am = try NearbyMessage.decode(try await channel.receive())
+        if case let .reject(reason) = am { throw NearbySyncError.peerFailed(reason) }
+        guard case let .ack(_, peerChanged, peerConflicts) = am else { throw NearbySyncError.protocolError("ack") }
         try endpoint.acknowledge(spaceId: spaceId, peer: peerId, throughSeq: pkg?.throughSeq ?? -1, at: Date())
         progress?("done")
         return NearbyExchangeResult(peerDeviceId: peerId, peerName: peerMember.displayName, sentBytes: pkg?.data.count ?? 0,
@@ -189,6 +217,10 @@ public final class MemoryChannel: SyncPeerChannel, @unchecked Sendable {
     /// Tamper hook: transforms every outgoing message (tests flip a byte).
     public var tamper: (@Sendable (Data) -> Data)?
     public private(set) var sentBytes = 0
+    /// b7 failure injection: after this many sent messages the link drops (both ends see `disconnected`).
+    public var dropAfterMessages: Int?
+    private var sentMessages = 0
+    private var closed = false
 
     init(label: String) { peerLabel = label }
 
@@ -200,14 +232,29 @@ public final class MemoryChannel: SyncPeerChannel, @unchecked Sendable {
 
     public func send(_ data: Data) async throws {
         let d = tamper?(data) ?? data
-        count(d.count)
+        let drop: Bool = lock.withLock {
+            if closed { return true }
+            sentMessages += 1
+            if let n = dropAfterMessages, sentMessages > n { return true }
+            sentBytes += d.count
+            return false
+        }
+        if drop { close(); other?.close(); throw NearbySyncError.disconnected }
         other?.deliver(d)
     }
 
-    private func count(_ n: Int) { lock.withLock { sentBytes += n } }
+    /// Drop the link: pending and later receives fail with `disconnected`.
+    public func close() {
+        lock.lock()
+        closed = true
+        let ws = waiters; waiters = []
+        lock.unlock()
+        for w in ws { w.resume(throwing: NearbySyncError.disconnected) }
+    }
 
     func deliver(_ d: Data) {
         lock.lock()
+        if closed { lock.unlock(); return }
         if !waiters.isEmpty { let w = waiters.removeFirst(); lock.unlock(); w.resume(returning: d); return }
         inbox.append(d); lock.unlock()
     }
@@ -216,6 +263,7 @@ public final class MemoryChannel: SyncPeerChannel, @unchecked Sendable {
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Data, Error>) in
             lock.lock()
             if !inbox.isEmpty { let d = inbox.removeFirst(); lock.unlock(); c.resume(returning: d); return }
+            if closed { lock.unlock(); c.resume(throwing: NearbySyncError.disconnected); return }
             waiters.append(c); lock.unlock()
         }
     }

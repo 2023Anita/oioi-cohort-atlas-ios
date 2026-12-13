@@ -23,6 +23,9 @@ public struct SyncSpace: Codable, Sendable, Hashable, Identifiable, FetchableRec
     public var localSeq: Int
     public var autoSync: Bool
     public var joinedAt: Date
+    /// b7 (v8): this device's id in the space, so the store can tell its own role (read-only lock) and Field ID
+    /// block without being handed the identity. Empty on spaces joined before b7 until `bindDevice` runs.
+    public var myDeviceId: String = ""
     public var genesisRecord: SpaceGenesis? { try? CanonicalJSON.decode(SpaceGenesis.self, from: genesis) }
 }
 
@@ -120,6 +123,8 @@ public struct CenterImport: Codable, Sendable, Hashable, Identifiable, Fetchable
     public var zip: Data
     public var report: Data
     public var rows: Int
+    /// b7 (v8): CenterMapping JSON.
+    public var mapping: String = "{}"
     public var matchReport: CenterMatchReport? { try? JSONDecoder().decode(CenterMatchReport.self, from: report) }
 }
 
@@ -155,6 +160,8 @@ public struct DirectoryFileStore: SyncFileStore {
 public enum SyncError: Error, Equatable, Sendable, LocalizedError {
     case unknownSpace, alreadyMember, notOwner, projectAlreadyShared, keyUnavailable(Int), authorNotMember, badSignature,
          removedFromSpace, cannotRemoveOwner, noConflict
+    /// b7: the package is not a sealed package at all (truncated / wrong file).
+    case malformedPackage
     public var errorDescription: String? { "\(self)" }
 }
 
@@ -332,6 +339,8 @@ let syncEntities: [SyncEntityDef] = [
     entity("labResult", LabResult.self, fetch: { db, pid in try LabResult.filter(try patientIds(db, pid).contains(Column("patientId"))).fetchAll(db) }, id: \.id, key: \.id),
     entity("clinicalEvent", ClinicalEvent.self, fetch: { db, pid in try ClinicalEvent.filter(try patientIds(db, pid).contains(Column("patientId"))).fetchAll(db) }, id: \.id, key: \.id),
     entity("observation", ClinicalObservation.self, fetch: { db, pid in try ClinicalObservation.filter(try patientIds(db, pid).contains(Column("patientId"))).fetchAll(db) }, id: \.id, key: \.id),
+    // b7: saved cohort queries are shared with the space.
+    entity("cohortQuery", StoredCohortQuery.self, fetch: { db, pid in try StoredCohortQuery.filter(Column("projectId") == pid).fetchAll(db) }, id: \.id, key: \.id),
     // Sync's own entries (package imports) stay on the device that made them; every other audit entry is shared.
     entity("auditEntry", AuditEntry.self, fetch: { db, pid in try AuditEntry.filter(Column("projectId") == pid && Column("entity") != "syncPackage").fetchAll(db) }, id: \.id, key: \.id),
 ]
@@ -447,7 +456,7 @@ extension CohortRepository {
             if try SyncSpace.filter(Column("projectId") == projectId).fetchCount(db) > 0 { throw SyncError.projectAlreadyShared }
             let g = try SpaceGenesis.make(projectId: projectId, projectName: p.name, hospital: hospital, department: department, owner: me)
             let s = SyncSpace(id: g.spaceId, projectId: projectId, genesis: try CanonicalJSON.encode(g), currentEpoch: 0, localSeq: 0,
-                              autoSync: true, joinedAt: Date())
+                              autoSync: true, joinedAt: Date(), myDeviceId: me.deviceId)
             try s.insert(db)
             try SyncSpaceKey(spaceId: s.id, epoch: 0, key: SyncCrypto.randomKey(), record: nil).insert(db)
             let owner = try MemberRecord(spaceId: s.id, deviceId: me.deviceId, displayName: myName, role: .owner,
@@ -492,7 +501,7 @@ extension CohortRepository {
                 try ProjectSettings(projectId: p.id).insert(db)
             }
             let s = SyncSpace(id: g.spaceId, projectId: g.projectId, genesis: try CanonicalJSON.encode(g), currentEpoch: inv.keyEpoch,
-                              localSeq: 0, autoSync: true, joinedAt: now)
+                              localSeq: 0, autoSync: true, joinedAt: now, myDeviceId: me.deviceId)
             try s.insert(db)
             try SyncSpaceKey(spaceId: s.id, epoch: inv.keyEpoch, key: inv.spaceKey, record: nil).insert(db)
             let m = try MemberRecord.selfJoin(spaceId: s.id, me: me, name: myName, invite: inv.token, at: now)
@@ -533,10 +542,12 @@ extension CohortRepository {
             guard deviceId != me.deviceId, var m = i.members.first(where: { $0.deviceId == deviceId }) else { throw SyncError.cannotRemoveOwner }
             m.revokedAt = Date(timeIntervalSince1970: now.timeIntervalSince1970.rounded(.down)); m.revision += 1; m.invite = nil
             try accept([try m.signedByOwner(me)], db: db, spaceId: spaceId, genesis: i.genesis)
-            let remaining = try members(db, spaceId: spaceId).filter { $0.revokedAt == nil }
+            let all = try members(db, spaceId: spaceId)
+            let remaining = all.filter { $0.revokedAt == nil }
             let epoch = i.currentEpoch + 1
             let key = SyncCrypto.randomKey()
-            let rec = try KeyEpochRecord.make(spaceId: spaceId, epoch: epoch, key: key, members: remaining, owner: me, at: now)
+            let rec = try KeyEpochRecord.make(spaceId: spaceId, epoch: epoch, key: key, members: remaining, owner: me, at: now,
+                                              removed: all.filter { $0.revokedAt != nil }.map(\.deviceId).sorted())
             try SyncSpaceKey(spaceId: spaceId, epoch: epoch, key: key, record: CanonicalJSON.encode(rec)).insert(db)
             var s = i.space; s.currentEpoch = epoch; try s.update(db)
             try log(db, spaceId: spaceId, kind: "member", peer: deviceId, note: "removed; key epoch \(epoch)")
@@ -548,8 +559,10 @@ extension CohortRepository {
         try writer.read { db in
             var out: [String: String] = [:]
             for s in try SyncSpace.filter(Column("autoSync") == true).fetchAll(db) {
-                guard let i = try? info(db, spaceId: s.id, me: me), i.myRole != nil, let key = try keys(db, spaceId: s.id)[s.currentEpoch] else { continue }
-                out[NearbyHandshake.discoveryTag(spaceId: s.id, spaceKey: key)] = s.id
+                guard let i = try? info(db, spaceId: s.id, me: me), i.myRole != nil else { continue }
+                // b7: one tag per key epoch this device holds, so a member still on an older key (joined with an invite
+                // made before a rotation, or offline during it) still finds the owner and gets the new key wrapped.
+                for (_, key) in try keys(db, spaceId: s.id) { out[NearbyHandshake.discoveryTag(spaceId: s.id, spaceKey: key)] = s.id }
             }
             return out
         }
@@ -658,6 +671,8 @@ extension CohortRepository {
     public func makePackage(spaceId: String, forPeer peer: String = "files", full: Bool = false, me: DeviceIdentity,
                             files: SyncFileStore, now: Date = Date()) throws -> SyncPackageOut? {
         try writer.write { db -> SyncPackageOut? in
+            try bind(db, spaceId: spaceId, me: me)
+            try ownerMaintenance(db, spaceId: spaceId, me: me, now: now)
             guard let space = try SyncSpace.fetchOne(db, key: spaceId) else { throw SyncError.unknownSpace }
             let i = try info(db, spaceId: spaceId, me: me)
             guard let role = i.myRole else { throw SyncError.removedFromSpace }
@@ -727,20 +742,23 @@ extension CohortRepository {
         }
     }
 
-    public func learnMember(_ m: MemberRecord, spaceId: String) throws {
+    public func learnMember(_ m: MemberRecord, spaceId: String, me: DeviceIdentity? = nil) throws {
         try writer.write { db in
             guard let s = try SyncSpace.fetchOne(db, key: spaceId), let g = s.genesisRecord else { throw SyncError.unknownSpace }
             try accept([m], db: db, spaceId: spaceId, genesis: g)
+            if let me { try ownerMaintenance(db, spaceId: spaceId, me: me) }
         }
     }
 
     /// Verify, decrypt and merge a package. Idempotent: a package already imported changes nothing, and any row
     /// seen before is a duplicate.
     public func importPackage(_ data: Data, me: DeviceIdentity, files: SyncFileStore, now: Date = Date()) throws -> SyncImportSummary {
-        let sealed = try SealedPackage.parse(data)
+        let sealed: SealedPackage
+        do { sealed = try SealedPackage.parse(data) } catch { throw SyncError.malformedPackage }
         let h = sealed.header
         return try writer.write { db in
             guard var space = try SyncSpace.fetchOne(db, key: h.spaceId), let g = space.genesisRecord else { throw SyncError.unknownSpace }
+            if space.myDeviceId.isEmpty { space.myDeviceId = me.deviceId; try space.update(db) }
             var summary = SyncImportSummary()
             summary.packageId = h.packageId; summary.authorDeviceId = h.authorDeviceId; summary.authorName = h.author.displayName
             summary.projectId = space.projectId
@@ -750,11 +768,20 @@ extension CohortRepository {
             }
             // New key epochs (wrapped for this device).
             var keyMap = try keys(db, spaceId: space.id)
-            for e in h.epochs where e.isValid(genesis: g) && keyMap[e.epoch] == nil {
-                if let k = try? e.unwrap(for: me) {
-                    try SyncSpaceKey(spaceId: space.id, epoch: e.epoch, key: k, record: CanonicalJSON.encode(e)).insert(db)
-                    keyMap[e.epoch] = k
-                    if e.epoch > space.currentEpoch { space.currentEpoch = e.epoch; try space.update(db) }
+            for e in h.epochs where e.isValid(genesis: g) {
+                if keyMap[e.epoch] == nil {
+                    if let k = try? e.unwrap(for: me) {
+                        try SyncSpaceKey(spaceId: space.id, epoch: e.epoch, key: k, record: CanonicalJSON.encode(e)).insert(db)
+                        keyMap[e.epoch] = k
+                        if e.epoch > space.currentEpoch { space.currentEpoch = e.epoch; try space.update(db) }
+                    }
+                } else if var stored = try SyncSpaceKey.fetchOne(db, key: ["spaceId": space.id, "epoch": e.epoch]) {
+                    // b7: the owner re-wraps an epoch key for members who joined after the rotation; keep the newest
+                    // record (more wraps) so this device can relay it to them.
+                    let old = stored.record.flatMap { try? CanonicalJSON.decode(KeyEpochRecord.self, from: $0) }
+                    if old == nil ? stored.epoch > 0 : (e.wrapped.count > old!.wrapped.count && e.createdAt >= old!.createdAt) {
+                        stored.record = try CanonicalJSON.encode(e); try stored.update(db)
+                    }
                 }
             }
             // Author: a valid roster entry (ours, or the self-join it carries), not removed; signature over the package.
@@ -764,7 +791,14 @@ extension CohortRepository {
             }
             guard sealed.signatureValid(publicKey: author.signingKey) else { throw SyncError.badSignature }
             guard let key = keyMap[h.keyEpoch] else {
-                if h.epochs.contains(where: { $0.epoch == h.keyEpoch }) { throw SyncError.removedFromSpace }
+                // Removed = the owner rotated the key after this device joined and did not wrap it for us. A member who
+                // joined after the rotation (with an older invite) is only waiting for the owner to wrap the key.
+                let mine = try members(db, spaceId: space.id).first { $0.deviceId == me.deviceId }
+                if let rec = h.epochs.first(where: { $0.epoch == h.keyEpoch && $0.isValid(genesis: g) }), rec.wrapped[me.deviceId] == nil, let mine {
+                    if let removed = rec.removed { if removed.contains(me.deviceId) { throw SyncError.removedFromSpace } }
+                    else if mine.joinedAt < rec.createdAt { throw SyncError.removedFromSpace }      // b6 record: by time
+                }
+                if mine?.revokedAt != nil { throw SyncError.removedFromSpace }
                 throw SyncError.keyUnavailable(h.keyEpoch)
             }
             let payload = try sealed.open(spaceKey: key)
@@ -797,6 +831,7 @@ extension CohortRepository {
                     note: h.author.displayName)
             try AuditEntry(projectId: space.projectId, actor: h.author.displayName, action: .importData, entity: "syncPackage", entityId: h.packageId,
                            note: "sync: +\(summary.inserted) ~\(summary.updated) −\(summary.deleted), \(summary.files) PDFs, \(summary.conflicts) conflicts, \(summary.rejected) rejected").insert(db)
+            try ownerMaintenance(db, spaceId: space.id, me: me, now: now)
             return summary
         }
     }
@@ -813,18 +848,34 @@ extension CohortRepository {
            let ds = try SyncStateRow.fetchOne(db, key: ["spaceId": space.id, "entity": "document", "key": src]), ds.fileOrigin == "dup" {
             summary.duplicates += 1; return
         }
+        var reusePath: String?
         if r.entity == "document", st == nil, !r.deleted,
            let o = (try? JSONSerialization.jsonObject(with: r.payload)) as? [String: Any], let sha = o["sha256"] as? String, !sha.isEmpty,
-           try Document.filter(Column("projectId") == space.projectId && Column("sha256") == sha && Column("id") != r.key).fetchCount(db) > 0 {
-            try SyncStateRow(spaceId: space.id, entity: r.entity, key: r.key, projectId: space.projectId, recordId: r.key, hash: r.hash,
-                             version: r.version, ancestors: "[]", authorDeviceId: r.authorDeviceId, createdByDeviceId: r.createdByDeviceId,
-                             modifiedAt: r.modifiedAt, deleted: true, seq: 0, origin: from, fileSHA: sha, fileOrigin: "dup").insert(db)
+           let loc = try Document.filter(Column("projectId") == space.projectId && Column("sha256") == sha && Column("id") != r.key).fetchOne(db) {
             summary.duplicateDocuments += 1
-            return
+            // b7: every device keeps the same copy (the smaller document id), so members converge however the copies
+            // travel. The other copy and the facts read from it are dropped here (its PDF file stays and is reused).
+            if r.key < loc.id {
+                try dropDuplicateDocument(loc, db: db, space: space, from: from, affected: &affected)
+                reusePath = loc.storedPath
+            } else {
+                try SyncStateRow(spaceId: space.id, entity: r.entity, key: r.key, projectId: space.projectId, recordId: r.key, hash: r.hash,
+                                 version: r.version, ancestors: "[]", authorDeviceId: r.authorDeviceId, createdByDeviceId: r.createdByDeviceId,
+                                 modifiedAt: r.modifiedAt, deleted: true, seq: 0, origin: from, fileSHA: sha, fileOrigin: "dup").insert(db)
+                return
+            }
         }
         let decision = SyncMerge.decide(local: st?.local, incoming: r)
         switch decision {
-        case .duplicate: summary.duplicates += 1; return
+        case .duplicate:
+            // b7: same content, maybe a richer history (e.g. a resolution that kept this content): learn the history so a
+            // late copy of the side it replaced is stale here instead of a new conflict, and close what it settled.
+            if var known = st {
+                let merged = SyncMerge.union(known.ancestorList, r.ancestors).filter { $0 != known.hash }
+                if merged != known.ancestorList { known.ancestors = SyncStateRow.encode(merged); try known.update(db) }
+            }
+            try closeSuperseded(db, spaceId: space.id, entity: r.entity, key: r.key, by: r, now: now)
+            summary.duplicates += 1; return
         case .stale: summary.stale += 1; return
         case .conflict:
             try recordConflict(r, state: st!, def: def, db: db, space: space, packageId: packageId, reason: "concurrent", now: now)
@@ -853,7 +904,9 @@ extension CohortRepository {
                 if r.entity == "document" {
                     let sha = obj["sha256"] as? String ?? ""
                     let stored = obj["storedPath"] as? String ?? ""
-                    if !files.exists(storedPath: stored) {
+                    if let reusePath, files.exists(storedPath: reusePath), !files.exists(storedPath: stored) {
+                        obj["storedPath"] = reusePath; summary.filesDeduplicated += 1
+                    } else if !files.exists(storedPath: stored) {
                         // Same PDF already on this device (any document)? Reuse it; else store the received copy.
                         if let other = try Document.filter(Column("sha256") == sha).fetchAll(db).first(where: { files.exists(storedPath: $0.storedPath) }) {
                             obj["storedPath"] = other.storedPath; summary.filesDeduplicated += 1
@@ -909,6 +962,43 @@ extension CohortRepository {
                                modifiedAt: r.modifiedAt, deleted: r.deleted, seq: try nextSeq(db, spaceId: space.id), origin: from,
                                fileSHA: fileSHA, fileOrigin: st?.fileSHA == fileSHA && st?.fileOrigin.isEmpty == false ? st!.fileOrigin : from)
         try row.save(db)
+        try closeSuperseded(db, spaceId: space.id, entity: r.entity, key: r.key, by: r, now: now)
+    }
+
+    /// b7: drop this device's copy of a PDF another member also added (the other copy wins): the document row and
+    /// the facts read from it go; its sync state becomes "dup" so neither copy of it is sent or taken again.
+    private func dropDuplicateDocument(_ d: Document, db: Database, space: SyncSpace, from: String, affected: inout Set<String>) throws {
+        for (entity, table) in [("labResult", "labResult"), ("clinicalEvent", "clinicalEvent"), ("observation", "observation"), ("specimen", "specimen")] {
+            let ids = try String.fetchAll(db, sql: "SELECT id FROM \(table) WHERE sourceDocumentId = ?", arguments: [d.id])
+            if ids.isEmpty { continue }
+            try db.execute(sql: "DELETE FROM \(table) WHERE sourceDocumentId = ?", arguments: [d.id])
+            for id in ids {
+                try db.execute(sql: "UPDATE syncState SET deleted = 1, fileOrigin = 'dup' WHERE spaceId = ? AND entity = ? AND key = ?",
+                               arguments: [space.id, entity, id])
+            }
+        }
+        try db.execute(sql: "UPDATE fieldValue SET sourceDocumentId = NULL WHERE sourceDocumentId = ?", arguments: [d.id])
+        _ = try Document.deleteOne(db, key: d.id)
+        if let pid = d.patientId { affected.insert(pid) }
+        if var st = try SyncStateRow.fetchOne(db, key: ["spaceId": space.id, "entity": "document", "key": d.id]) {
+            st.deleted = true; st.fileOrigin = "dup"; try st.update(db)
+        } else {
+            try SyncStateRow(spaceId: space.id, entity: "document", key: d.id, projectId: space.projectId, recordId: d.id, hash: "", version: 1,
+                             ancestors: "[]", authorDeviceId: "", createdByDeviceId: "", modifiedAt: Date(), deleted: true, seq: 0, origin: from,
+                             fileSHA: d.sha256, fileOrigin: "dup").insert(db)
+        }
+    }
+
+    /// b7: an open conflict on this row is settled when a version arrives that descends from both of its sides
+    /// (someone resolved it on another device): mark it resolved ("superseded") instead of leaving it listed.
+    private func closeSuperseded(_ db: Database, spaceId: String, entity: String, key: String, by r: SyncRecord, now: Date) throws {
+        let known = Set([r.hash] + r.ancestors)
+        for var c in try SyncConflict.filter(Column("spaceId") == spaceId && Column("entity") == entity && Column("key") == key && Column("resolvedAt") == nil).fetchAll(db) {
+            guard let inc = c.incomingRecord, let loc = c.localRecord, known.contains(inc.hash), known.contains(loc.hash) || loc.hash.isEmpty else { continue }
+            c.resolvedAt = now; c.resolution = "superseded"
+            try c.update(db)
+            try log(db, spaceId: spaceId, kind: "resolve", packageId: c.packageId, peer: r.authorDeviceId, note: "\(entity) \(key): superseded")
+        }
     }
 
     private func recordConflict(_ r: SyncRecord, state st: SyncStateRow, def: SyncEntityDef, db: Database, space: SyncSpace, packageId: String,
@@ -988,11 +1078,16 @@ extension CohortRepository {
         let t = try CenterExchange.read(zip)
         let s = try snapshot(projectId: projectId)
         if !s.project.centerCode.isEmpty && s.project.centerCode.uppercased() == t.manifest.centerCode.uppercased() { throw CenterExchangeError.sameCenter }
-        let rep = CenterExchange.match(t, local: s.fields)
+        // b7: a re-import of a centre keeps the mapping a person made for it.
+        let kept = try writer.read { db in
+            try String.fetchOne(db, sql: "SELECT mapping FROM centerImport WHERE projectId = ? AND centerCode = ?", arguments: [projectId, t.manifest.centerCode])
+        } ?? "{}"
+        let mapping = (try? JSONDecoder().decode(CenterMapping.self, from: Data(kept.utf8))) ?? CenterMapping()
+        let rep = CenterExchange.match(t, local: s.fields, mapping: mapping)
         try writer.write { db in
             try CenterImport.filter(Column("projectId") == projectId && Column("centerCode") == t.manifest.centerCode).deleteAll(db)
             try CenterImport(id: NewID.make(), projectId: projectId, centerCode: t.manifest.centerCode, importedAt: Date(), zip: zip,
-                             report: try JSONEncoder().encode(rep), rows: t.rows.count).insert(db)
+                             report: try JSONEncoder().encode(rep), rows: t.rows.count, mapping: kept).insert(db)
             try AuditEntry(projectId: projectId, actor: actor, action: .importData, entity: "centerTable", entityId: t.manifest.centerCode,
                            note: "\(t.rows.count) rows, \(rep.matchedFields) fields matched, \(rep.mismatches.count) mismatches").insert(db)
         }
@@ -1005,15 +1100,9 @@ extension CohortRepository {
 
     public func deleteCenterImport(id: String) throws { _ = try writer.write { try CenterImport.deleteOne($0, key: id) } }
 
-    /// Local analysis table + every imported centre (CSV).
+    /// Local analysis table + every imported centre (CSV), centre mappings applied (b7).
     public func mergedCenterTable(projectId: String) throws -> String {
-        let local = try exportCenterTable(projectId: projectId).table
-        let s = try snapshot(projectId: projectId)
-        let others: [(CenterTable, CenterMatchReport)] = try centerImports(projectId: projectId).compactMap { ci in
-            guard let t = try? CenterExchange.read(ci.zip) else { return nil }
-            return (t, CenterExchange.match(t, local: s.fields))
-        }
-        return CenterExchange.merge(local: local, others: others)
+        CSV.write(try mergedCenterGrid(projectId: projectId))
     }
 }
 
@@ -1040,5 +1129,5 @@ public struct RepositorySyncEndpoint: SyncEndpoint {
     public func acknowledge(spaceId: String, peer deviceId: String, throughSeq: Int, at: Date) throws {
         try repository.acknowledge(spaceId: spaceId, peer: deviceId, throughSeq: throughSeq, me: me, at: at)
     }
-    public func learn(member: MemberRecord, spaceId: String) throws { try repository.learnMember(member, spaceId: spaceId) }
+    public func learn(member: MemberRecord, spaceId: String) throws { try repository.learnMember(member, spaceId: spaceId, me: me) }
 }

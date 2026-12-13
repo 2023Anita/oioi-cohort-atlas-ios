@@ -24,6 +24,8 @@ struct NearbyPeerStatus: Identifiable, Hashable {
 @Observable
 final class NearbySyncService {
     static let serviceType = "oioi-cohortsync"     // ≤ 15 chars; Info.plist NSBonjourServices _oioi-cohortsync._tcp/_udp
+    /// Seconds between exchanges with a peer that stays in range (2 min; the CI two-simulator self-test uses 8 s).
+    nonisolated(unsafe) static var resyncInterval: TimeInterval = 120
 
     private(set) var running = false
     private(set) var peers: [String: NearbyPeerStatus] = [:]
@@ -68,7 +70,7 @@ final class NearbySyncService {
         br.startBrowsingForPeers()
         browser = br
         running = true
-        timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { _ in Task { @MainActor [weak self] in self?.tick() } }
+        timer = Timer.scheduledTimer(withTimeInterval: min(30, Self.resyncInterval / 2), repeats: true) { _ in Task { @MainActor [weak self] in self?.tick() } }
     }
 
     func stop() {
@@ -86,7 +88,7 @@ final class NearbySyncService {
         // An exchange that stalls (peer locked its screen mid-transfer) is abandoned after 5 minutes.
         for (peer, t) in started where Date().timeIntervalSince(t) > 300 { channels[peer]?.fail(NearbySyncError.timeout); started[peer] = nil }
         for (peer, common) in found where !common.isEmpty && !busy.contains(peer) {
-            if Date().timeIntervalSince(lastRun[peer] ?? .distantPast) > 120 { connect(peer, common: common) }
+            if Date().timeIntervalSince(lastRun[peer] ?? .distantPast) > Self.resyncInterval { connect(peer, common: common) }
         }
         for (k, var p) in peers where p.phase != "done" && p.phase != "error" {
             if let ch = channels.first(where: { $0.key.displayName == k })?.value { p.fraction = ch.progressFraction; peers[k] = p }
@@ -147,7 +149,7 @@ final class NearbySyncService {
             started[peer] = Date()
             let channel = MultipeerChannel(session: session, peer: peer)
             channels[peer] = channel
-            run(peer: peer, channel: channel, spaceIds: common.sorted().compactMap { tags[$0] })
+            run(peer: peer, channel: channel, spaceIds: Array(Set(common.compactMap { tags[$0] })).sorted())
         case .notConnected:
             channels[peer]?.fail(NearbySyncError.timeout)
             channels[peer] = nil

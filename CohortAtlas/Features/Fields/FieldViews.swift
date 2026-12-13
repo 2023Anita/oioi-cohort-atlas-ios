@@ -25,6 +25,16 @@ struct FieldCatalogView: View {
         let fields = all.filter { !$0.isDeprecated }
         let deprecated = all.filter(\.isDeprecated)
         List(selection: Binding<String?>(get: { if case .field(let k) = detail { k } else { nil } }, set: { detail = $0.map(DetailSelection.field) })) {
+            if model.readOnly || model.access.fieldRange != nil || model.access.fieldBlockPending {
+                Section {
+                    ReadOnlyBanner()
+                    if let r = model.access.fieldRange {
+                        Text(LF("access.fieldRange.catalog", "F\(r.lowerBound)", "F\(r.upperBound)")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                    } else if model.access.fieldBlockPending {
+                        Text(L("access.fieldBlockPending")).font(Theme.caption).foregroundStyle(Theme.caution)
+                    }
+                }
+            }
             // Shown first: at the end of a long catalog the link was off screen after export (b6 UI test).
             if let url = codebookURL {
                 Section {
@@ -39,7 +49,7 @@ struct FieldCatalogView: View {
                 Section(group.isEmpty ? L("fields.ungrouped") : group) {
                     ForEach(fs) { f in
                         HStack(spacing: 12) {
-                            Text(f.displayId).font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary).frame(width: 52, alignment: .leading)
+                            Text(f.displayId).font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary).frame(width: 64, alignment: .leading)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(f.displayLabel).font(Theme.body).foregroundStyle(Theme.textPrimary).lineLimit(2)
                                 HStack(spacing: 6) {
@@ -62,7 +72,7 @@ struct FieldCatalogView: View {
                 Section(L("fields.deprecatedSection")) {
                     ForEach(deprecated) { f in
                         HStack(spacing: 12) {
-                            Text(f.displayId).font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary).frame(width: 52, alignment: .leading)
+                            Text(f.displayId).font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary).frame(width: 64, alignment: .leading)
                             Text(f.displayLabel).font(Theme.body).foregroundStyle(Theme.textSecondary).lineLimit(2)
                             Spacer()
                             Pill(text: L("field.deprecated"), tint: Theme.caution)
@@ -78,11 +88,11 @@ struct FieldCatalogView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    Button(L("field.new"), systemImage: "plus") { startNewField() }
+                    Button(L("field.new"), systemImage: "plus") { startNewField() }.editAction()
                     Button(L("templates.title"), systemImage: "square.stack.3d.up") { showTemplates = true }
                     Button(L("synonyms.title"), systemImage: "character.book.closed") { showSynonyms = true }
                     Button(L("catalog.exportCodebook"), systemImage: "doc.richtext") { exportCodebook() }
-                    Button(L("workflow.dictionary"), systemImage: "square.and.arrow.down") { showDictionary = true }
+                    Button(L("workflow.dictionary"), systemImage: "square.and.arrow.down") { showDictionary = true }.editAction()
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
@@ -98,8 +108,11 @@ struct FieldCatalogView: View {
 
     private func startNewField() {
         guard let s = model.snapshot else { return }
-        let next = (s.fields.map(\.fieldNumber).max() ?? 1000) + 1
-        newField = FieldDefinition(projectId: s.project.id, key: "", fieldNumber: next, label: "", type: .number)
+        // b7: the store hands out the next Field ID (a member of a space: from its own block).
+        do {
+            let next = try model.repository?.nextFieldNumber(projectId: s.project.id) ?? ((s.fields.map(\.fieldNumber).max() ?? 1000) + 1)
+            newField = FieldDefinition(projectId: s.project.id, key: "", fieldNumber: next, label: "", type: .number)
+        } catch { model.errorMessage = AppErrorText.message(error) }
     }
 
     /// Variable catalog as a Codebook: codebook.md (one page per field) + codebook.csv, zipped for the share sheet.
@@ -217,11 +230,12 @@ struct FieldDetailView: View {
                         Text(ruleSummary(r)).font(Theme.body)
                         Text(LF("rule.versionLine", r.ruleKey, r.version)).font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary)
                         if !r.reference.isEmpty { Text(r.reference).font(Theme.caption).foregroundStyle(Theme.textSecondary) }
-                        Button(L("rule.edit")) { editingRule = r }
+                        Button(L("rule.edit")) { editingRule = r }.editAction()
                     } else if f.labItemId != nil {
                         Button(L("rule.add")) {
                             editingRule = DerivationRule(projectId: f.projectId, targetFieldKey: f.key, labItemIds: [f.labItemId!], specimen: f.specimen)
                         }
+                        .editAction()
                     } else {
                         Text(L("rule.none")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                         if f.type != .text && f.type != .date && f.type != .datetime {
@@ -229,6 +243,7 @@ struct FieldDetailView: View {
                                 editingRule = DerivationRule(projectId: f.projectId, targetFieldKey: f.key, labItemIds: [], anchor: .none,
                                                              windowBeforeDays: nil, windowAfterDays: nil, stayMeasure: .icuAdmitted)
                             }
+                            .editAction()
                         }
                     }
                 }
@@ -253,17 +268,19 @@ struct FieldDetailView: View {
                     Text(L("field.history"))
                 }
                 Section {
-                    Button(L("field.edit"), systemImage: "pencil") { editing = f }
+                    ReadOnlyBanner()
+                    Button(L("field.edit"), systemImage: "pencil") { editing = f }.editAction()
                     if f.isDeprecated {
                         Button(L("field.restore"), systemImage: "arrow.uturn.backward") {
                             model.perform({ try $0.restoreField(projectId: f.projectId, key: f.key, actor: model.reviewer) }, toast: L("field.restored"))
                             loadRevisions(f)
                         }
+                        .editAction()
                     } else {
-                        Button(L("field.deprecate"), systemImage: "archivebox") { deprecationNote = ""; deprecating = true }
+                        Button(L("field.deprecate"), systemImage: "archivebox") { deprecationNote = ""; deprecating = true }.editAction()
                     }
                     if !hasData(f) {
-                        Button(L("field.delete"), systemImage: "trash", role: .destructive) { confirmDelete = true }
+                        Button(L("field.delete"), systemImage: "trash", role: .destructive) { confirmDelete = true }.editAction()
                     }
                 } footer: {
                     Text(hasData(f) ? L("field.delete.hasData") : L("field.delete.footer")).font(Theme.caption)
@@ -274,7 +291,7 @@ struct FieldDetailView: View {
             .navigationTitle(f.displayId)
             .navigationDestination(for: DetailSelection.self) { sel in DetailRouter(selection: sel) }
             .toolbar {
-                ToolbarItem(placement: .primaryAction) { Button(L("field.edit")) { editing = f } }
+                ToolbarItem(placement: .primaryAction) { Button(L("field.edit")) { editing = f }.editAction() }
             }
             .task(id: "\(f.id)|\(f.revision)") { loadRevisions(f) }
             .sheet(item: $editing, onDismiss: { loadRevisions(f) }) { e in FieldEditorView(field: e, isNew: false).appLanguage() }

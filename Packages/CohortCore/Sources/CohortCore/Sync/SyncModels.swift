@@ -109,18 +109,33 @@ public struct MemberRecord: Codable, Sendable, Hashable {
     public var revision: Int
     public var signerDeviceId: String
     public var signature: Data
+    /// b7: block of Field IDs this member may assign to new variables (owner-assigned, owner-signed):
+    /// F(600000 + block × 1000) … F(600000 + block × 1000 + 999). The owner keeps the numbers below 600000.
+    /// nil on b6 entries and on self-joins until the owner's next exchange assigns one.
+    public var fieldBlock: Int?
 
     public init(spaceId: String, deviceId: String, displayName: String, role: SpaceRole, signingKey: Data, agreementKey: Data,
-                joinedAt: Date, invite: InviteToken?, revokedAt: Date?, revision: Int, signerDeviceId: String, signature: Data) {
+                joinedAt: Date, invite: InviteToken?, revokedAt: Date?, revision: Int, signerDeviceId: String, signature: Data,
+                fieldBlock: Int? = nil) {
         self.spaceId = spaceId; self.deviceId = deviceId; self.displayName = displayName; self.role = role; self.signingKey = signingKey
         self.agreementKey = agreementKey; self.joinedAt = joinedAt; self.invite = invite; self.revokedAt = revokedAt; self.revision = revision
-        self.signerDeviceId = signerDeviceId; self.signature = signature
+        self.signerDeviceId = signerDeviceId; self.signature = signature; self.fieldBlock = fieldBlock
     }
 
     public var signedBytes: Data {
         let inv = invite.map { "\($0.inviteId)|\($0.signature.base64URL)" } ?? "-"
         let rev = revokedAt.map { String(Int($0.timeIntervalSince1970)) } ?? "-"
-        return Data("member|\(spaceId)|\(deviceId)|\(displayName)|\(role.rawValue)|\(signingKey.base64URL)|\(agreementKey.base64URL)|\(Int(joinedAt.timeIntervalSince1970))|\(inv)|\(rev)|\(revision)|\(signerDeviceId)".utf8)
+        // The block is appended only when set, so b6 signatures (no block) stay valid.
+        let fb = fieldBlock.map { "|fb\($0)" } ?? ""
+        return Data("member|\(spaceId)|\(deviceId)|\(displayName)|\(role.rawValue)|\(signingKey.base64URL)|\(agreementKey.base64URL)|\(Int(joinedAt.timeIntervalSince1970))|\(inv)|\(rev)|\(revision)|\(signerDeviceId)\(fb)".utf8)
+    }
+
+    /// Field ID range of a member block (b7).
+    public static let memberFieldBase = 600_000
+    public static let memberFieldBlockSize = 1_000
+    public static func fieldRange(block: Int) -> ClosedRange<Int> {
+        let lo = memberFieldBase + block * memberFieldBlockSize
+        return lo ... lo + memberFieldBlockSize - 1
     }
 
     public func isValid(genesis: SpaceGenesis) -> Bool {
@@ -161,23 +176,29 @@ public struct KeyEpochRecord: Codable, Sendable, Hashable {
     public var wrapped: [String: Data]
     public var createdAt: Date
     public var signature: Data
+    /// b7: devices removed from the space when this key was made (so a device not in `wrapped` can tell "removed"
+    /// from "joined later, waiting for the owner to wrap the key"). nil on b6 records; signed only when present.
+    public var removed: [String]?
 
     public var signedBytes: Data {
         let w = wrapped.keys.sorted().map { "\($0)=\(wrapped[$0]!.base64URL)" }.joined(separator: ",")
-        return Data("epoch|\(spaceId)|\(epoch)|\(w)|\(Int(createdAt.timeIntervalSince1970))".utf8)
+        let rm = removed.map { "|rm=" + $0.sorted().joined(separator: ",") } ?? ""
+        return Data("epoch|\(spaceId)|\(epoch)|\(w)|\(Int(createdAt.timeIntervalSince1970))\(rm)".utf8)
     }
     public func isValid(genesis: SpaceGenesis) -> Bool {
         spaceId == genesis.spaceId && SyncCrypto.verify(signature, message: signedBytes, publicKey: genesis.ownerSigningKey)
     }
     public static func context(spaceId: String, epoch: Int) -> String { "space-key|\(spaceId)|\(epoch)" }
 
-    public static func make(spaceId: String, epoch: Int, key: Data, members: [MemberRecord], owner: DeviceIdentity, at: Date = Date()) throws -> KeyEpochRecord {
+    public static func make(spaceId: String, epoch: Int, key: Data, members: [MemberRecord], owner: DeviceIdentity, at: Date = Date(),
+                            removed: [String]? = nil) throws -> KeyEpochRecord {
         var w: [String: Data] = [:]
         for m in members where m.revokedAt == nil {
             w[m.deviceId] = try SyncCrypto.wrap(key, toAgreementKey: m.agreementKey, context: context(spaceId: spaceId, epoch: epoch))
         }
         var r = KeyEpochRecord(spaceId: spaceId, epoch: epoch, wrapped: w,
-                               createdAt: Date(timeIntervalSince1970: at.timeIntervalSince1970.rounded(.down)), signature: Data())
+                               createdAt: Date(timeIntervalSince1970: at.timeIntervalSince1970.rounded(.down)), signature: Data(),
+                               removed: removed ?? members.filter { $0.revokedAt != nil }.map(\.deviceId).sorted())
         r.signature = try owner.sign(r.signedBytes)
         return r
     }

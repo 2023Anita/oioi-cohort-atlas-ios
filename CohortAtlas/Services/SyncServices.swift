@@ -15,7 +15,7 @@ enum DeviceKeychain {
     /// The device's signing / key-agreement identity; created on first use. Never leaves the device, never in
     /// iCloud Keychain (…ThisDeviceOnly, not synchronizable).
     static func identity() -> DeviceIdentity {
-        if AppModel.isUITest { return DeviceIdentity(deviceId: "uitest-device") }
+        if AppModel.isUITest { return DeviceIdentity(deviceId: AppModel.launchValue("-CA_DEVICE_ID") ?? "uitest-device") }
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                     kSecAttrAccount as String: "identity", kSecReturnData as String: true]
         var out: CFTypeRef?

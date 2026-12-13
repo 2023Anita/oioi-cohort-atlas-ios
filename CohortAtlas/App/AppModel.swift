@@ -9,10 +9,10 @@ import CohortCore
 import CohortStore
 
 enum ProjectSection: String, CaseIterable, Identifiable, Hashable {
-    case overview, patients, fields, missing, documents, review, qc, versions, export, evaluation, sharing
+    case overview, patients, fields, missing, documents, review, qc, cohort, versions, export, evaluation, sharing
     var id: String { rawValue }
     /// Sections that are one page (no list → detail).
-    var isPage: Bool { self == .overview || self == .versions || self == .export || self == .evaluation || self == .sharing }
+    var isPage: Bool { self == .overview || self == .versions || self == .export || self == .evaluation || self == .sharing || self == .cohort }
     var symbol: String {
         switch self {
         case .overview: "square.grid.2x2"
@@ -22,6 +22,7 @@ enum ProjectSection: String, CaseIterable, Identifiable, Hashable {
         case .documents: "doc.text"
         case .review: "checkmark.rectangle.stack"
         case .qc: "exclamationmark.shield"
+        case .cohort: "line.3.horizontal.decrease.circle"
         case .versions: "clock.arrow.circlepath"
         case .export: "square.and.arrow.up"
         case .evaluation: "gauge.with.dots.needle.33percent"
@@ -42,6 +43,9 @@ final class AppModel {
     var section: ProjectSection? = .overview
     var snapshot: ProjectSnapshot?
     var qcIssues: [QCIssue] = []
+    /// b7: what this device may do in the selected project (viewer / removed member = read-only).
+    var access: ProjectAccess = .local
+    var readOnly: Bool { access.readOnly }
     var missingStats: [FieldMissingStat] = []
     var labDictionary: LabDictionary = .builtIn
     var busy: String?
@@ -67,6 +71,12 @@ final class AppModel {
 
     /// UI tests: fresh in-memory database and first-run screen on every launch (launch argument -CA_UITEST).
     nonisolated static let isUITest = ProcessInfo.processInfo.arguments.contains("-CA_UITEST")
+    /// b7 UI tests: value after a launch argument (e.g. -CA_UITEST_FIXTURE viewer).
+    nonisolated static func launchValue(_ flag: String) -> String? {
+        let a = ProcessInfo.processInfo.arguments
+        guard let i = a.firstIndex(of: flag), i + 1 < a.count else { return nil }
+        return a[i + 1]
+    }
 
     // MARK: P2 department space
     /// This device's identity (Keychain, this device only).
@@ -84,6 +94,10 @@ final class AppModel {
     var syncRevision = 0
     /// Invite code opened from a QR / link (oioicohortatlas://join?c=…), shown in the join sheet.
     var pendingInviteCode: String?
+    /// b7: summary of the last package imported (AirDrop / Files / opened document), shown on the 协作 page.
+    var lastImport: SyncImportSummary?
+    /// b7 UI test (-CA_UITEST_FIXTURE syncfile): the package file waiting to be opened.
+    var uiTestFixtureURL: URL?
 
     init() {
         if Self.isUITest {
@@ -91,6 +105,7 @@ final class AppModel {
             startupError = nil
             UserDefaults.standard.set(false, forKey: "ca.introSeen")
             reloadProjects()
+            if let fixture = Self.launchValue("-CA_UITEST_FIXTURE") { installUITestFixture(fixture) }
             return
         }
         do {
@@ -98,6 +113,7 @@ final class AppModel {
             repository = CohortRepository(try AppDatabase.open(at: url))
             StorageLocation.protect(url)
             startupError = nil
+            try? repository?.bindDevice(device)      // b7: spaces joined before b7 learn this device's id
         } catch {
             repository = nil
             startupError = String(describing: error)
@@ -149,6 +165,7 @@ final class AppModel {
             if selectedProjectId == nil || s.projectId == selectedProjectId { select(s.projectId ?? selectedProjectId) } else { reload() }
             syncRevision += 1
             toast = s.alreadyImported ? L("sync.import.already") : LF("sync.import.done", s.authorName, s.changed, s.files, s.conflicts)
+            lastImport = s
             return s
         } catch {
             errorMessage = SyncText.error(error)
@@ -166,7 +183,11 @@ final class AppModel {
     /// A link opened from outside: a join QR (oioicohortatlas://join?c=…) or a .cohortsync package.
     func open(url: URL) {
         if url.scheme == QRCode.joinScheme { pendingInviteCode = QRCode.inviteCode(from: url.absoluteString); return }
-        if url.pathExtension == SealedPackage.fileExtension { importSyncPackage(url: url) }
+        if url.pathExtension == SealedPackage.fileExtension {
+            importSyncPackage(url: url)
+            // b7: show where it landed (the space page with the import summary).
+            if lastImport != nil { section = .sharing }
+        }
     }
 
     func reloadProjects() {
@@ -179,10 +200,11 @@ final class AppModel {
     }
 
     func reload() {
-        guard let repo = repository, let id = selectedProjectId else { snapshot = nil; return }
+        guard let repo = repository, let id = selectedProjectId else { snapshot = nil; access = .local; return }
         do {
             let s = try repo.snapshot(projectId: id)
             snapshot = s
+            access = (try? repo.access(projectId: id)) ?? .local
             labDictionary = (try? repo.labDictionary()) ?? .builtIn
             let unextracted = Set(s.documents.filter { $0.extractedAt == nil }.compactMap(\.patientId))
             var factHints: [String: Set<String>] = [:]
@@ -208,7 +230,7 @@ final class AppModel {
             reloadProjects()
             if let t = toast { self.toast = t }
         } catch {
-            errorMessage = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+            errorMessage = AppErrorText.message(error)
         }
     }
 
