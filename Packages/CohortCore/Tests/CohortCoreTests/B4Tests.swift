@@ -138,11 +138,17 @@ final class ModelRuntimeTests: XCTestCase {
                           notice: "HAI-DEF is provided under…", termsVersion: "2024-11-15")
     }
 
-    func testBundledPlaceholderParsesButIsNotReady() throws {
-        // The app's bundled file (placeholder until a mirror is chosen) must decode.
+    func testBundledConfigIsTheModelScopeMirror() throws {
+        // The app's bundled file: one unsplit 4.69 GB file on two ModelScope mirrors (no Range → background download).
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../CohortAtlas/Resources/model-distribution.json").standardized
         let c = try ModelDistribution.parse(Data(contentsOf: url))
-        XCTAssertFalse(c.isReady)
+        XCTAssertTrue(c.isReady, "\(c.problems)")
+        XCTAssertTrue(c.usesBackgroundDownload)
+        XCTAssertEqual(c.parts.first?.bytes, 4_692_606_976)
+        XCTAssertEqual(c.parts.first?.sha256, "559f7104cf562b26d201019879ab3f122b5566817915bdb3b86099c3e6f4d793")
+        XCTAssertEqual(c.mirrors.count, 2)
+        XCTAssertTrue(c.url(of: c.parts[0], on: c.mirrors[0])?.absoluteString.hasPrefix("https://modelscope.cn/models/anita202504/") ?? false)
+        XCTAssertEqual(c.diskBytesNeeded(joinedBytes: 0, currentPartBytes: 0), 4_692_606_976 + 200_000_000)
         XCTAssertTrue(c.notice.contains("https://developers.google.com/health-ai-developer-foundations/terms"))
         XCTAssertTrue(c.huggingFaceURL.hasPrefix("https://huggingface.co/"))
     }

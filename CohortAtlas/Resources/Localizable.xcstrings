@@ -10116,6 +10116,41 @@
         }
       }
     },
+    "model.backgroundNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sie können diese Ansicht verlassen oder das Gerät sperren; das System lädt im Hintergrund weiter. Pausieren ist bei diesem Server nicht möglich; „Abbrechen“ verwirft den bisherigen Download."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can leave this screen or lock the phone; the system keeps downloading in the background. This server cannot pause and resume; Cancel discards what was downloaded."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この画面を離れたり画面をロックしても、システムがバックグラウンドでダウンロードを続けます。このサーバーは一時停止・再開に対応していません。「キャンセル」でダウンロード済みの部分は破棄されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以离开本页或锁屏，系统会在后台继续下载。此服务器不支持暂停续传；“取消”会丢弃已下载部分。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以離開本頁或鎖屏，系統會在後臺繼續下載。此服務器不支援暫停續傳；「取消」會丟棄已下載部分。"
+          }
+        }
+      }
+    },
     "model.delete": {
       "extractionState": "manual",
       "localizations": {
@@ -11061,6 +11096,41 @@
         }
       }
     },
+    "model.setup.agreeNote.background": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lädt vom ModelScope-Spiegel (4,69 GB, nur WLAN). Das System lädt im Hintergrund und bei gesperrtem Bildschirm weiter; Größe und SHA-256 werden vor der Installation geprüft. Der Server kann nicht fortsetzen: Eine Unterbrechung beginnt von vorn, automatisch auf dem Ersatzspiegel. Nur auf dem Gerät gespeichert, ohne Backup."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloads from the ModelScope mirror (4.69 GB, Wi‑Fi only). The system keeps downloading when the app is in the background or the screen is locked; size and SHA-256 are checked before installing. The server does not support resuming: an interruption starts over, switching to the backup mirror automatically. Stored only on this device, excluded from backup."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ModelScope のミラーからダウンロードします（4.69 GB、Wi‑Fi のみ）。アプリがバックグラウンドや画面ロック中でもシステムがダウンロードを続け、完了後にサイズと SHA-256 を確認してからインストールします。サーバーは再開に対応していないため、中断すると最初からやり直し、自動で予備ミラーに切り替えます。端末内のみに保存され、バックアップ対象外です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 ModelScope 镜像下载（4.69 GB，只用 Wi‑Fi）。应用退到后台或锁屏时系统会继续下载；完成后核对大小和 SHA-256 再安装。该服务器不支持断点续传：中断会从头重下，并自动换备用镜像。文件只存于本机、不进入备份。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從 ModelScope 鏡像下載（4.69 GB，只用 Wi‑Fi）。應用退到後臺或鎖屏時系統會繼續下載；完成後核對大小和 SHA-256 再安裝。該服務器不支援斷點續傳：中斷會從頭重下，並自動換備用鏡像。文件只存於本機、不進入備份。"
+          }
+        }
+      }
+    },
     "model.setup.agreed": {
       "extractionState": "manual",
       "localizations": {
@@ -11827,6 +11897,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "下載本機 AI 模型"
+          }
+        }
+      }
+    },
+    "model.setup.wifi": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WLAN nötig · etwa 4,7 GB"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs Wi‑Fi · about 4.7 GB"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi‑Fi が必要・約 4.7 GB"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要 Wi‑Fi、约 4.7 GB"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要 Wi‑Fi、約 4.7 GB"
           }
         }
       }

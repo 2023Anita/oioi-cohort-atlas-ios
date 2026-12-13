@@ -103,8 +103,9 @@ struct SettingsView: View {
                     Text(L("model.runtimeMissing")).font(Theme.caption).foregroundStyle(Theme.caution)
                 }
                 Text(L("model.explain")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
-                Button(models.canResume && models.termsAccepted ? L("model.resume") : L("model.setup.open")) {
-                    if models.canResume && models.termsAccepted && models.mirrorsReady { models.download() } else { showingSetup = true }
+                let resumable = models.canResume && models.termsAccepted && models.mirrorsReady && !models.downloadRestartsFromZero
+                Button(resumable ? L("model.resume") : L("model.setup.open")) {
+                    if resumable { models.download() } else { showingSetup = true }
                 }
             case .downloading, .verifying:
                 ModelProgressRows(models: models)

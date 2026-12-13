@@ -2,14 +2,32 @@
   "schema": "cohort-atlas-model-distribution/1",
   "modelId": "medgemma-2-e4b-it-litertlm",
   "fileName": "medgemma-2-e4b-it.litertlm",
-  "totalBytes": null,
-  "sha256": null,
-  "parts": [],
-  "mirrors": [],
+  "totalBytes": 4692606976,
+  "sha256": "559f7104cf562b26d201019879ab3f122b5566817915bdb3b86099c3e6f4d793",
+  "parts": [
+    {
+      "name": "medgemma-2-e4b-it.litertlm",
+      "bytes": 4692606976,
+      "sha256": "559f7104cf562b26d201019879ab3f122b5566817915bdb3b86099c3e6f4d793"
+    }
+  ],
+  "mirrors": [
+    {
+      "name": "ModelScope (OiOi)",
+      "baseURL": "https://modelscope.cn/models/anita202504/medgemma-2-e4b-it-litert-lm/resolve/master/",
+      "fileURL": "https://modelscope.cn/models/anita202504/medgemma-2-e4b-it-litert-lm/resolve/master/medgemma-2-e4b-it.litertlm"
+    },
+    {
+      "name": "ModelScope (litert-community)",
+      "baseURL": "https://modelscope.cn/models/litert-community/medgemma-2-e4b-it-litert-lm/resolve/master/",
+      "fileURL": "https://modelscope.cn/models/litert-community/medgemma-2-e4b-it-litert-lm/resolve/master/medgemma-2-e4b-it.litertlm"
+    }
+  ],
   "configUpdateURL": null,
   "huggingFaceURL": "https://huggingface.co/litert-community/medgemma-2-e4b-it-litert-lm/resolve/main/medgemma-2-e4b-it.litertlm",
   "termsURL": "https://developers.google.com/health-ai-developer-foundations/terms",
   "prohibitedUsePolicyURL": "https://developers.google.com/health-ai-developer-foundations/prohibited-use-policy",
   "notice": "HAI-DEF is provided under and subject to the Health AI Developer Foundations Terms of Use found at https://developers.google.com/health-ai-developer-foundations/terms",
-  "termsVersion": "2024-11-15"
+  "termsVersion": "2024-11-15",
+  "rangeResume": false
 }

@@ -54,6 +54,13 @@ public struct ModelDistribution: Codable, Sendable, Equatable {
     public var notice: String
     /// Version of the HAI-DEF terms the in-app agreement reproduces ("2024-11-15").
     public var termsVersion: String
+    /// false when the mirrors ignore HTTP Range (ModelScope "resolve" answers 200 with the whole file): the file is
+    /// then fetched with a background download (survives app suspension), restarted from 0 / on the next mirror on
+    /// failure, and verified (size + SHA-256) afterwards. nil = Range works.
+    public var rangeResume: Bool?
+
+    /// One unsplit file from mirrors without Range support → background URLSession download.
+    public var usesBackgroundDownload: Bool { parts.count == 1 && rangeResume == false }
 
     public static func parse(_ data: Data) throws -> ModelDistribution {
         try JSONDecoder().decode(ModelDistribution.self, from: data)

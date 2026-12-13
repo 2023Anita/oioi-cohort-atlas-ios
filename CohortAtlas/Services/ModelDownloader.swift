@@ -282,3 +282,179 @@ actor ModelDownloader {
         try out.synchronize()
     }
 }
+
+// MARK: - Background download (mirrors without HTTP Range, e.g. ModelScope)
+
+/// One unsplit file through a background URLSession: iOS keeps transferring while the app is suspended and relaunches
+/// it to deliver the file. ModelScope answers a ranged GET with the whole file, so there is no byte-range resume: a
+/// failure starts over, on the next mirror (MirrorRotation, 2 rounds). Afterwards size + SHA-256 are verified before
+/// the file is moved into place. Wi-Fi only (allowsCellularAccess = false; ~4.7 GB).
+final class BackgroundModelDownload: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    static let identifier = "com.oioiacademy.cohortatlas.model-download"
+    static let shared = BackgroundModelDownload()
+
+    private let lock = NSLock()
+    private var session: URLSession!
+    private var config: ModelDistribution?
+    private var directory: URL?
+    private var destination: URL?
+    private var rotation = MirrorRotation(mirrorCount: 0)
+    private var userCancelled = false
+    /// Events to the model manager (main actor hop happens there).
+    var onEvent: (@Sendable (ModelDownloader.Event) -> Void)?
+    /// Completion handler for the scene's background task; called when the session has delivered its events (or at
+    /// once, if they were delivered before the handler was set).
+    var backgroundCompletion: (@Sendable () -> Void)? {
+        get { lock.withLock { _completion } }
+        set {
+            let fireNow: Bool = lock.withLock { if eventsDelivered { eventsDelivered = false; return true }; _completion = newValue; return false }
+            if fireNow { newValue?() }
+        }
+    }
+    private var _completion: (@Sendable () -> Void)?
+    private var eventsDelivered = false
+
+    private let defaults = UserDefaults.standard
+    private static let mirrorKey = "ca.model.bg.mirror", failuresKey = "ca.model.bg.failures", activeKey = "ca.model.bg.active"
+
+    override init() {
+        super.init()
+        let c = URLSessionConfiguration.background(withIdentifier: Self.identifier)
+        c.allowsCellularAccess = false
+        c.allowsExpensiveNetworkAccess = false
+        c.allowsConstrainedNetworkAccess = false
+        c.isDiscretionary = false
+        c.sessionSendsLaunchEvents = true
+        c.timeoutIntervalForResource = 60 * 60 * 24
+        session = URLSession(configuration: c, delegate: self, delegateQueue: nil)
+    }
+
+    /// Set what to download into (also after a relaunch, so late delegate events can finish the job).
+    func configure(config: ModelDistribution, directory: URL, destination: URL) {
+        lock.withLock {
+            self.config = config; self.directory = directory; self.destination = destination
+            rotation = MirrorRotation(mirrorCount: config.mirrors.count, start: defaults.integer(forKey: Self.mirrorKey))
+        }
+    }
+
+    var isActive: Bool { defaults.bool(forKey: Self.activeKey) }
+
+    /// Is a transfer running in the background session (e.g. after a relaunch)?
+    func running() async -> Bool {
+        let tasks = await session.allTasks
+        return tasks.contains { $0.state == .running || $0.state == .suspended }
+    }
+
+    func start() {
+        lock.withLock {
+            userCancelled = false
+            rotation = MirrorRotation(mirrorCount: config?.mirrors.count ?? 0)
+        }
+        defaults.set(0, forKey: Self.mirrorKey)
+        defaults.set(true, forKey: Self.activeKey)
+        launchCurrent()
+    }
+
+    private func launchCurrent() {
+        let url: URL? = lock.withLock {
+            guard let c = config, c.mirrors.indices.contains(rotation.index) else { return nil }
+            return c.url(of: c.parts[0], on: c.mirrors[rotation.index])
+        }
+        guard let url else { finish(.failed("config")); return }
+        var req = URLRequest(url: url)
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        let t = session.downloadTask(with: req)
+        t.countOfBytesClientExpectsToReceive = config?.partsTotalBytes ?? ModelManager.expectedBytes
+        t.resume()
+    }
+
+    func cancel() {
+        lock.withLock { userCancelled = true }
+        defaults.set(false, forKey: Self.activeKey)
+        session.getAllTasks { $0.forEach { $0.cancel() } }
+    }
+
+    private func finish(_ e: ModelDownloader.Event) {
+        if case .progress = e {} else if case .verifying = e {} else { defaults.set(false, forKey: Self.activeKey) }
+        onEvent?(e)
+    }
+
+    /// Next mirror from scratch, or give up.
+    private func retryOrFail(_ message: String) {
+        let next: Int? = lock.withLock { userCancelled ? nil : rotation.fail() }
+        if lock.withLock({ userCancelled }) { return }
+        guard let n = next else { finish(.failed(message)); return }
+        defaults.set(n, forKey: Self.mirrorKey)
+        DispatchQueue.global().asyncAfter(deadline: .now() + 3) { self.launchCurrent() }
+    }
+
+    private func mirrorName() -> String {
+        lock.withLock { config.flatMap { $0.mirrors.indices.contains(rotation.index) ? $0.mirrors[rotation.index].name : nil } ?? "" }
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
+                    totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        let total = config?.partsTotalBytes ?? (totalBytesExpectedToWrite > 0 ? totalBytesExpectedToWrite : ModelManager.expectedBytes)
+        onEvent?(.progress(done: totalBytesWritten, total: total, part: 1, parts: 1, mirror: mirrorName()))
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+        if let http = downloadTask.response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+            retryOrFail("http \(http.statusCode)"); return
+        }
+        // The temporary file is deleted when this method returns: move it first, verify afterwards.
+        guard let dir = lock.withLock({ directory }), let c = lock.withLock({ config }) else { return }
+        let staged = dir.appendingPathComponent(c.fileName + ".downloaded")
+        do {
+            try? FileManager.default.removeItem(at: staged)
+            try FileManager.default.moveItem(at: location, to: staged)
+        } catch {
+            retryOrFail(error.localizedDescription); return
+        }
+        onEvent?(.verifying)
+        DispatchQueue.global(qos: .utility).async { self.verifyAndInstall(staged) }
+    }
+
+    private func verifyAndInstall(_ staged: URL) {
+        guard let c = lock.withLock({ config }), let dest = lock.withLock({ destination }) else { return }
+        let part = c.parts[0]
+        let size = (try? FileManager.default.attributesOfItem(atPath: staged.path)[.size] as? Int64) ?? -1
+        guard size == part.bytes, Self.sha256(of: staged) == part.sha256 else {
+            try? FileManager.default.removeItem(at: staged)
+            retryOrFail("sha256"); return
+        }
+        do {
+            try? FileManager.default.removeItem(at: dest)
+            try FileManager.default.moveItem(at: staged, to: dest)
+            ModelManager.protectModel(dest)
+            finish(.finished)
+        } catch {
+            finish(.failed(error.localizedDescription))
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
+        guard let error else { return }      // success is handled in didFinishDownloadingTo
+        if (error as NSError).code == NSURLErrorCancelled, lock.withLock({ userCancelled }) { return }
+        retryOrFail(error.localizedDescription)
+    }
+
+    func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
+        let c: (@Sendable () -> Void)? = lock.withLock {
+            let c = _completion; _completion = nil
+            if c == nil { eventsDelivered = true }
+            return c
+        }
+        DispatchQueue.main.async { c?() }
+    }
+
+    static func sha256(of url: URL) -> String? {
+        guard let h = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? h.close() }
+        var hasher = SHA256()
+        while let chunk = try? h.read(upToCount: 16 << 20), !chunk.isEmpty {
+            autoreleasepool { hasher.update(data: chunk) }
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+}

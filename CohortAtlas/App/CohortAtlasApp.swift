@@ -36,5 +36,11 @@ struct CohortAtlasApp: App {
                 .tint(Theme.accent)
                 .dynamicTypeSize(.xSmall ... .xxLarge)  // restrained type, still accessible
         }
+        // The model download runs in a background URLSession: iOS relaunches the app to hand over the file.
+        .backgroundTask(.urlSession(BackgroundModelDownload.identifier)) {
+            await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+                BackgroundModelDownload.shared.backgroundCompletion = { c.resume() }
+            }
+        }
     }
 }

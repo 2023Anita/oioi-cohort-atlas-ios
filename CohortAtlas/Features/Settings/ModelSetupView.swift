@@ -127,13 +127,16 @@ struct ModelSetupView: View {
                 Button {
                     models.agreeAndDownload()
                 } label: {
-                    Text(models.canResume && models.termsAccepted ? L("model.resume") : L("model.setup.agree"))
+                    Text(models.canResume && models.termsAccepted && !models.downloadRestartsFromZero ? L("model.resume") : L("model.setup.agree"))
                         .frame(maxWidth: .infinity).font(Theme.body.weight(.semibold))
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Theme.accent)
                 .disabled(!models.mirrorsReady)
-                Text(models.mirrorsReady ? L("model.setup.agreeNote") : L("model.setup.mirrorsPending"))
+                if models.mirrorsReady {
+                    Label(L("model.setup.wifi"), systemImage: "wifi").font(Theme.body.weight(.semibold)).foregroundStyle(Theme.accent)
+                }
+                Text(models.mirrorsReady ? (models.downloadRestartsFromZero ? L("model.setup.agreeNote.background") : L("model.setup.agreeNote")) : L("model.setup.mirrorsPending"))
                     .font(Theme.caption).foregroundStyle(models.mirrorsReady ? Theme.textSecondary : Theme.caution)
                 if !ModelManager.runtimeAvailable {
                     Text(L("model.runtimeMissing")).font(Theme.caption).foregroundStyle(Theme.caution)
@@ -164,7 +167,11 @@ struct ModelProgressRows: View {
                     Text(LF("model.downloadPart", d.part, d.parts, d.mirror)).font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary)
                 }
             }
-            Button(L("model.pause")) { models.pause() }
+            if models.downloadRestartsFromZero {
+                Text(L("model.backgroundNote")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+            } else {
+                Button(L("model.pause")) { models.pause() }
+            }
             Button(L("common.cancel"), role: .destructive) { models.cancel() }
         }
     }

@@ -39,8 +39,14 @@ No App Review submission, no external testing, no release.
   can use a direct `fileURL`, e.g. ModelScope), SHA-256 per part, mirrors tried in order (2 rounds) with fallback on
   HTTP errors / corrupt parts, HTTP Range resume of a partial part across pause / relaunch (part re-hashed on resume),
   parts appended to a joined file with crash-safe state, disk-space check, optional `configUpdateURL` (accepted only for
-  the same model / parts). **Mirror list is a placeholder (no parts, no mirrors) → the button is disabled with an
-  explanation until a mirror is configured.** tools/split_model.py prepares parts + config + NOTICE + terms copies
+  the same model / parts). **Configured mirrors (2026-12-13 09:11): ModelScope, one unsplit file 4 692 606 976 bytes,
+  SHA-256 559f7104cf562b26d201019879ab3f122b5566817915bdb3b86099c3e6f4d793 — primary
+  modelscope.cn/models/anita202504/medgemma-2-e4b-it-litert-lm, fallback modelscope.cn/models/litert-community/… .**
+  ModelScope ignores HTTP Range (answers 200 with the whole file), so `rangeResume: false` → BackgroundModelDownload:
+  background URLSession (Wi-Fi only, continues while suspended / locked, relaunch via `.backgroundTask(.urlSession)`),
+  failure → start over on the next mirror (2 rounds), then size + SHA-256 check before the file is moved into place.
+  No pause for this path (Cancel discards); UI shows "需要 Wi‑Fi、约 4.7 GB". The Range/parts path stays for future
+  split mirrors. tools/split_model.py prepares parts + config + NOTICE + terms copies
   (nothing uploaded). work/apply_mirror.py writes a single-file mirror from work/model-mirror.json.
 - **Model metrics:** MedGemmaEngine turns on LiteRT-LM benchmark info (ExperimentalFlags.enableBenchmark) →
   prefill / decode tokens and tokens / s per call, time to first token; load time; memory (os_proc_available_memory

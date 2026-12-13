@@ -94,7 +94,36 @@ final class ModelManager {
         }
         if let d = UserDefaults.standard.data(forKey: "ca.model.lastTest"), let t = try? JSONDecoder().decode(ModelDeviceTest.self, from: d) { lastTest = t }
         refresh()
+        // A background download (ModelScope) may still be running or may have finished while the app was closed.
+        if BackgroundModelDownload.shared.isActive, let d = distribution, let dir = downloadDirectory, let dest = modelURL {
+            attachBackground(d, dir, dest)
+            backgroundActive = true
+            state = .downloading(0)
+        }
         Task { await self.checkForDistributionUpdate() }
+    }
+
+    /// True while the background (no-Range) download owns the transfer.
+    private(set) var backgroundActive = false
+    /// The mirror download cannot resume a partial file (ModelScope ignores Range): Pause = stop.
+    var downloadRestartsFromZero: Bool { distribution?.usesBackgroundDownload ?? false }
+
+    private func attachBackground(_ d: ModelDistribution, _ dir: URL, _ dest: URL) {
+        let bg = BackgroundModelDownload.shared
+        bg.configure(config: d, directory: dir, destination: dest)
+        bg.onEvent = { [weak self] e in Task { @MainActor in self?.handleBackground(e) } }
+    }
+
+    private func handleBackground(_ event: ModelDownloader.Event) {
+        guard backgroundActive else { return }
+        switch event {
+        case .progress(let done, let total, let part, let parts, let mirror):
+            downloadDetail = (done, total, part, parts, mirror)
+            state = .downloading(total > 0 ? min(1, Double(done) / Double(total)) : 0)
+        case .verifying: state = .verifying
+        case .finished: backgroundActive = false; downloadDetail = nil; state = .notInstalled; refresh()
+        case .failed(let m): backgroundActive = false; downloadDetail = nil; state = .failed(m)
+        }
     }
 
     static func bundledDistribution() -> ModelDistribution? {
@@ -178,6 +207,14 @@ final class ModelManager {
     /// Start or resume the mirror download.
     func download() {
         guard Self.deviceSupported, termsAccepted, let d = distribution, d.isReady, let dir = downloadDirectory, let dest = modelURL else { return }
+        if d.usesBackgroundDownload {
+            attachBackground(d, dir, dest)
+            backgroundActive = true
+            state = .downloading(0)
+            downloadDetail = nil
+            BackgroundModelDownload.shared.start()
+            return
+        }
         startDownloader(ModelDownloader(config: d, directory: dir, destination: dest) { [weak self] e in Task { @MainActor in self?.handle(e) } }) { await $0.run() }
     }
 
@@ -200,6 +237,7 @@ final class ModelManager {
 
     /// Pause: keep what was downloaded (parts resume with an HTTP Range request).
     func pause() {
+        if backgroundActive { cancel(); return }
         let dl = downloader
         Task { await dl?.cancel() }
         downloader = nil
@@ -209,6 +247,13 @@ final class ModelManager {
     }
 
     func cancel() {
+        if backgroundActive {
+            backgroundActive = false
+            BackgroundModelDownload.shared.cancel()
+            if let d = downloadDirectory, let name = distribution?.fileName {
+                try? FileManager.default.removeItem(at: d.appendingPathComponent(name + ".downloaded"))
+            }
+        }
         let dl = downloader
         Task { await dl?.cancel(); await dl?.discard(); await dl?.discardHuggingFace() }
         downloader = nil
