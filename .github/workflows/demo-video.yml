@@ -155,6 +155,10 @@ jobs:
           python3 -c 'import time;print(time.time())' > "$OUT/record_end.txt"
           sleep 2
           kill -INT $REC; wait $REC
+          # simctl finishes writing the movie through a temporary walkthrough.mov.sb-* file after it exits; zipping
+          # while that file exists failed the iPhone upload in run 49130351928 (ENOENT on the temp file).
+          for i in $(seq 1 90); do ls "$OUT"/walkthrough.mov.sb-* >/dev/null 2>&1 || break; sleep 2; done
+          sleep 3
           grep -E "DEMOSTEP|DEMOFAIL|DEMOSUMMARY|TOURMISS|error:|Test Case|failed|passed" build/logs/test.log > "$OUT/test_summary.txt" || true
           cat "$OUT/test_summary.txt"
           ls -la "$OUT" "$OUT/steps" || true
@@ -169,6 +173,8 @@ jobs:
         if: always() && steps.gate.outputs.run == '1'
         with:
           name: ${{ inputs.only || 'DemoWalkthroughUITests' }}-${{ inputs.lang || 'zh-Hans' }}-${{ inputs.appearance || 'light' }}-${{ inputs.content_size || 'large' }}-${{ matrix.kind }}
-          path: demo_out/
+          path: |
+            demo_out/
+            !demo_out/**/*.sb-*
           if-no-files-found: warn
           retention-days: 14

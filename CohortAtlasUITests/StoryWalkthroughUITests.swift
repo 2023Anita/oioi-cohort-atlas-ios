@@ -626,6 +626,11 @@ final class Story: Walk {
             if !e.isHittable { swipeInSheet(up: true) }
             if !e.isHittable { swipeInSheet(up: true) }
             if e.isHittable { e.tap(); return true }
+            // run 49130351928 (iPhone): the C02 zip row existed but never reported hittable inside the sheet;
+            // a coordinate tap reaches it anyway
+            if e.exists && e.frame.height > 0 && app.frame.contains(CGPoint(x: e.frame.midX, y: e.frame.midY)) {
+                e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); return true
+            }
         }
         fail("story file \(name)"); dismissSheet(); return false
     }

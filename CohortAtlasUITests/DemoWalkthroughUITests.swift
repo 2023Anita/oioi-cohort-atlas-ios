@@ -536,12 +536,14 @@ class Walk {
     func fail(_ what: String) {
         failures.append(what)
         print("DEMOFAIL\t\(stepNo)\t\(what)")
-        let att = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        // one screenshot per failure (each request can time out on a loaded runner and end the test)
+        let shot = XCUIScreen.main.screenshot()
+        let att = XCTAttachment(screenshot: shot)
         att.name = "FAIL_\(stepNo)_\(what)"
         att.lifetime = .keepAlways
         test.add(att)
         if let out {
-            try? XCUIScreen.main.screenshot().pngRepresentation.write(to: out.appendingPathComponent("FAIL_\(String(format: "%02d", stepNo))_\(what.replacingOccurrences(of: " ", with: "_")).png"))
+            try? shot.pngRepresentation.write(to: out.appendingPathComponent("FAIL_\(String(format: "%02d", stepNo))_\(what.replacingOccurrences(of: " ", with: "_")).png"))
             // a hierarchy dump makes the next fix a one-shot
             try? app.debugDescription.write(to: out.appendingPathComponent("FAIL_\(String(format: "%02d", stepNo))_tree.txt"), atomically: true, encoding: .utf8)
         }
