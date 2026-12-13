@@ -1,4 +1,5 @@
-// OiOi Cohort Atlas · shared components. Buttons never wrap (one line, slight scale-down allowed).
+// OiOi Cohort Atlas · shared components. Buttons and chips never truncate (b7): a label may scale down slightly,
+// then wraps to a second line; rows of actions move to a second line (AdaptiveActionRow) when they do not fit.
 
 import SwiftUI
 import CohortCore
@@ -8,8 +9,10 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(.subheadline, weight: .semibold))
-            .lineLimit(1)
+            .lineLimit(2)
             .minimumScaleFactor(0.85)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 16)
             .frame(minHeight: Theme.buttonHeight)
             .foregroundStyle(prominent ? Color.white : Theme.accent)
@@ -24,8 +27,10 @@ struct QuietButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(.subheadline, weight: .medium))
-            .lineLimit(1)
+            .lineLimit(2)
             .minimumScaleFactor(0.85)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 14)
             .frame(minHeight: Theme.buttonHeight - 6)
             .foregroundStyle(Theme.textPrimary)
@@ -101,6 +106,7 @@ struct Pill: View {
         Text(text)
             .font(.system(.caption2, weight: .semibold))
             .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)   // a chip keeps its whole text; its row wraps instead
             .padding(.horizontal, 7).padding(.vertical, 3)
             .foregroundStyle(tint)
             .background(tint.opacity(0.12), in: Capsule())
@@ -116,6 +122,7 @@ struct ConfidenceBadge: View {
         HStack(spacing: 4) {
             Circle().fill(low ? Theme.caution : Theme.success).frame(width: 6, height: 6)
             Text("\(Int((confidence * 100).rounded()))%").font(Theme.mono(.caption)).foregroundStyle(low ? Theme.caution : Theme.textSecondary)
+                .fixedSize()
         }
         .accessibilityElement(children: .combine)
     }
@@ -172,13 +179,87 @@ struct KeyValueRow: View {
     let key: String
     let value: String
     var mono = false
+    /// Secondary caption under the value ("左侧原文为未平移日期"), instead of a parenthesis that wraps awkwardly.
+    var note: String? = nil
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(key).font(Theme.body).foregroundStyle(Theme.textSecondary)
-            Spacer(minLength: 12)
-            if mono { MonoText(text: value) } else { Text(value).font(Theme.body).foregroundStyle(Theme.textPrimary).multilineTextAlignment(.trailing) }
+        Group {
+            if typeSize.isAccessibilitySize {
+                // Accessibility text sizes: value under the key.
+                VStack(alignment: .leading, spacing: 2) { keyText; valueText; noteText }
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    keyText
+                    Spacer(minLength: 12)
+                    VStack(alignment: .trailing, spacing: 2) { valueText; noteText }
+                }
+            }
         }
         .padding(.vertical, 6)
+    }
+    private var keyText: some View { Text(key).font(Theme.body).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true) }
+    @ViewBuilder private var valueText: some View {
+        if mono { MonoText(text: value) } else { Text(value).font(Theme.body).foregroundStyle(Theme.textPrimary).multilineTextAlignment(.trailing) }
+    }
+    @ViewBuilder private var noteText: some View {
+        if let note { Text(note).font(Theme.caption).foregroundStyle(Theme.textTertiary).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true) }
+    }
+}
+
+/// Status chips + action buttons of a row (review queue, export). One line when everything fits at its natural
+/// width; else chips on one line and the buttons right-aligned below; else (accessibility text sizes, long German
+/// labels) one item per line. Nothing is truncated.
+struct AdaptiveActionRow<Leading: View, Actions: View>: View {
+    var spacing: CGFloat = 8
+    @ViewBuilder var leading: Leading
+    @ViewBuilder var actions: Actions
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: spacing) { leading; Spacer(minLength: spacing); actions }
+            VStack(alignment: .leading, spacing: spacing) {
+                HStack(spacing: spacing) { leading }
+                HStack(spacing: spacing) { Spacer(minLength: 0); actions }
+            }
+            VStack(alignment: .leading, spacing: spacing) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: spacing) { leading }
+                    VStack(alignment: .leading, spacing: 4) { leading }
+                }
+                VStack(alignment: .leading, spacing: spacing) { actions }
+            }
+        }
+    }
+}
+
+extension View {
+    /// Segmented when every segment fits at its natural width; otherwise a menu picker (segments would truncate).
+    func adaptiveSegmented() -> some View {
+        ViewThatFits(in: .horizontal) {
+            self.pickerStyle(.segmented).fixedSize(horizontal: true, vertical: false)
+            self.pickerStyle(.menu)
+        }
+    }
+}
+
+/// Lab result review row: confidence, "unmapped" chip, 确认 / 修改 / 不采用. Its own view so the hosted layout test
+/// (TruncationLayoutTests) measures exactly what the review page shows.
+struct LabReviewActions: View {
+    let confidence: Double
+    var threshold: Double = 0.8
+    let unmapped: Bool
+    var onAccept: () -> Void = {}
+    var onEdit: () -> Void = {}
+    var onReject: () -> Void = {}
+    var body: some View {
+        AdaptiveActionRow {
+            ConfidenceBadge(confidence: confidence, threshold: threshold)
+            if unmapped { Pill(text: L("review.unmapped"), tint: Theme.caution) }
+        } actions: {
+            Button(L("review.accept"), action: onAccept).buttonStyle(.primary).editAction().accessibilityIdentifier("lab.accept")
+            Button(L("review.edit"), action: onEdit).buttonStyle(.quiet).editAction().accessibilityIdentifier("lab.edit")
+            Button(L("review.reject"), action: onReject).buttonStyle(.quiet).editAction().accessibilityIdentifier("lab.reject")
+        }
+        .controlSize(.small)
     }
 }
 

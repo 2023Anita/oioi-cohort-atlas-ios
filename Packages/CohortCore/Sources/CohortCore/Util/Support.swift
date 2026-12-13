@@ -141,11 +141,47 @@ public enum TextNorm {
         return String(out)
     }
 
-    /// Key for synonym matching: half-width, lower-case, no spaces / punctuation, μ/µ unified.
+    /// Key for synonym matching: half-width, lower-case, no spaces / punctuation, μ/µ unified, Japanese / Traditional
+    /// glyph variants folded to Simplified (単核細胞 → 单核细胞).
     public static func key(_ s: String) -> String {
-        let h = halfWidth(s).lowercased()
+        let h = simplifiedGlyphs(halfWidth(s)).lowercased()
             .replacingOccurrences(of: "µ", with: "μ")
         let drop = CharacterSet.whitespaces.union(CharacterSet(charactersIn: "-_·•()（）[]【】:：,，./、"))
         return String(String.UnicodeScalarView(h.unicodeScalars.filter { !drop.contains($0) }))
+    }
+
+    /// Japanese shinjitai / Traditional glyphs that OCR and some report systems mix into Simplified lab names, one
+    /// character each, folded to Simplified. Deliberately small: only characters seen in lab item names.
+    static let glyphFold: [Character: Character] = [
+        "単": "单", "單": "单", "細": "细", "総": "总", "總": "总", "値": "值", "検": "检", "檢": "检", "査": "查",
+        "塩": "盐", "鹽": "盐", "鈉": "钠", "鉀": "钾", "鈣": "钙", "鎂": "镁", "鐵": "铁", "紅": "红", "計": "计",
+        "數": "数", "轉": "转", "膽": "胆", "腎": "肾", "脫": "脱", "氫": "氢", "鹼": "碱", "結": "结",
+        "時": "时", "間": "间", "圧": "压", "壓": "压", "濃": "浓", "飽": "饱", "動": "动", "脈": "脉", "標": "标",
+        "準": "准", "異": "异", "類": "类", "質": "质", "體": "体", "傷": "伤", "應": "应",
+        "顆": "颗", "鹸": "碱", "釈": "释", "釋": "释",
+        "測": "测", "驗": "验", "験": "验", "濾": "滤", "過": "过", "氣": "气", "気": "气",
+    ]
+
+    /// Fold `glyphFold` (for matching, and for showing an unmapped raw name in zh-Hans).
+    public static func simplifiedGlyphs(_ s: String) -> String {
+        String(s.map { glyphFold[$0] ?? $0 })
+    }
+
+    /// OCR fix-ups on a matching key (`key(_:)` output), applied before dictionary lookup:
+    /// digit 0 read for the letter O in gas names (sa02 → sao2, pc02 → pco2), and "%" read as "96" right after a
+    /// Latin abbreviation (lymph96 → lymph%), plus "eymph" → "lymph" (L read as E). Only ASCII runs are touched.
+    public static func ocrFixed(_ k: String) -> String {
+        var s = k
+        for (bad, good) in [("sa02", "sao2"), ("sp02", "spo2"), ("pa02", "pao2"), ("pv02", "pvo2"), ("sv02", "svo2"),
+                            ("fi02", "fio2"), ("pc02", "pco2"), ("tc02", "tco2"), ("eymph", "lymph")] {
+            s = s.replacingOccurrences(of: bad, with: good)
+        }
+        // "...<letters>96" at the end of the key → "...<letters>%"; two or more Latin letters before it.
+        if s.hasSuffix("96") {
+            let head = s.dropLast(2)
+            let letters = head.reversed().prefix { $0.isASCII && $0.isLetter }
+            if letters.count >= 2 { s = String(head) + "%" }
+        }
+        return s
     }
 }

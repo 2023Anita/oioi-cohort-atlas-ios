@@ -41,16 +41,10 @@ struct FirstRunView: View {
                     .tint(Theme.accent)
                     .accessibilityIdentifier("intro.ack")
 
-                    HStack(spacing: 10) {
-                        Button(L("intro.startDemo")) {
-                            model.perform({ try $0.installDemo(actor: model.reviewer) }, toast: L("demo.installed"))
-                            if let demo = model.projects.first(where: \.isDemo) { model.select(demo.id) }
-                            finish()
-                        }
-                        .buttonStyle(.secondary)
-                        Button(L("intro.startEmpty")) { finish() }
-                            .accessibilityIdentifier("intro.startEmpty")
-                            .buttonStyle(.primary)
+                    // Side by side when both labels fit, else stacked (accessibility text sizes, German).
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) { startButtons }
+                        VStack(alignment: .leading, spacing: 10) { startButtons }
                     }
                     .disabled(!model.introAcknowledged)
 
@@ -62,6 +56,18 @@ struct FirstRunView: View {
             }
             .canvas()
         }
+    }
+
+    @ViewBuilder private var startButtons: some View {
+        Button(L("intro.startDemo")) {
+            model.perform({ try $0.installDemo(actor: model.reviewer) }, toast: L("demo.installed"))
+            if let demo = model.projects.first(where: \.isDemo) { model.select(demo.id) }
+            finish()
+        }
+        .buttonStyle(.secondary)
+        Button(L("intro.startEmpty")) { finish() }
+            .accessibilityIdentifier("intro.startEmpty")
+            .buttonStyle(.primary)
     }
 
     private func finish() {

@@ -20,7 +20,7 @@ struct VersionsView: View {
                     Text(L("versions.releases")).tag(0)
                     Text(L("versions.audit")).tag(1)
                 }
-                .pickerStyle(.segmented)
+                .adaptiveSegmented()
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
             }

@@ -26426,37 +26426,72 @@
         }
       }
     },
-    "review.dateShift.value": {
+    "review.dateShift.days": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld Tage (Original links unverschoben)"
+            "value": "%lld Tage"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld days (the original on the left is unshifted)"
+            "value": "%lld days"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 日（左の原本はシフト前）"
+            "value": "%lld 日"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 天（左侧原文为未平移日期）"
+            "value": "%lld 天"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 天（左側原文為未平移日期）"
+            "value": "%lld 天"
+          }
+        }
+      }
+    },
+    "review.dateShift.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Original links zeigt unverschobene Daten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The original on the left shows unshifted dates"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左の原本はシフト前の日付です"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左侧原文为未平移日期"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左側原文為未平移日期"
           }
         }
       }
@@ -27144,19 +27179,19 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "結果ではない"
+            "value": "採用しない"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不是结果"
+            "value": "不采用"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "不是結果"
+            "value": "不採用"
           }
         }
       }
@@ -27383,25 +27418,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unmapped item"
+            "value": "Unmapped"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "項目未対応"
+            "value": "未対応"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未匹配项目"
+            "value": "未匹配"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "未匹配項目"
+            "value": "未匹配"
           }
         }
       }

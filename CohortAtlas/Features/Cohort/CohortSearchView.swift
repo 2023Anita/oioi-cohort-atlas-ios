@@ -43,7 +43,7 @@ struct CohortSearchView: View {
                     Text(L("cohort.match.all")).tag(CohortMatch.all)
                     Text(L("cohort.match.any")).tag(CohortMatch.any)
                 }
-                .pickerStyle(.segmented)
+                .adaptiveSegmented()
                 ForEach(Array(query.conditions.enumerated()), id: \.element.id) { i, c in
                     Button { editing = c } label: { conditionRow(c, step: i < result.steps.count ? result.steps[i] : nil, fields: fields) }
                         .buttonStyle(.plain)

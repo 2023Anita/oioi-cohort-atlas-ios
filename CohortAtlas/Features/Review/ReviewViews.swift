@@ -75,6 +75,7 @@ struct ReviewQueueView: View {
 struct ReviewWorkspace: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var hSize
+    @Environment(\.dynamicTypeSize) private var typeSize
     let documentId: String
     @State private var focused: Focus?
     @State private var editingLab: LabResult?
@@ -169,7 +170,8 @@ struct ReviewWorkspace: View {
                 }
                 .buttonStyle(.plain)
                 if model.project?.dateShiftPolicy == .applyOnImport, let p = doc.patientId.flatMap({ model.patient($0) }), p.dateShiftDays != 0 {
-                    KeyValueRow(key: L("review.dateShift"), value: LF("review.dateShift.value", p.dateShiftDays), mono: true)
+                    KeyValueRow(key: L("review.dateShift"), value: LF("review.dateShift.days", p.dateShiftDays), mono: true,
+                                note: L("review.dateShift.note"))
                 }
                 ForEach(specimens) { sp in
                     VStack(alignment: .leading, spacing: 3) {
@@ -213,52 +215,73 @@ struct ReviewWorkspace: View {
     }
 
     private func itemName(_ l: LabResult) -> String {
-        guard let item = l.itemId.flatMap({ model.labDictionary.item(id: $0) }) else { return l.rawName }
+        // Unmapped: the printed name, with Japanese / Traditional glyphs folded for a zh-Hans display (単核細胞 → 单核细胞);
+        // the caption line below keeps the original.
+        guard let item = l.itemId.flatMap({ model.labDictionary.item(id: $0) }) else {
+            return AppLanguage.shared.code == "zh-Hans" ? TextNorm.simplifiedGlyphs(l.rawName) : l.rawName
+        }
         return AppLanguage.shared.code.hasPrefix("zh") ? item.nameZh : item.name
     }
 
     private func labRow(_ l: LabResult) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(itemName(l)).font(Theme.body).foregroundStyle(Theme.textPrimary)
-                    Text(l.rawName).font(Theme.caption).foregroundStyle(Theme.textTertiary).lineLimit(1)
-                    Text(timeLine(l)).font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary).lineLimit(1)
+            // Name and value side by side; under each other at accessibility text sizes.
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    labNames(l)
+                    labValue(l, alignment: .leading)
                 }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
-                    MonoText(text: "\(l.displayValue) \(l.unit)", weight: .semibold)
-                    if l.valueRaw != l.displayValue && !l.valueRaw.isEmpty {
-                        Text(LF("lab.literal", l.valueRaw)).font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary).lineLimit(1)
-                    }
-                    HStack(spacing: 6) {
-                        if l.method == .model { Pill(text: L("review.modelCorrected"), tint: Theme.accent) }
-                        if l.valueKind != .numeric { Pill(text: L("valueKind.\(l.valueKind.rawValue)"), tint: Theme.accent) }
-                        if let f = l.flag, f != .normal { Pill(text: f.rawValue, tint: Theme.caution) }
-                        if !l.refText.isEmpty { Text(l.refText).font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary) }
-                    }
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    labNames(l)
+                    Spacer()
+                    labValue(l, alignment: .trailing)
                 }
             }
-            HStack(spacing: 8) {
-                if l.reviewStatus == .pending {
-                    ConfidenceBadge(confidence: l.confidence, threshold: model.snapshot?.settings.qc.lowConfidence ?? 0.8)
-                    if l.itemId == nil { Pill(text: L("review.unmapped"), tint: Theme.caution) }
-                    Spacer()
-                    Button(L("review.accept")) { decide(l, .accept) }.buttonStyle(.primary).editAction()
-                    Button(L("review.edit")) { editingLab = l }.buttonStyle(.quiet).editAction()
-                    Button(L("review.reject")) { decide(l, .reject) }.buttonStyle(.quiet).editAction()
-                } else {
+            if l.reviewStatus == .pending {
+                LabReviewActions(confidence: l.confidence, threshold: model.snapshot?.settings.qc.lowConfidence ?? 0.8,
+                                 unmapped: l.itemId == nil,
+                                 onAccept: { decide(l, .accept) }, onEdit: { editingLab = l }, onReject: { decide(l, .reject) })
+            } else {
+                HStack(spacing: 8) {
                     ReviewStatusPill(status: l.reviewStatus)
                     if let by = model.reviewerName(l.verifiedBy) { Text(by).font(Theme.caption).foregroundStyle(Theme.textTertiary) }
                     Spacer()
                 }
             }
-            .controlSize(.small)
         }
         .padding(.vertical, 4)
         .contentShape(Rectangle())
         .onTapGesture { focused = .lab(l.id); if usesSheet { showOriginal = true } }
         .listRowBackground(focused == .lab(l.id) ? Theme.accentSoft : Theme.surface)
+    }
+
+    private func labNames(_ l: LabResult) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(itemName(l)).font(Theme.body).foregroundStyle(Theme.textPrimary).fixedSize(horizontal: false, vertical: true)
+            Text(l.rawName).font(Theme.caption).foregroundStyle(Theme.textTertiary).fixedSize(horizontal: false, vertical: true)
+            Text(timeLine(l)).font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func labValue(_ l: LabResult, alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 2) {
+            MonoText(text: "\(l.displayValue) \(l.unit)", weight: .semibold)
+            if l.valueRaw != l.displayValue && !l.valueRaw.isEmpty {
+                Text(LF("lab.literal", l.valueRaw)).font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary).fixedSize(horizontal: false, vertical: true)
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { labChips(l) }
+                VStack(alignment: alignment, spacing: 4) { labChips(l) }
+            }
+        }
+    }
+
+    @ViewBuilder private func labChips(_ l: LabResult) -> some View {
+        if l.method == .model { Pill(text: L("review.modelCorrected"), tint: Theme.accent) }
+        if l.valueKind != .numeric { Pill(text: L("valueKind.\(l.valueKind.rawValue)"), tint: Theme.accent) }
+        if let f = l.flag, f != .normal { Pill(text: f.rawValue, tint: Theme.caution) }
+        if !l.refText.isEmpty { Text(l.refText).font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary) }
     }
 
     /// Which time places this row (sample time, else report time) and how exact it is.
@@ -274,9 +297,9 @@ struct ReviewWorkspace: View {
         VStack(alignment: .leading, spacing: 8) {
             ObservationRow(observation: o)
             if o.reviewStatus == .pending {
-                HStack(spacing: 8) {
+                AdaptiveActionRow {
                     ConfidenceBadge(confidence: o.confidence)
-                    Spacer()
+                } actions: {
                     Button(L("review.accept")) { model.perform({ try $0.reviewObservation(id: o.id, accept: true, actor: model.reviewer) }) }.buttonStyle(.primary).editAction()
                     Button(L("review.reject")) { model.perform({ try $0.reviewObservation(id: o.id, accept: false, actor: model.reviewer) }) }.buttonStyle(.quiet).editAction()
                 }
@@ -294,10 +317,10 @@ struct ReviewWorkspace: View {
                 Spacer()
                 if let m = v.missing { Pill(text: m.localized) } else { MonoText(text: v.value ?? "", weight: .semibold) }
             }
-            HStack(spacing: 8) {
-                if v.reviewStatus == .pending {
+            if v.reviewStatus == .pending {
+                AdaptiveActionRow {
                     ConfidenceBadge(confidence: v.confidence)
-                    Spacer()
+                } actions: {
                     Button(L("review.accept")) {
                         model.perform({ try $0.setValue(projectId: v.projectId, patientId: v.patientId, fieldKey: v.fieldKey, instance: v.instance,
                                                         arrayIndex: v.arrayIndex, value: v.value, missing: v.missing, actor: model.reviewer) })
@@ -311,15 +334,15 @@ struct ReviewWorkspace: View {
                         }
                     } label: {
                         Text(L("review.markMissing"))
-                            .font(.system(.subheadline, weight: .medium)).lineLimit(1)
+                            .font(.system(.subheadline, weight: .medium)).lineLimit(2).multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, 14).frame(minHeight: Theme.buttonHeight - 6)
                             .background(Theme.well, in: RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous))
                     }
                     .editAction()
-                } else {
-                    ReviewStatusPill(status: v.reviewStatus)
-                    Spacer()
                 }
+            } else {
+                HStack { ReviewStatusPill(status: v.reviewStatus); Spacer() }
             }
         }
         .padding(.vertical, 4)
@@ -344,9 +367,9 @@ struct ReviewWorkspace: View {
                 }
             }
             if e.reviewStatus == .pending {
-                HStack(spacing: 8) {
+                AdaptiveActionRow {
                     ConfidenceBadge(confidence: e.confidence)
-                    Spacer()
+                } actions: {
                     if e.kind == .procedure {
                         Button(L("review.setIndex")) {
                             model.perform({ repo in
@@ -425,7 +448,7 @@ struct LabEditor: View {
                     Picker(L("lab.comparator"), selection: $lab.comparator) {
                         ForEach(ValueComparator.allCases, id: \.self) { c in Text(c.rawValue).tag(c) }
                     }
-                    .pickerStyle(.segmented)
+                    .adaptiveSegmented()
                     TextField(L("lab.value"), text: $valueText).keyboardType(.decimalPad).font(Theme.mono())
                     TextField(L("lab.unit"), text: $lab.unit).font(Theme.mono()).autocorrectionDisabled().textInputAutocapitalization(.never)
                     Toggle(L("lab.hasTime"), isOn: $hasTime)

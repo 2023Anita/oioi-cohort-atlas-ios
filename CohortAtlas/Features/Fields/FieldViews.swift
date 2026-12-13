@@ -428,7 +428,7 @@ struct RuleEditor: View {
                         Picker(L("rule.windowUnit"), selection: Binding(get: { rule.windowUnit }, set: { setUnit($0) })) {
                             ForEach(WindowUnit.allCases, id: \.self) { u in Text(L("windowUnit.\(u.rawValue)")).tag(u) }
                         }
-                        .pickerStyle(.segmented)
+                        .adaptiveSegmented()
                         if rule.windowUnit == .hour {
                             Stepper(LF("rule.beforeHours", rule.windowBeforeHours ?? 0), value: Binding(get: { rule.windowBeforeHours ?? 0 }, set: { rule.windowBeforeHours = $0 }), in: 0...8760)
                             Stepper(LF("rule.afterHours", rule.windowAfterHours ?? 0), value: Binding(get: { rule.windowAfterHours ?? 0 }, set: { rule.windowAfterHours = $0 }), in: 0...8760)

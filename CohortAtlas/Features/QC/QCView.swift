@@ -17,7 +17,7 @@ struct QCView: View {
                     Text(L("qc.all")).tag(QCSeverity?.none)
                     ForEach(QCSeverity.allCases, id: \.self) { s in Text(L("qc.severity.\(s.rawValue)")).tag(QCSeverity?.some(s)) }
                 }
-                .pickerStyle(.segmented)
+                .adaptiveSegmented()
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
             }

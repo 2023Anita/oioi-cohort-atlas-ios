@@ -19,7 +19,7 @@ public struct LabDictionary: Sendable {
     }
 
     /// Version of the built-in dictionary (recorded in frozen dataset versions).
-    public static let version = "2026.12-4"
+    public static let version = "2026.12-5"
 
     /// Built-in items plus the bundled synonym table (P1).
     public static let builtIn = LabDictionary.builtInWithoutSynonymTable.applying(.builtIn)
@@ -33,7 +33,8 @@ public struct LabDictionary: Sendable {
     private mutating func rebuild() {
         index = [:]
         for item in items {
-            for s in [item.name, item.nameZh, item.abbreviation] + item.synonyms {
+            // "淋巴细胞百分比(LYMPH%)": Chinese name followed by the abbreviation, as most Chinese reports print it.
+            for s in [item.name, item.nameZh, item.abbreviation, item.nameZh + item.abbreviation] + item.synonyms {
                 let k = TextNorm.key(s)
                 if !k.isEmpty, index[k] == nil { index[k] = item.id }
             }
@@ -58,7 +59,7 @@ public struct LabDictionary: Sendable {
     /// Match a raw item name. Exact key first, then the specimen-aware prefix rules ("胸水CEA" → pleural CEA),
     /// then containment of an abbreviation (≥ 3 chars) — returns the item and a confidence.
     public func match(_ rawName: String, specimenHint: SpecimenType? = nil) -> (item: LabItem, confidence: Double)? {
-        let k = TextNorm.key(rawName)
+        let k = TextNorm.ocrFixed(TextNorm.key(rawName))
         guard !k.isEmpty else { return nil }
         let fluidPrefixes = ["胸水", "胸腔积液", "pleural", "pf"]
         let isFluid = fluidPrefixes.contains { k.hasPrefix($0) } || specimenHint == .pleuralFluid
@@ -70,10 +71,15 @@ public struct LabDictionary: Sendable {
             // Oxygen saturation printed on a blood specimen (blood gas) is the lab item SaO2, not the SpO2 vital sign.
             if it.id == 910006, specimenHint == .wholeBlood || specimenHint == .plasma || specimenHint == .serum, let lab = item(id: 900050) { return lab }
             // Same analyte exists for serum and pleural fluid: pick the one matching the specimen.
-            if isFluid, it.specimen != .pleuralFluid, let twin = items.first(where: { $0.abbreviation == it.abbreviation && $0.specimen == .pleuralFluid }) { return twin }
-            // An item matched as fluid by its own name stays fluid unless the report says serum / plasma.
-            if !isFluid, it.specimen == .pleuralFluid, specimenHint == .serum || specimenHint == .plasma,
-               let twin = items.first(where: { $0.abbreviation == it.abbreviation && $0.specimen != .pleuralFluid }) {
+            // Twins share the abbreviation, or the fluid item is "胸水" + the blood item's Chinese name
+            // (淋巴细胞百分比 LYMPH% ↔ 胸水淋巴细胞百分比 PF-LYM%).
+            func isTwin(_ a: LabItem, _ b: LabItem) -> Bool {
+                a.abbreviation == b.abbreviation || a.nameZh == "胸水" + b.nameZh || b.nameZh == "胸水" + a.nameZh
+            }
+            if isFluid, it.specimen != .pleuralFluid, let twin = items.first(where: { $0.specimen == .pleuralFluid && isTwin($0, it) }) { return twin }
+            // An item matched as fluid by its own name stays fluid unless the report says blood / serum / plasma.
+            if !isFluid, it.specimen == .pleuralFluid, specimenHint == .serum || specimenHint == .plasma || specimenHint == .wholeBlood,
+               let twin = items.first(where: { $0.specimen != .pleuralFluid && isTwin($0, it) }) {
                 return twin
             }
             return it
@@ -178,6 +184,13 @@ public struct LabDictionary: Sendable {
         LabItem(id: 900042, name: "C-reactive protein", nameZh: "C反应蛋白", abbreviation: "CRP",
                 synonyms: ["C-反应蛋白", "超敏C反应蛋白", "hs-CRP"], loinc: "1988-5", unit: "mg/L", specimen: .serum,
                 category: "inflammation", plausibleLow: 0, plausibleHigh: 1_000, mimicItemId: 50889, mappingSource: "mimic-code d_labitems_to_loinc.csv"),
+        // Blood differential (b7: CBC percentages printed next to the counts; OCR often reads "%" as "96")
+        LabItem(id: 900043, name: "Lymphocyte percentage", nameZh: "淋巴细胞百分比", abbreviation: "LYMPH%",
+                synonyms: ["LYM%", "LY%", "淋巴细胞比率", "淋巴细胞百分率", "淋巴细胞百分比(LYMPH%)", "Lymphocytes %"], loinc: "736-9",
+                unit: "%", specimen: .wholeBlood, category: "haematology", plausibleLow: 0, plausibleHigh: 100),
+        LabItem(id: 900044, name: "Monocyte percentage", nameZh: "单核细胞百分比", abbreviation: "MONO%",
+                synonyms: ["MON%", "MO%", "单核细胞比率", "单核细胞百分率", "单核细胞%", "单核细胞百分比(MONO%)", "Monocytes %"], loinc: "5905-5",
+                unit: "%", specimen: .wholeBlood, category: "haematology", plausibleLow: 0, plausibleHigh: 100),
         // Liver enzymes (P1; the bundled synonym table maps 谷丙转氨酶 / 谷草转氨酶 etc. to these)
         LabItem(id: 900060, name: "Alanine aminotransferase", nameZh: "丙氨酸氨基转移酶", abbreviation: "ALT",
                 synonyms: ["ALT", "丙氨酸氨基转移酶(ALT)", "丙氨酸氨基转移酶（ALT）"], loinc: "1742-6", unit: "U/L", specimen: .serum,

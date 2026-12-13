@@ -23,7 +23,7 @@ struct SynonymListView: View {
                 Picker(L("synonyms.kind"), selection: $kind) {
                     ForEach(SynonymKind.allCases, id: \.self) { k in Text(L("synonymKind.\(k.rawValue)")).tag(k) }
                 }
-                .pickerStyle(.segmented)
+                .adaptiveSegmented()
             } footer: {
                 Text(L("synonyms.footer")).font(Theme.caption)
             }

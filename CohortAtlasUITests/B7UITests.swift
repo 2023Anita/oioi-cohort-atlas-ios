@@ -16,9 +16,14 @@ final class B7UITests: XCTestCase {
         let app = launch("zh-Hans", locale: "zh_CN", extra: ["-CA_UITEST_FIXTURE", "viewer"])
         openSection(app, "patients", isPad: isPad)
         XCTAssertTrue(byId(app, "readonly.banner").waitForExistence(timeout: 15), "read-only banner on the patient list")
-        let addPatient = byId(app, "patients.add").firstMatch
-        XCTAssertTrue(addPatient.waitForExistence(timeout: 5), "add-patient control present")
-        XCTAssertFalse(addPatient.isEnabled, "add-patient disabled for a viewer")
+        // The toolbar button is reported more than once (bar item + its SwiftUI host), and the host element can
+        // read as enabled. Check behaviour instead: every match is disabled, or tapping it opens nothing.
+        let adds = app.buttons.matching(identifier: "patients.add")
+        XCTAssertTrue(adds.firstMatch.waitForExistence(timeout: 5), "add-patient control present")
+        for b in adds.allElementsBoundByIndex where b.exists && b.isEnabled && b.isHittable {
+            b.tap()
+            XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 2), "add-patient opened for a viewer")
+        }
         XCTAssertTrue(containing(app, "A01-0001").waitForExistence(timeout: 5), "synced synthetic patients readable")
         add(screenshot(app, "viewer_readonly"))
     }

@@ -61,7 +61,7 @@ struct ExportView: View {
                         Spacer()
                         if f.labItemId != nil {
                             Button(overrides[f.key].map { ruleSummary($0) } ?? L("export.timeRule")) { ruleField = f }
-                                .font(Theme.caption).lineLimit(1).buttonStyle(.borderless)
+                                .font(Theme.caption).lineLimit(2).multilineTextAlignment(.trailing).buttonStyle(.borderless)
                         }
                     }
                 }
@@ -106,9 +106,9 @@ struct ExportView: View {
             }
             Section {
                 TextField(L("export.recipeName"), text: $recipeName)
-                HStack {
+                AdaptiveActionRow {
                     Button(L("export.saveRecipe")) { saveRecipe() }.buttonStyle(.secondary).disabled(chosen.isEmpty || recipeName.isEmpty)
-                    Spacer()
+                } actions: {
                     Button(L("export.run")) { run() }.buttonStyle(.primary).disabled(chosen.isEmpty || formats.isEmpty)
                 }
                 if model.snapshot?.settings.templateFile != nil {

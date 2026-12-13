@@ -24,7 +24,7 @@ struct EvaluationView: View {
                     Text(L("eval.reference.confirmed")).tag(false)
                     Text(L("eval.reference.gold")).tag(true)
                 }
-                .pickerStyle(.segmented)
+                .adaptiveSegmented()
                 .disabled(!hasGold)
                 if let name = s?.settings.goldStandardName {
                     HStack {
