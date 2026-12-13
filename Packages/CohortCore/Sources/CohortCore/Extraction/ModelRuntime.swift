@@ -26,7 +26,10 @@ public struct ModelDistribution: Codable, Sendable, Equatable {
         public var name: String
         /// Directory URL; a part's URL is baseURL + part name.
         public var baseURL: String
-        public init(name: String, baseURL: String) { self.name = name; self.baseURL = baseURL }
+        /// Direct URL of the whole file, for a mirror that serves it unsplit (e.g. a ModelScope "resolve" link);
+        /// used when the config lists a single part.
+        public var fileURL: String?
+        public init(name: String, baseURL: String, fileURL: String? = nil) { self.name = name; self.baseURL = baseURL; self.fileURL = fileURL }
     }
 
     public static let schemaId = "cohort-atlas-model-distribution/1"
@@ -64,13 +67,17 @@ public struct ModelDistribution: Codable, Sendable, Equatable {
         var names = Set<String>()
         for part in parts {
             if part.bytes <= 0 { p.append("\(part.name): size") }
-            if part.bytes >= Self.maxPartBytes { p.append("\(part.name): part not below 2 GB") }
+            // Split files keep every part below 2 GB; a single unsplit file (one part) may be larger.
+            if parts.count > 1, part.bytes >= Self.maxPartBytes { p.append("\(part.name): part not below 2 GB") }
             if part.sha256.range(of: "^[0-9a-f]{64}$", options: .regularExpression) == nil { p.append("\(part.name): sha256") }
             if part.name.isEmpty || part.name.contains("/") || part.name.contains("..") { p.append("\(part.name): name") }
             if !names.insert(part.name).inserted { p.append("\(part.name): duplicate") }
         }
         if let t = totalBytes, t != parts.reduce(0, { $0 + $1.bytes }) { p.append("total size ≠ sum of parts") }
-        for m in mirrors where !(m.baseURL.hasPrefix("https://")) { p.append("\(m.name): mirror must be https") }
+        for m in mirrors {
+            let usesFile = parts.count == 1 && m.fileURL != nil
+            if !(usesFile ? m.fileURL!.hasPrefix("https://") : m.baseURL.hasPrefix("https://")) { p.append("\(m.name): mirror must be https") }
+        }
         return p
     }
 
@@ -80,6 +87,7 @@ public struct ModelDistribution: Codable, Sendable, Equatable {
     public var partsTotalBytes: Int64 { parts.reduce(0) { $0 + $1.bytes } }
 
     public func url(of part: Part, on mirror: Mirror) -> URL? {
+        if parts.count == 1, let f = mirror.fileURL { return URL(string: f) }
         let base = mirror.baseURL.hasSuffix("/") ? mirror.baseURL : mirror.baseURL + "/"
         guard let enc = part.name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else { return nil }
         return URL(string: base + enc)
@@ -95,8 +103,10 @@ public struct ModelDistribution: Codable, Sendable, Equatable {
 
     /// Bytes still needed on disk to finish: the rest of the file, plus one part while it is being joined.
     public func diskBytesNeeded(joinedBytes: Int64, currentPartBytes: Int64) -> Int64 {
-        let largest = parts.map(\.bytes).max() ?? 0
-        return max(0, partsTotalBytes - joinedBytes - currentPartBytes) + largest + 200_000_000
+        let rest = max(0, partsTotalBytes - joinedBytes - currentPartBytes)
+        // A single unsplit file is moved into place, not copied.
+        if parts.count == 1 { return rest + 200_000_000 }
+        return rest + (parts.map(\.bytes).max() ?? 0) + 200_000_000
     }
 }
 

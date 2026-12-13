@@ -152,8 +152,14 @@ final class ModelRuntimeTests: XCTestCase {
                         mirrors: [.init(name: "A", baseURL: "https://a.example/models/")], total: 1_900_000_100)
         XCTAssertTrue(ok.isReady, "\(ok.problems)")
         XCTAssertEqual(ok.url(of: ok.parts[1], on: ok.mirrors[0])?.absoluteString, "https://a.example/models/m.part02")
-        let big = config(parts: [.init(name: "m", bytes: 2_000_000_000, sha256: sha)], mirrors: [.init(name: "A", baseURL: "https://a")])
+        let big = config(parts: [.init(name: "m.part01", bytes: 2_000_000_000, sha256: sha), .init(name: "m.part02", bytes: 5, sha256: sha)],
+                         mirrors: [.init(name: "A", baseURL: "https://a")])
         XCTAssertFalse(big.isReady)
+        // One unsplit file on a mirror with a direct link (ModelScope style) is allowed above 2 GB.
+        let single = config(parts: [.init(name: "medgemma-2-e4b-it.litertlm", bytes: 4_690_000_000, sha256: sha)],
+                            mirrors: [.init(name: "ModelScope", baseURL: "", fileURL: "https://modelscope.cn/models/x/y/resolve/master/medgemma-2-e4b-it.litertlm")])
+        XCTAssertTrue(single.isReady, "\(single.problems)")
+        XCTAssertEqual(single.url(of: single.parts[0], on: single.mirrors[0])?.host, "modelscope.cn")
         let badHash = config(parts: [.init(name: "m", bytes: 5, sha256: "XYZ")], mirrors: [.init(name: "A", baseURL: "https://a")])
         XCTAssertFalse(badHash.problems.isEmpty)
         let http = config(parts: [.init(name: "m", bytes: 5, sha256: sha)], mirrors: [.init(name: "A", baseURL: "http://a")])

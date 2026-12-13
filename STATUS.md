@@ -1,12 +1,61 @@
 # STATUS — OiOi Cohort Atlas v1 (P0) · 2026-12-13
 
-**b3 build: TestFlight 1.0.0 (3): VALID, internal group "Internal" (tester 524607986@qq.com), IN_BETA_TESTING** — uploaded
-2026-12-13 07:06 CST (tag ios-v1.0.0-b3 on c8f7f1a, run 49036130668). **MedGemma (LiteRT-LM 0.20.1) is compiled in**
-(COHORT_MEDGEMMA=YES; CLiteRTLM.framework signed and embedded); the model itself is downloaded / imported by the user.
-CI on c8f7f1a green (run 49034036221): strings, core-linux 89 tests (1 skipped: env-gated synthetic harness),
-ios hosted tests 6/6 + iPad build, ios-medgemma device build.
-1.0.0 (2) (tag ios-v1.0.0-b2 on 4a7eb41) and 1.0.0 (1) are also still VALID in the group.
-Public repo https://github.com/2023Anita/oioi-cohort-atlas-ios. No App Review submission, no external testing, no release.
+**b4 build: see "b4" below (TestFlight 1.0.0 (4) — status filled in at the end of the b4 run).**
+b3 = 1.0.0 (3) VALID (tag ios-v1.0.0-b3 on c8f7f1a). Public repo https://github.com/2023Anita/oioi-cohort-atlas-ios.
+No App Review submission, no external testing, no release.
+
+## b4 (2026-12-13) — two-column lab tables, model setup screen, model metrics
+
+- **Two-column lab tables (RowAssembler.columnSplits).** A header row whose words (No / 项目 / 结果) appear twice ≥ 0.2
+  page widths apart splits the table at the second copy; each row becomes a left and a right line (own highlight box),
+  the right column is emitted after the left one; a fragment across the split or a "label：value" footer ends the
+  region. Header-less fallback (OCR lost the header): ≥ 3 consecutive rows with row numbers at the same two x
+  positions, both followed by a name and both counting up by one (a two-digit result is not a row number). Works for
+  the PDFKit text layer and Vision OCR boxes (same RowAssembler).
+- **One report per page (LabReportParser.parseReports).** A page that prints its own header (specimen / sample time /
+  report no.) is its own report: its specimen maps only its rows (before, the last page's specimen re-mapped every
+  row — serum LDH/TP/GLU on a multi-report PDF became pleural), and RuleEngine writes one Specimen per report with its
+  own times. `parse(pages:)` still returns one merged report. parserVersion lab-parser-3.
+- **Values / units:** qualitative "阳性(+)/阴性(-)", colour / clarity words (淡红色, 微浑 …), "未找到抗酸杆菌", culture
+  organism with growth note ("肺炎克雷伯菌 (生长)"); "--" kept as a not-resulted row (no value) only on a real table row
+  (known item or unit / range after it); unit qualifiers "mg/L FEU", "SFCs/2.5×10^5 PBMC" (Units.normalize now drops
+  only a leading ×10); flag glued to the unit ("29.9 ↑U/L"); new lab item 900050 SaO2 (blood gas) — "血氧饱和度" on a
+  blood specimen is a lab, not the SpO2 vital; "动脉血/静脉血" parse as whole blood; "淋巴细胞百分比" on a pleural report
+  maps to the pleural item. Dictionary version 2026.12-3.
+- **Evaluator alignment:** one-character unmapped names (氯 / 钠 / 钾) align with "氯cl" etc.; qualitative values compare
+  by meaning ("阳性(+)" ≡ "阳性"). These are comparison fixes, not extraction changes (100 rows of 2 200).
+- **Synthetic set, lab rows on lab reports, 220 text-layer PDFs (Linux harness):** before (b3 rules) exact 1 371,
+  corrected 59, missed 770, added 104 → precision 0.894, recall 0.623. **After (b4): exact 2 200 / 2 200, 0 corrected,
+  0 missed, 0 added → precision 1.000, recall 1.000** (of these, 35 are "--" rows and 100 rows need the 1-character
+  alignment; without the alignment fix 0.955 / 0.955). All fact types: precision 0.951, recall 0.304 (narrative vitals /
+  observations are not a rules target). Tuned on this synthetic set (template generated) — real reports will be lower;
+  the 108 scanned PDFs (Vision OCR) were not run. CSVs: work/eval/field_accuracy_b4.csv, comparisons_b4.csv.
+- **Model setup = one screen (ModelSetupView):** what the model is, HAI-DEF terms summary, the §3.2 use restrictions
+  as in-app terms (binding on agreement), the full Terms of Use and the Prohibited Use Policy (English originals, bundled
+  in Resources/Legal, CC BY 4.0 attribution), NOTICE text, and one button "同意并下载" (5 languages). Advanced fold:
+  Hugging Face token (Keychain) + "从文件导入". Agreement stored with the terms version (2024-11-15) and time.
+- **Mirror download (ModelDownloader + CohortCore ModelDistribution):** config Resources/model-distribution.json
+  (schema cohort-atlas-model-distribution/1): parts (each < 2 GB when split; a single unsplit file may be larger and
+  can use a direct `fileURL`, e.g. ModelScope), SHA-256 per part, mirrors tried in order (2 rounds) with fallback on
+  HTTP errors / corrupt parts, HTTP Range resume of a partial part across pause / relaunch (part re-hashed on resume),
+  parts appended to a joined file with crash-safe state, disk-space check, optional `configUpdateURL` (accepted only for
+  the same model / parts). **Mirror list is a placeholder (no parts, no mirrors) → the button is disabled with an
+  explanation until a mirror is configured.** tools/split_model.py prepares parts + config + NOTICE + terms copies
+  (nothing uploaded). work/apply_mirror.py writes a single-file mirror from work/model-mirror.json.
+- **Model metrics:** MedGemmaEngine turns on LiteRT-LM benchmark info (ExperimentalFlags.enableBenchmark) →
+  prefill / decode tokens and tokens / s per call, time to first token; load time; memory (os_proc_available_memory
+  before, phys_footprint after and peak). Stored on ExtractionRun.modelMetrics (migration v5_model_metrics), shown in
+  Evaluation (per run + summary) and exported in document_latency.csv (model_load_s, prefill/decode tokens and tok/s,
+  ttft, memory, error kind). Settings → "在本机测试模型": loads, answers a fixed synthetic prompt, shows load time /
+  ttft / tok/s / memory / errors; exported as device_test.csv. Errors are classified (ModelErrorKind: memory,
+  entitlement, modelFile, runtime, terminatedDuringLoad, other) into sentences; a load that ends with iOS killing the
+  app is detected on the next launch from a marker.
+- **Entitlement:** com.apple.developer.kernel.extended-virtual-addressing added (with increased-memory-limit);
+  fastlane enables EXTENDED_VIRTUAL_ADDRESSING on the App ID and regenerates the profile when a capability was added.
+- Swift 6 warning ReviewViews.swift:126 fixed (`nonisolated static let sideBySideWidth`).
+- Tests: core 105 on Linux (B4Tests: two-column split, header-less fallback, two-digit values, qualitative / "--",
+  units, per-page specimen, SaO2, evaluator alignment, ModelDistribution / MirrorRotation / error kinds / metrics;
+  B4StoreTests: v5 migration + metrics round trip + CSV).
 
 ## b3 (P0 finish, 2026-12-13) — TestFlight 1.0.0 (3), see top
 

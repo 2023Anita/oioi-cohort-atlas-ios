@@ -215,8 +215,13 @@ actor ModelDownloader {
                     continue
                 }
                 do {
-                    try Self.append(partURL(part), to: joinedURL)
-                    try? FileManager.default.removeItem(at: partURL(part))
+                    if config.parts.count == 1 {
+                        try? FileManager.default.removeItem(at: joinedURL)
+                        try FileManager.default.moveItem(at: partURL(part), to: joinedURL)
+                    } else {
+                        try Self.append(partURL(part), to: joinedURL)
+                        try? FileManager.default.removeItem(at: partURL(part))
+                    }
                 } catch {
                     onEvent(.failed(error.localizedDescription)); return
                 }
