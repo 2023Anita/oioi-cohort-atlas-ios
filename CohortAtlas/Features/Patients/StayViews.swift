@@ -479,7 +479,7 @@ struct ObservationRow: View {
             Text(observation.observedAt.map { DayMath.iso($0, time: observation.timePrecision <= .hour) } ?? "—")
                 .font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary).frame(width: 118, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
-                Text(model.itemName(observation.itemId)).font(Theme.body).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                Text(model.itemName(observation.itemId)).font(Theme.body).foregroundStyle(Theme.textPrimary).lineLimit(2)
                 if observation.timePrecision != .minute {
                     Text(L("precision.\(observation.timePrecision.rawValue)")).font(Theme.caption2Font).foregroundStyle(Theme.textTertiary)
                 }

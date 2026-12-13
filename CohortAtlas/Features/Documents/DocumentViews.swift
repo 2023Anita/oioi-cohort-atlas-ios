@@ -32,7 +32,7 @@ struct DocumentListView: View {
                 HStack(spacing: 12) {
                     Image(systemName: d.kind == .labReport ? "testtube.2" : "doc.text").foregroundStyle(Theme.accent).frame(width: 24)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(d.fileName).font(Theme.body).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                        Text(d.fileName).font(Theme.body).foregroundStyle(Theme.textPrimary).lineLimit(1).truncationMode(.middle)
                         HStack(spacing: 6) {
                             Text(L("docKind.\(d.kind.rawValue)")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                             Text(LF("documents.pages", d.pageCount)).font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary)

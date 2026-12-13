@@ -54,7 +54,7 @@ struct ExportView: View {
                                 Image(systemName: chosen.contains(f.key) ? "checkmark.circle.fill" : "circle")
                                     .foregroundStyle(chosen.contains(f.key) ? Theme.accent : Theme.textTertiary)
                                 Text(f.displayId).font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary)
-                                Text(f.displayLabel).font(Theme.body).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                                Text(f.displayLabel).font(Theme.body).foregroundStyle(Theme.textPrimary).lineLimit(2)
                             }
                         }
                         .buttonStyle(.plain)

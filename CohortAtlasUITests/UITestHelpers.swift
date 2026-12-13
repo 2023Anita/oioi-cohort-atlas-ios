@@ -78,7 +78,12 @@ extension XCTestCase {
     }
 
     @MainActor func screenshot(_ app: XCUIApplication, _ name: String) -> XCTAttachment {
-        let a = XCTAttachment(screenshot: app.screenshot())
+        // Screenshots are evidence only. On the CI simulator a screenshot request can time out after every assertion
+        // of the test has passed (8ce72cb, iPhone, cohort search); that must not fail the test.
+        let options = XCTExpectedFailure.Options()
+        options.isStrict = false
+        let shot = XCTExpectFailure("CI simulator screenshot may time out", options: options) { app.screenshot() }
+        let a = XCTAttachment(screenshot: shot)
         a.name = name; a.lifetime = .keepAlways
         return a
     }

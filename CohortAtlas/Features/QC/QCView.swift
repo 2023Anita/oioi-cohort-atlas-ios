@@ -46,7 +46,7 @@ struct QCView: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     MonoText(text: model.patient(i.patientId)?.studyCode ?? "—", style: .caption, weight: .medium)
-                    if let k = i.fieldKey, let f = model.field(k) { Text("\(f.displayId) \(f.displayLabel)").font(Theme.caption).foregroundStyle(Theme.textSecondary).lineLimit(1) }
+                    if let k = i.fieldKey, let f = model.field(k) { Text("\(f.displayId) \(f.displayLabel)").font(Theme.caption).foregroundStyle(Theme.textSecondary).lineLimit(2) }
                 }
                 Text(message(i)).font(Theme.caption).foregroundStyle(Theme.textPrimary).lineLimit(3)
             }

@@ -144,7 +144,7 @@ struct CenterSummaryView: View {
                 Section {
                     ForEach(Array(s.columns.enumerated()), id: \.offset) { i, col in
                         HStack {
-                            Text(col).font(Theme.mono(.caption)).lineLimit(1)
+                            Text(col).font(Theme.mono(.caption)).lineLimit(2)
                             Spacer()
                             Text(s.centres.map { "\(Int(($0.completeness[i] * 100).rounded()))" }.joined(separator: " · "))
                                 .font(Theme.mono(.caption)).foregroundStyle(Theme.textSecondary)

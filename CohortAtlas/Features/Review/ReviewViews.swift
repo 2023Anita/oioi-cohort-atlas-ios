@@ -46,7 +46,7 @@ struct ReviewQueueView: View {
                 let low: Int = labs.filter { $0.confidence < threshold }.count
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(d.fileName).font(Theme.body).lineLimit(1)
+                        Text(d.fileName).font(Theme.body).lineLimit(1).truncationMode(.middle)
                         HStack(spacing: 6) {
                             if let p = d.patientId.flatMap({ model.patient($0) }) { Text(p.studyCode).font(Theme.mono(.caption)).foregroundStyle(Theme.textSecondary) }
                             Text(LF("review.items", n)).font(Theme.caption).foregroundStyle(Theme.textSecondary)

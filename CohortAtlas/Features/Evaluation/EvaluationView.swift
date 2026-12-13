@@ -28,7 +28,7 @@ struct EvaluationView: View {
                 .disabled(!hasGold)
                 if let name = s?.settings.goldStandardName {
                     HStack {
-                        Label(name, systemImage: "checkmark.seal").font(Theme.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                        Label(name, systemImage: "checkmark.seal").font(Theme.caption).foregroundStyle(Theme.textSecondary).lineLimit(2)
                         Spacer()
                         Button(L("eval.gold.remove"), role: .destructive) { setGold(nil, name: nil) }.font(Theme.caption).buttonStyle(.borderless)
                     }
@@ -119,7 +119,7 @@ struct EvaluationView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
                             Pill(text: L("eval.outcome.\(row.outcome.rawValue)"), tint: row.outcome == .missed ? Theme.critical : Theme.caution)
-                            Text(label(row.key)).font(Theme.caption).lineLimit(1)
+                            Text(label(row.key)).font(Theme.caption).lineLimit(2)
                         }
                         Text("\(row.extracted ?? "—") → \(row.reference ?? "—")").font(Theme.mono(.caption2)).foregroundStyle(Theme.textSecondary).lineLimit(2)
                         Text(docName(row.documentId)).font(Theme.caption).foregroundStyle(Theme.textTertiary).lineLimit(1)
