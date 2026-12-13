@@ -1,12 +1,76 @@
-# STATUS — OiOi Cohort Atlas v1 (P0 + P1) · 2026-12-13
+# STATUS — OiOi Cohort Atlas v1 (P0 + P1 + P2) · 2026-12-13
 
-**b5 = P1 (field dictionary editor, template library, variable catalog pages / Codebook, synonym table) — commit 4fa8e63,
-CI run 49061591453 green (core-linux 122 tests / 1 skipped, strings, ios build + 6 hosted tests + iPad, ios-medgemma).
-Tag ios-v1.0.0-b5 → ios-testflight.yml run 49062708540 → **TestFlight 1.0.0 (5) VALID, IN_BETA_TESTING in group
-"Internal" (tester 524607986@qq.com), uploaded 2026-12-13 12:07 CST** (status run 49065134823). main is now 32b7206
-(model-JSON hardening + STATUS, CI 49063279459 green, core 124) — not in b5, next tag ios-v1.0.0-b6.** b4 = TestFlight 1.0.0 (4) VALID, IN_BETA_TESTING in group "Internal" (tester 524607986@qq.com), tag
-ios-v1.0.0-b4 on d2c6358. Public repo https://github.com/2023Anita/oioi-cohort-atlas-ios. No App Review submission,
-no external testing, no release.
+**b6 = P1 tested end to end + P2 (department space, end-to-end encrypted sync incl. PDFs, nearby auto-sync, second
+centre).** Commits d1e7a80 → 0729dc4 → d675535 (+ model-JSON hardening 32b7206). CI: core-linux 146 tests (1 skipped),
+strings 1 040 keys × 5, ios (build + 14 hosted tests iPhone + iPad build), ios-medgemma, **new ios-ui job (iPhone + iPad:
+hosted tests + XCUITest P1UITests)** — see "b6 CI / TestFlight" below for the final run and build. No App Review
+submission, no external testing, no release.
+
+## b6 (2026-12-13) — P1 test pass, P2
+
+### P1 tests (user 12:27 "你帮我测试通过继续进行")
+- Hosted (CohortAtlasTests/P1FlowTests.swift, same code paths as the screens): new project from 围术期 / 麻醉 template
+  (27 fields, 10 rules, template Field IDs); field add → edit (revision 2, Field ID kept, history) → value → delete refused →
+  deprecate (leaves missing dashboard, value kept) → restore; synthetic PDF (PDFKit text layer) with an unknown item name →
+  rule engine leaves it unmapped → add synonym → re-extract maps it to ALT 900060, no duplicate row; Codebook zip
+  (codebook.md > 1 kB, codebook.csv = fields + 1 rows); template JSON export → import (copy id, source imported) → new
+  project with identical keys / Field IDs / rules; invalid template refused; P2 strings + Info.plist keys; Multipeer
+  frame ordering; space create → invite → join → full package through AppModel. **14/14 pass on iPhone 17 Pro and on an
+  iPad simulator (CI run for 0729dc4).**
+- XCUITest (CohortAtlasUITests/P1UITests.swift, scheme CohortAtlasDemo, launch argument -CA_UITEST = in-memory DB +
+  first-run + language from the command line): launch in zh-Hans / en / ja / de / zh-Hant (first-run button text) —
+  **passed on iPad**; flow: first run → New project → 围术期 template → variable catalog (Field IDs listed) → ⋯ menu
+  (新建变量 / 模板库 / 同义词表 / 导出 Codebook) → Codebook share → field editor → template library → 协作 → create
+  space → invite (QR + code).
+- **Bugs found and fixed:** (1) re-extracting a document after adding a synonym skipped rows already reviewed without
+  an item (they stayed unmapped) → the reviewed row now takes the item (decision and value kept; B6StoreTests);
+  (2) Codebook share link appeared at the bottom of a 27-variable catalog, off screen → moved to the top (UI test);
+  (3) TemplateIO / CodebookExport extracted from the views so tests and screens share them.
+- Model-JSON parser hardening (32b7206) ships in b6.
+
+### P2 — department space, encrypted sync, second centre (docs/sync-p2.md)
+- **Space** (协作 section, new): create from a project (owner); invite code `OIOICA1.…` + QR `oioicohortatlas://join?c=…`
+  (role editor / viewer, 1 / 7 / 30 days, device limit); join by paste, in-app QR scan (VisionKit) or opening the QR
+  link; members list with role and per-member "last synced"; owner changes roles / removes members (removal rotates the
+  space key: epoch N+1 wrapped per remaining member with X25519; removed device can no longer read or send).
+- **Packages** `.cohortsync` (opens from AirDrop / Files; exported UTI): ChaCha20-Poly1305 under HKDF(space key, package
+  id), header as AAD, Ed25519 signature by the author device; payload = roster + changed rows + **source PDFs** (SHA-256
+  deduplicated). Rows: project, settings, reviewers, patients, admissions, stays, documents, specimens, fields +
+  revisions, rules, non-derived values, labs, events, observations, audit entries (derived values recomputed locally).
+  Change tracking by content hash with per-row version / author / time / hash history; incremental per peer (nearby: not
+  yet acknowledged, never echoed back; file: own changes since last export; full package for new members).
+  Idempotent merge (duplicate / fast-forward / stale / insert / conflict); conflicts listed (mine vs theirs per column)
+  and resolved by a person; same PDF from two members kept once (first copy's facts only); documents show "来自 <成员>";
+  sync log + project audit entries. Roles enforced by every receiver (viewer packages carry no data).
+- **Nearby auto-sync** (Multipeer Connectivity, foreground only): discovery tag = HMAC(space key, space id); handshake =
+  HMAC proof + Ed25519 roster signature; one incremental sealed package each way + ack; progress per peer; re-sync every
+  2 min in range; Info.plist NSLocalNetworkUsageDescription (5 languages) + NSBonjourServices _oioi-cohortsync._tcp/_udp.
+  No new capability / entitlement (nothing changed in the developer portal).
+- **Transport protocol**: SyncPackageTransport (files now, intranet relay later) and SyncPeerChannel (Multipeer now);
+  FolderPackageTransport + MemoryChannel for tests. No server built.
+- **Second centre**: export de-identified analysis zip (analysis.csv + manifest.json: centre code, research IDs, shifted
+  dates, no free text / PDFs / facts / date shifts, SHA-256); import with checksum + identifier scan; dictionary match by
+  Field ID + key → report (10 mismatch kinds); merged CSV (re-import of a centre replaces it).
+- **Migration v7_sync** (syncSpace, syncSpaceKey, syncMember, syncPeer, syncState, syncConflict, syncLog, centerImport);
+  upgrade from a b5 (v6) database tested. swift-crypto (Linux only; CryptoKit on iOS) added to the package.
+- **Linux tests:** P2CoreTests 12 (crypto round trip, tamper, wrong key, wrap / unwrap, invite forgery / expiry, roster
+  rules, key epochs, merge decisions, nearby handshake members / outsider / removed / wrong space over a mocked channel,
+  discovery tags, centre table report / merge / tamper / identifiers) + P2SyncStoreTests 9 (full package with facts +
+  PDF + attribution, idempotent + incremental + convergence, conflict → resolution converges, tampered package, viewer
+  refused + invite device limit + removal / key rotation, duplicate PDF kept once, nearby exchange between two databases,
+  b5 migration, centre tables) + B6StoreTests 1.
+
+### Known issues (b6)
+- Viewer devices: data never leaves them, but editing is not disabled in the UI yet (banner only).
+- Two devices adding variables independently can collide on a Field ID (listed as conflict); patient study codes are
+  per device — coordinate.
+- File packages relay only the sender's own changes; nearby sync relays everything. Packages are built in memory.
+- Nearby sync only while the app is open on both devices (iOS stops Multipeer in the background).
+- **Export compliance:** ITSAppUsesNonExemptEncryption stays false for internal TestFlight; with CryptoKit E2E the answer
+  must be reviewed before any App Store submission.
+- Not yet tried on two real devices (Multipeer discovery, local-network permission prompt, AirDrop of .cohortsync).
+
+---
 
 ## P0 device result — MedGemma 2 E4B on a real iPhone (b4, 2026-12-13 11:42 CST, reported by the user)
 

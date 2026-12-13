@@ -89,7 +89,6 @@ final class P1UITests: XCTestCase {
         if done.waitForExistence(timeout: 3) { done.tap() } else { app.swipeDown(velocity: .fast) }
 
         // Sharing: create a department space, make an invite (QR + code).
-        if !isPad { goBack(app) }
         openSection(app, "sharing", isPad: isPad)
         let create = app.buttons["sharing.create"]
         XCTAssertTrue(scrollUntil(app, create), "create space button")
@@ -136,8 +135,20 @@ final class P1UITests: XCTestCase {
         if back.waitForExistence(timeout: 3) && back.isHittable { back.tap() }
     }
 
+    /// iPhone: pop until the sidebar root is on screen (its rows stay in the hierarchy behind pushed pages).
+    @MainActor func toSidebar(_ app: XCUIApplication) {
+        for _ in 0..<5 {
+            if app.buttons["projects.new"].exists && app.buttons["projects.new"].isHittable { return }
+            let back = app.navigationBars.buttons.element(boundBy: 0)
+            guard back.exists && back.isHittable else { return }
+            back.tap()
+            Thread.sleep(forTimeInterval: 1)
+        }
+    }
+
     @MainActor func openSection(_ app: XCUIApplication, _ id: String, isPad: Bool) {
         let cell = app.descendants(matching: .any)["section.\(id)"]
+        if !isPad { toSidebar(app) }
         if !cell.waitForExistence(timeout: 5) { revealSidebar(app) }
         XCTAssertTrue(scrollUntil(app, cell), "section \(id) in sidebar")
         cell.tap()
