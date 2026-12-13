@@ -99,8 +99,9 @@ final class P1UITests: XCTestCase {
         // b7: the QR is rendered once per invite (it was rebuilt on every redraw, which kept the main thread busy and
         // made the iPad query time out); wait for the copy button, then the code text.
         let copy = app.buttons["invite.copy"]
-        XCTAssertTrue(copy.waitForExistence(timeout: 20), "invite ready (copy button)")
-        XCTAssertTrue(byId(app, "invite.code").waitForExistence(timeout: 10), "invite code shown")
+        // The invite section appears below the form (lazy list cells exist only once scrolled into view).
+        XCTAssertTrue(scrollUntil(app, copy, swipes: 6), "invite ready (copy button)")
+        XCTAssertTrue(byId(app, "invite.code").exists || scrollUntil(app, byId(app, "invite.code"), swipes: 2), "invite code shown")
         add(screenshot(app, "invite"))
     }
 }

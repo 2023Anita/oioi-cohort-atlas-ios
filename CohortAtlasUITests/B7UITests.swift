@@ -16,7 +16,7 @@ final class B7UITests: XCTestCase {
         let app = launch("zh-Hans", locale: "zh_CN", extra: ["-CA_UITEST_FIXTURE", "viewer"])
         openSection(app, "patients", isPad: isPad)
         XCTAssertTrue(byId(app, "readonly.banner").waitForExistence(timeout: 15), "read-only banner on the patient list")
-        let addPatient = byId(app, "patients.add")
+        let addPatient = byId(app, "patients.add").firstMatch
         XCTAssertTrue(addPatient.waitForExistence(timeout: 5), "add-patient control present")
         XCTAssertFalse(addPatient.isEnabled, "add-patient disabled for a viewer")
         XCTAssertTrue(containing(app, "A01-0001").waitForExistence(timeout: 5), "synced synthetic patients readable")

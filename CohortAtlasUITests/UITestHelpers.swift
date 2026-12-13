@@ -34,8 +34,11 @@ extension XCTestCase {
 
     @MainActor func revealSidebar(_ app: XCUIApplication) {
         for _ in 0..<3 {
+            // Never the sidebar's own gear button: tapping it opened the settings sheet on iPhone and left it on
+            // top, so the later swipes scrolled the sheet instead of the sidebar (b7 "section sharing" failures).
             let back = app.navigationBars.buttons.element(boundBy: 0)
-            if back.exists && back.isHittable { back.tap() } else { break }
+            guard back.exists && back.isHittable, back.identifier != "settings.open" else { break }
+            back.tap()
         }
     }
 
@@ -60,7 +63,12 @@ extension XCTestCase {
     @MainActor func openSection(_ app: XCUIApplication, _ id: String, isPad: Bool) {
         let cell = app.descendants(matching: .any)["section.\(id)"]
         if !isPad { toSidebar(app) }
-        if !cell.waitForExistence(timeout: 5) { revealSidebar(app) }
+        if isPad && !cell.waitForExistence(timeout: 5) { revealSidebar(app) }
+        // iPhone: the sidebar list is lazy, so the last rows (协作) exist only after scrolling the list itself.
+        let list = app.collectionViews.firstMatch
+        if !isPad && !cell.exists && list.exists {
+            for _ in 0..<8 { list.swipeUp(velocity: .slow); if cell.exists && cell.isHittable { break } }
+        }
         if !scrollUntil(app, cell) {
             // The section list sits below the projects; scroll back up once in case we overshot.
             for _ in 0..<4 { app.swipeDown(velocity: .slow); if cell.exists && cell.isHittable { break } }

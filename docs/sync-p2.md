@@ -1,4 +1,4 @@
-# P2 — department space, encrypted sync, second centre (b6)
+# P2 — department space, encrypted sync, second centre (b6, hardened in b7)
 
 No server, no iCloud / CloudKit (App Review 5.1.3(ii)), no paid service. Everything below runs on the members'
 devices; packages move nearby (Multipeer Connectivity) or by AirDrop / Files.
@@ -57,6 +57,10 @@ devices; packages move nearby (Multipeer Connectivity) or by AirDrop / Files.
 - Import: checksum, identifier scan (ID-card / mobile numbers refused), match by Field ID + key → report (missing /
   extra, Field ID ↔ key disagreements, type, unit, codes, changed definitions, out-of-range values, unknown codes).
   Re-import of a centre replaces its table. Merged CSV = local table + each centre on the local columns.
+- b7 (P3): per-centre **mapping** (remote variable → local key, remote code → local code, unit factor per variable;
+  suggestions only for identical names and types, factors never guessed, a person accepts them), applied to the
+  match report and the merged CSV; **多中心汇总** = rows and completeness per centre, columns where one centre is
+  clearly less complete than the pool, CSV export.
 
 ## Transport protocol (future intranet server)
 `SyncPackageTransport` (store-and-forward: `deliver(package, spaceId, recipient)` / `fetch(spaceId, after: cursor)`)
@@ -71,11 +75,30 @@ intranet relay would need only:
 4. Optional: push to devices on the same LAN (WebSocket) to implement `SyncPeerChannel`.
 No change to the package format, merge or crypto is needed.
 
+## b7 changes (multi-device hardening)
+- **Device binding:** each space records this device's id (`syncSpace.myDeviceId`); spaces joined before b7 are
+  bound on first launch.
+- **Read-only lock:** viewers and removed devices get `ProjectAccess.readOnly` — editing controls are disabled, pages
+  show a lock banner, and the store refuses writes (`RepositoryError.readOnly`). Their packages still carry no data.
+- **Field ID blocks:** the owner keeps Field IDs below 600000 and signs a block per member into the roster
+  (F600000 + n × 1000 … + 999). A member adds variables only inside its block (none yet → "sync with the owner
+  once"; full → "ask the owner"). Two devices can no longer give one Field ID to two different variables.
+- **Research ID ranges:** patients created on a member get `<centre>-M<n>-0001…` (owner: `<centre>-0001…`);
+  duplicate study codes already present are listed on the 协作 page.
+- **Same PDF on two devices:** the canonical document is the one with the smaller id on every device (b6 kept the
+  first one seen, which could differ between devices).
+- **Nearby:** a refused package is answered with a reject message (no silent stall); discovery tags are computed per
+  key epoch, so devices on the old and the new key still find each other during a rotation.
+- **Key records** list removed devices; a device that missed the removal still refuses them.
+- **Conflicts** whose two sides became equal through later packages close themselves.
+- **Late joiners:** with an invite made before a rotation, the owner re-wraps the current key for them.
+- **Saved cohort queries** (`cohortQuery`) are synced like other project rows; centre mappings stay local with each
+  centre import.
+- Verified by MultiDeviceSimulationTests (3–5 simulated devices, files + loopback nearby channel) on Linux; a CI job
+  (`ios-nearby`, informational) runs the in-app nearby self-test between two simulators.
+
 ## Known limits
-- Viewer devices are read-only for sync, but the UI does not yet disable editing on them (banner only).
-- Two devices creating new variables independently can pick the same Field ID → listed as a conflict
-  ("same Field ID"); add variables on one device (the owner) to avoid it. New patients created on two devices get
-  their own study codes per device — coordinate numbering (e.g. per-member ranges).
+- (b7: viewer editing is now locked; Field IDs and study codes come from per-member ranges.)
 - A file package relays only the sender's own changes; with three or more members exchanging only files, send a
   full package now and then (nearby sync relays everything).
 - Packages are built in memory (large PDF sets → large packages); no compression.
