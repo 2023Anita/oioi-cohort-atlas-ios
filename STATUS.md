@@ -2,8 +2,9 @@
 
 **b5 = P1 (field dictionary editor, template library, variable catalog pages / Codebook, synonym table) — commit 4fa8e63,
 CI run 49061591453 green (core-linux 122 tests / 1 skipped, strings, ios build + 6 hosted tests + iPad, ios-medgemma).
-Tag ios-v1.0.0-b5 → ios-testflight.yml run 49062708540 (run number 5 = build 1.0.0 (5)); TestFlight state: see the b5
-section.** b4 = TestFlight 1.0.0 (4) VALID, IN_BETA_TESTING in group "Internal" (tester 524607986@qq.com), tag
+Tag ios-v1.0.0-b5 → ios-testflight.yml run 49062708540 → **TestFlight 1.0.0 (5) VALID, IN_BETA_TESTING in group
+"Internal" (tester 524607986@qq.com), uploaded 2026-12-13 12:07 CST** (status run 49065134823). main is now 32b7206
+(model-JSON hardening + STATUS, CI 49063279459 green, core 124) — not in b5, next tag ios-v1.0.0-b6.** b4 = TestFlight 1.0.0 (4) VALID, IN_BETA_TESTING in group "Internal" (tester 524607986@qq.com), tag
 ios-v1.0.0-b4 on d2c6358. Public repo https://github.com/2023Anita/oioi-cohort-atlas-ios. No App Review submission,
 no external testing, no release.
 
