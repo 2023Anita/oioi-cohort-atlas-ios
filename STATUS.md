@@ -3,6 +3,37 @@
 **b8 = polish + extractor generalisation + guide video (branch polish-b8).** See "b8" below. Internal TestFlight only;
 no App Review, no external testing, no release.
 
+## b11 (2026-12-14, branch b11-flow from b10-onboarding — not merged, not tagged, no TestFlight)
+
+Principle unchanged: nothing reduced (field dictionary, human review, audit trail, version freeze, de-identification);
+guidance and shortcuts only move focus or open pages — nothing is confirmed by itself.
+- **Sidebar in work order**: 概览, then 收集（患者、文档）· 整理（核对、缺失、质控、评测）· 分析（队列检索、变量目录）·
+  发布（版本、导出、协作）, then 设置 (also still the gear button). All 12 sections kept, same identifiers
+  (`section.*`); group headers `sidebar.group.*`. 评测 sits in 整理 (it checks extraction quality); 协作 keeps its name
+  (it holds the department space and the multi-centre tables). Order lives in Core (`WorkflowLayout`, tested).
+- **下一步 board** on the overview (above the 上手清单, which stays): values waiting for review (labs + events + field
+  values + observations), the variable with the most unexplained gaps, last export (and whether data changed since,
+  from the audit trail); each with a button to its page; items that need work come first. The old 最值得补 card is
+  folded into it; the 7-step workflow card stays.
+- **Review**: after 确认 / 不采用 / 修改 / 标记缺失 the focus moves to the next waiting item (`ReviewNavigator`) and
+  scrolls to it; when the document is done a "下一份文档" button offers the next one (not opened by itself).
+  Swipe right = 确认, swipe left = 修改 (labs) or 不采用 (events, observations). iPad hardware keyboard: Return
+  confirms the focused (or first waiting) item, E edits a lab, ↓ moves on. Every decision shows an undo bar for 10 s;
+  撤销 writes the row back exactly as before (pending, no reviewer) — `undoReview`, audited as `update`/`undo`, the
+  decision's own entry stays. 全部确认高置信度 is one undo for the batch.
+- **Deletes**: still confirmed first; then hidden at once and carried out after 10 s (or when the app goes to the
+  background). The confirmation is audited (`delete`, "confirmed; undo window 10 s"), an undo too (`update`/`undo`,
+  "delete undone"). Covers projects, documents, fields, saved cohort queries, export recipes, stored templates,
+  admissions, ward stays, observations, centre tables. Model files in Settings delete at once (not study data).
+- **Global search** in the sidebar: research ID, variable (key, every language label, Field ID), document name;
+  width/case/hyphen-insensitive (`GlobalSearch`); a hit opens its section and the item.
+- **Terminology**: docs/TERMINOLOGY.md (5 languages); `build_strings.py --check` fails when paired keys
+  (`SAME_TERM`) differ. New text wraps (fixedSize / ViewThatFits) instead of truncating at large sizes.
+- Small fix carried in: project-settings template section header reads 起点模板 (`projectSettings.template.header`).
+- Core: `Onboarding/Workflow.swift`, `CohortStore/B11Store.swift` (+ `RepositoryError.reviewItemNotFound`); tests
+  B11WorkflowTests (5), B11UndoStoreTests (4) — Linux `swift test` 192 tests, 0 failures. UI: B11UITests (grouped
+  sidebar, 下一步 board, review + undo, global search; iPhone + iPad), fixture `-CA_UITEST_FIXTURE b11`.
+
 ## b10 (2026-12-14, branch b10-onboarding from b9-project-settings — not merged, not tagged, no TestFlight)
 
 Principle: nothing reduced (field dictionary, human review, audit trail, version freeze, de-identification all

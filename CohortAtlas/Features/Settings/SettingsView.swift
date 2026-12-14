@@ -126,7 +126,7 @@ struct SettingsView: View {
                 Text(L("model.useNote")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                 Button(L("model.setup.termsAgain")) { showingSetup = true }.font(Theme.caption)
                 Button(L("model.delete"), role: .destructive) {
-                    pendingDelete = PendingDelete(title: L("model.delete"), message: L("confirm.deleteModel.message"), button: L("model.delete")) { models.delete() }
+                    pendingDelete = PendingDelete(title: L("model.delete"), message: L("confirm.deleteModel.message"), button: L("model.delete"), undoable: false) { models.delete() }
                 }
             }
         } header: {

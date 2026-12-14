@@ -42,13 +42,15 @@ struct OverviewView: View {
                 .buttonStyle(.primary)
                 .editAction()
                 .accessibilityIdentifier("overview.addRecords")
+                // b11: what to do next, each with a button to its page; the 上手清单 stays below it.
+                NextStepBoardView()
                 OnboardingCard()
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Theme.gap)], spacing: Theme.gap) {
                     StatTile(label: L("overview.patients"), value: "\(s?.patients.count ?? 0)")
                     StatTile(label: L("overview.fields"), value: "\(s?.fields.count ?? 0)")
                     StatTile(label: L("overview.completeness"), value: "\(Int((model.completeness * 100).rounded()))%",
                              caption: L("overview.completeness.caption"))
-                    StatTile(label: L("overview.toReview"), value: "\(model.pendingLabs.count + model.pendingEvents.count)",
+                    StatTile(label: L("overview.toReview"), value: "\(model.pendingReviewCount)",
                              tint: model.pendingLabs.isEmpty ? Theme.textPrimary : Theme.caution)
                     StatTile(label: L("overview.documents"), value: "\(s?.documents.count ?? 0)")
                     StatTile(label: L("overview.version"), value: s?.versions.first?.label ?? "—",
@@ -72,16 +74,6 @@ struct OverviewView: View {
                     step(7, L("workflow.export"), done: false) { model.section = .export }
                 }
                 .card()
-
-                if let top = model.missingStats.first, top.unexplained > 0 {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Overline(text: L("overview.nextBest"))
-                        Text(LF("overview.nextBest.text", model.field(top.fieldKey)?.displayLabel ?? top.label, top.unexplained, top.fillable))
-                            .font(Theme.body).foregroundStyle(Theme.textPrimary)
-                        Button(L("overview.openMissing")) { model.section = .missing }.buttonStyle(.secondary)
-                    }
-                    .card()
-                }
 
                 ResearchNotice(compact: true)
             }

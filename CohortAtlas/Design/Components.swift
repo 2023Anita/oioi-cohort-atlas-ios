@@ -308,24 +308,47 @@ func groupFields(_ fields: [FieldDefinition]) -> [FieldGroup] {
 // MARK: b8 — confirmation before anything that deletes data
 
 /// A pending destructive action: what is deleted (title), what it means (message), and the action itself.
+/// b11: after the yes, the action waits 10 s behind an undo bar (AppModel.scheduleDelete). `entityId` hides the
+/// item meanwhile and, with `entity`, names it in the audit trail; `afterConfirm` runs at once (close a sheet,
+/// change the selection); `onUndo` runs when the person undoes. `undoable: false` runs the action at once (model
+/// files in Settings: not study data, downloaded again on demand).
 struct PendingDelete: Identifiable {
     let id = UUID()
     let title: String
     var message: String? = nil      // nil = L("confirm.delete.message")
     var button: String? = nil       // nil = L("common.delete")
+    var entity: String = ""
+    var entityId: String? = nil
+    var label: String = ""
+    /// Audit project when it is not the selected one.
+    var auditProjectId: String? = nil
+    var undoable = true
+    var afterConfirm: (() -> Void)? = nil
+    var onUndo: (() -> Void)? = nil
     let action: () -> Void
 }
 
-extension View {
-    /// Asks before running a PendingDelete (sheet on iPhone, popover-style dialog on iPad).
-    func confirmDelete(_ pending: Binding<PendingDelete?>) -> some View {
-        confirmationDialog(pending.wrappedValue?.title ?? "", isPresented: Binding(get: { pending.wrappedValue != nil },
-                                                                                  set: { if !$0 { pending.wrappedValue = nil } }),
-                           titleVisibility: .visible, presenting: pending.wrappedValue) { p in
-            Button(p.button ?? L("common.delete"), role: .destructive) { p.action(); pending.wrappedValue = nil }
-            Button(L("common.cancel"), role: .cancel) { pending.wrappedValue = nil }
+/// Asks before running a PendingDelete (sheet on iPhone, popover-style dialog on iPad), then hands it to the undo
+/// window.
+struct ConfirmDeleteModifier: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Binding var pending: PendingDelete?
+    func body(content: Content) -> some View {
+        content.confirmationDialog(pending?.title ?? "", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+                                   titleVisibility: .visible, presenting: pending) { p in
+            Button(p.button ?? L("common.delete"), role: .destructive) {
+                pending = nil
+                if p.undoable { model.scheduleDelete(p) } else { p.action() }
+            }
+            Button(L("common.cancel"), role: .cancel) { pending = nil }
         } message: { p in
             Text(p.message ?? L("confirm.delete.message"))
         }
+    }
+}
+
+extension View {
+    func confirmDelete(_ pending: Binding<PendingDelete?>) -> some View {
+        modifier(ConfirmDeleteModifier(pending: pending))
     }
 }

@@ -78,6 +78,8 @@ public enum RepositoryError: Error, Equatable {
     case dateShiftLocked
     /// b9: a project title cannot be empty.
     case emptyProjectName
+    /// b11: the reviewed row to undo is gone (deleted or replaced by a re-extraction).
+    case reviewItemNotFound
 }
 
 /// Counts after placing facts in admissions and ward stays.

@@ -94,7 +94,8 @@ struct PatientStaySections: View {
                 }
                 .editAction()
                 Button(L("common.delete"), role: .destructive) {
-                    pendingDelete = PendingDelete(title: L("confirm.deleteEncounter.title"), message: L("confirm.deleteEncounter.message")) {
+                    pendingDelete = PendingDelete(title: L("confirm.deleteEncounter.title"), message: L("confirm.deleteEncounter.message"),
+                                                  entity: "encounter", entityId: node.encounter.id) {
                         model.perform({ try $0.deleteEncounter(id: node.encounter.id, actor: model.reviewer) })
                     }
                 }
@@ -111,7 +112,7 @@ struct PatientStaySections: View {
                         .contextMenu {
                             Button(L("stays.edit")) { editingTransfer = s.transfer }.editAction()
                             Button(L("common.delete"), role: .destructive) {
-                                pendingDelete = PendingDelete(title: L("confirm.deleteTransfer.title")) {
+                                pendingDelete = PendingDelete(title: L("confirm.deleteTransfer.title"), entity: "transfer", entityId: s.transfer.id) {
                                     model.perform({ try $0.deleteTransfer(id: s.transfer.id, actor: model.reviewer) })
                                 }
                             }
@@ -327,9 +328,9 @@ struct TransferEditor: View {
                 if !isNew {
                     Section {
                         Button(L("common.delete"), role: .destructive) {
-                            pendingDelete = PendingDelete(title: L("confirm.deleteTransfer.title")) {
+                            pendingDelete = PendingDelete(title: L("confirm.deleteTransfer.title"), entity: "transfer", entityId: transfer.id,
+                                                          afterConfirm: { dismiss() }) {
                                 model.perform({ try $0.deleteTransfer(id: transfer.id, actor: model.reviewer) }, toast: L("stays.deleted"))
-                                dismiss()
                             }
                         }
                     }
@@ -542,9 +543,9 @@ struct ObservationEditor: View {
                             }
                         }
                         Button(L("common.delete"), role: .destructive) {
-                            pendingDelete = PendingDelete(title: L("confirm.deleteObservation.title")) {
+                            pendingDelete = PendingDelete(title: L("confirm.deleteObservation.title"), entity: "observation", entityId: observation.id,
+                                                          afterConfirm: { dismiss() }) {
                                 model.perform({ try $0.deleteObservation(id: observation.id, actor: model.reviewer) })
-                                dismiss()
                             }
                         }
                     }

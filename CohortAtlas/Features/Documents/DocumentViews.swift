@@ -27,7 +27,7 @@ struct DocumentListView: View {
     enum PendingAction { case files, scan }
 
     var body: some View {
-        let docs = model.snapshot?.documents ?? []
+        let docs = (model.snapshot?.documents ?? []).filter { !model.isPendingDelete($0.id) }
         List(selection: Binding<String?>(get: { if case .document(let id) = detail { id } else { nil } }, set: { detail = $0.map(DetailSelection.document) })) {
             if model.readOnly { ReadOnlyBanner() }
             // b10: files waiting for a patient (待归档), assigned in one go.
@@ -81,7 +81,8 @@ struct DocumentListView: View {
                     Button(L("documents.setClinicalDate"), systemImage: "calendar") { datingDocument = d }.editAction()
                     Button(L("documents.delete"), systemImage: "trash", role: .destructive) {
                         pendingDelete = PendingDelete(title: LF("confirm.deleteDocument.title", d.fileName),
-                                                      message: L("confirm.deleteDocument.message"), button: L("documents.delete")) {
+                                                      message: L("confirm.deleteDocument.message"), button: L("documents.delete"),
+                                                      entity: "document", entityId: d.id, label: d.fileName) {
                             // b7: delete the row first; the file goes only when the store accepted it (read-only devices keep both).
                             guard (try? model.repository?.access(projectId: d.projectId).readOnly) != true else { return }
                             model.perform({ try $0.deleteDocument(id: d.id) })

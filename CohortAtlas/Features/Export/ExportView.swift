@@ -32,7 +32,7 @@ struct ExportView: View {
         Form {
             if !recipes.isEmpty {
                 Section(L("export.recipes")) {
-                    ForEach(recipes) { r in
+                    ForEach(recipes.filter { !model.isPendingDelete($0.id) }) { r in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(r.name).font(Theme.body)
@@ -42,7 +42,8 @@ struct ExportView: View {
                             Button(L("export.rerun")) { load(r); run() }.buttonStyle(.secondary)
                         }
                         .swipeActions { Button(L("common.delete"), role: .destructive) {
-                            pendingDelete = PendingDelete(title: LF("confirm.deleteRecipe.title", r.name), message: L("confirm.deleteRecipe.message")) {
+                            pendingDelete = PendingDelete(title: LF("confirm.deleteRecipe.title", r.name), message: L("confirm.deleteRecipe.message"),
+                                                          entity: "exportRecipe", entityId: r.id, label: r.name) {
                                 try? model.repository?.deleteRecipe(id: r.id); loadRecipes()
                             }
                         } }

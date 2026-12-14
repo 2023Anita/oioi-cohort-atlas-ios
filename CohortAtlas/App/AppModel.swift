@@ -72,6 +72,12 @@ final class AppModel {
     }
     var checklistRevision = 0
     var errorMessage: String?
+    /// b11: the undo bar (review decision or confirmed delete), items hidden while their delete waits, the item the
+    /// global search opens once its section is shown, and the last export for the 下一步 board.
+    var undoOffer: UndoOffer?
+    var pendingDeleteIds: Set<String> = []
+    var pendingDetail: DetailSelection?
+    var lastExport: (at: Date, changedSince: Bool)?
 
     /// Who reviews (stored locally; written into the audit log). Defaults to the device owner placeholder.
     var reviewer: String {
@@ -222,6 +228,7 @@ final class AppModel {
             snapshot = s
             access = (try? repo.access(projectId: id)) ?? .local
             labDictionary = (try? repo.labDictionary()) ?? .builtIn
+            lastExport = try? repo.lastExport(projectId: id)
             let unextracted = Set(s.documents.filter { $0.extractedAt == nil }.compactMap(\.patientId))
             var factHints: [String: Set<String>] = [:]
             for f in s.fields { if let item = f.labItemId { factHints[f.key] = Set(s.labs.filter { $0.itemId == item }.map(\.patientId)) } }
@@ -253,15 +260,21 @@ final class AppModel {
     // MARK: convenience lookups
 
     func patient(_ id: String) -> Patient? { snapshot?.patients.first { $0.id == id } }
-    func field(_ key: String) -> FieldDefinition? { snapshot?.fields.first { $0.key == key } }
-    func document(_ id: String?) -> Document? { id.flatMap { i in snapshot?.documents.first { $0.id == i } } }
+    /// b11: a field or document whose delete is waiting in the undo window is treated as gone.
+    func field(_ key: String) -> FieldDefinition? { snapshot?.fields.first { $0.key == key && !pendingDeleteIds.contains($0.id) } }
+    func document(_ id: String?) -> Document? { id.flatMap { i in snapshot?.documents.first { $0.id == i && !pendingDeleteIds.contains($0.id) } } }
+    /// Projects shown in the list (one being deleted is hidden during its undo window).
+    var visibleProjects: [Project] { projects.filter { !pendingDeleteIds.contains($0.id) } }
     func values(patientId: String) -> [FieldValue] { snapshot?.values.filter { $0.patientId == patientId } ?? [] }
 
     /// Admissions → ward stays → facts for one patient, from the loaded snapshot.
     func timeline(patientId: String) -> PatientTimeline? {
         guard let s = snapshot else { return nil }
-        return PatientTimeline.build(patientId: patientId, encounters: s.encounters, transfers: s.transfers, labs: s.labs,
-                                     events: s.events, documents: s.documents, observations: s.observations)
+        let hidden = pendingDeleteIds
+        return PatientTimeline.build(patientId: patientId, encounters: s.encounters.filter { !hidden.contains($0.id) },
+                                     transfers: s.transfers.filter { !hidden.contains($0.id) }, labs: s.labs,
+                                     events: s.events, documents: s.documents.filter { !hidden.contains($0.id) },
+                                     observations: s.observations.filter { !hidden.contains($0.id) })
     }
 
     /// App version recorded on frozen versions and exports.

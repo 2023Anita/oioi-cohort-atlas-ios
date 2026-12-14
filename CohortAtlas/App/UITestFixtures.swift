@@ -51,6 +51,7 @@ extension AppModel {
     func installUITestFixture(_ name: String) {
         if name == "b9" { installB9Fixture(); return }
         if name == "b10" { installB10Fixture(); return }
+        if name == "b11" { installB11Fixture(); return }
         guard let repo = repository, let owner = try? Self.makeSyntheticOwner(name: name) else { return }
         do {
             let inv = try owner.repo.makeInvite(spaceId: owner.space.id, role: name == "viewer" ? .viewer : .editor, validDays: 1, maxUses: 1, me: owner.me)
