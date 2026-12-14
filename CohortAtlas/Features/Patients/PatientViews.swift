@@ -10,6 +10,8 @@ struct PatientListView: View {
     @Binding var detail: DetailSelection?
     @State private var query = ""
     @State private var adding = false
+    /// b12: ID typed when creating a patient on an identity-admin device (only its fingerprint is kept).
+    @State private var typedId = ""
 
     var body: some View {
         let s = model.snapshot
@@ -60,10 +62,15 @@ struct PatientListView: View {
             }
         }
         .alert(L("patients.add"), isPresented: $adding) {
+            if model.isIdentityAdmin {
+                TextField(L("identity.typedId.placeholder"), text: $typedId)
+                    .keyboardType(.asciiCapable).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                    .accessibilityIdentifier("patients.add.nationalId")
+            }
             Button(L("common.create")) { addPatient() }
-            Button(L("common.cancel"), role: .cancel) {}
+            Button(L("common.cancel"), role: .cancel) { typedId = "" }
         } message: {
-            Text(L("patients.add.message"))
+            Text(model.isIdentityAdmin ? L("patients.add.message") + "\n" + L("identity.typedId.message") : L("patients.add.message"))
         }
     }
 
@@ -76,6 +83,20 @@ struct PatientListView: View {
 
     private func addPatient() {
         guard let s = model.snapshot else { return }
+        // b12: identity-admin device — the typed ID (optional) is checked (GB 11643) and stored only as a fingerprint.
+        if let linker = model.linker, linker.isActive {
+            let raw = typedId
+            typedId = ""
+            do {
+                let p = try linker.createPatient(typedNationalId: raw, actor: model.reviewer)
+                model.identityRevision += 1
+                model.reload(); model.reloadProjects()
+                detail = .patient(p.id)
+            } catch {
+                model.errorMessage = IdentityText.error(error)
+            }
+            return
+        }
         let prefix = s.project.centerCode.isEmpty ? "P" : s.project.centerCode
         // b7: in a department space each member numbers inside its own block (A01-M2-0001), so codes never collide.
         let code = (try? model.repository?.nextStudyCode(projectId: s.project.id)) ?? Deidentifier.studyCode(prefix: prefix, index: s.patients.count + 1)
@@ -106,7 +127,10 @@ struct PatientDetailView: View {
                         Label(L("chrono.open"), systemImage: "calendar.day.timeline.left")
                     }
                     .accessibilityIdentifier("patient.chronology")
+                    // b12: 身份对照 status (never a value).
+                    PatientIdentityStatusRow(patient: p)
                 }
+                PatientAdmissionsToConfirmSection(patient: p)
                 ForEach(groupFields(s.fields)) { g in
                     let group = g.name, fields = g.fields
                     Section(group.isEmpty ? L("fields.ungrouped") : group) {

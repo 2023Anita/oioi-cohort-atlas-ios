@@ -263,6 +263,14 @@ public struct IdentityLinker: Sendable {
 }
 
 extension CohortRepository {
+    /// 销毁对照表 is recorded in the project's audit log (no value; the table itself is gone).
+    public func logIdentityTableDestroyed(projectId: String, actor: String) throws {
+        try writer.write { db in
+            try AuditEntry(projectId: projectId, actor: actor, action: .delete, entity: "identityTable", entityId: projectId,
+                           note: "identity table destroyed · 销毁身份对照表").insert(db)
+        }
+    }
+
     /// Patients deleted from the research database lose their identity row (called by the app after a delete).
     public func patientIds(projectId: String) throws -> Set<String> {
         try writer.read { Set(try String.fetchAll($0, sql: "SELECT id FROM patient WHERE projectId = ?", arguments: [projectId])) }

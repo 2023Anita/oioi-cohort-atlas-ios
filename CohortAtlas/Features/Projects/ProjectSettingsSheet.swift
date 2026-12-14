@@ -61,6 +61,7 @@ struct ProjectSettingsSheet: View {
     private var chosen: TemplateOption? { chosenId.flatMap { id in options.first { $0.id == id } } }
     private func toAdd(_ o: TemplateOption) -> Int { ProjectAdjust.missingFields(of: o.template, in: fields).count }
     private var nameValid: Bool { ProjectAdjust.normalizedName(name) != nil }
+    private var identityOn: Bool { _ = model.identityRevision; return IdentityVaults.store.exists(projectId: projectId) }
 
     var body: some View {
         NavigationStack {
@@ -133,6 +134,21 @@ struct ProjectSettingsSheet: View {
                     Text(L("project.dateShift"))
                 } footer: {
                     Text(locked ? L("projectSettings.dateShift.locked") : L("dateShift.\(policy.rawValue).footer")).font(Theme.caption)
+                }
+
+                // b12: 身份对照表 (same-patient linkage across admissions) — its own screen.
+                Section {
+                    NavigationLink { IdentityLinkageView(projectId: projectId) } label: {
+                        HStack {
+                            Label(L("identity.title"), systemImage: "person.text.rectangle")
+                            Spacer()
+                            Text(identityOn ? L("identity.state.on") : L("identity.state.off"))
+                                .font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                        }
+                    }
+                    .accessibilityIdentifier("projectSettings.identity")
+                } footer: {
+                    Text(L("identity.settings.footer")).font(Theme.caption)
                 }
 
                 if let error {

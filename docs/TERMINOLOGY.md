@@ -32,3 +32,17 @@ Generated from `tools/strings_table.py` (zh-Hant from `strings_zh_hant.json`). T
 | 设置 / settings | `settings.title` | 设置 | Settings | 設定 | Einstellungen | 設定 |
 
 Sidebar order (b11): 概览 → 收集（患者、文档）→ 整理（核对、缺失、质控、评测）→ 分析（队列检索、变量目录）→ 发布（版本、导出、协作）→ 设置。
+
+b12 (身份对照表):
+
+| 概念 | key | zh-Hans | en | ja | de | zh-Hant |
+|---|---|---|---|---|---|---|
+| 身份对照表 / identity link table | `identity.title` | 身份对照表 | Identity link table | 本人照合表 | Identitätsabgleich | 身份對照表 |
+| 身份对照（患者页） | `identity.status.title` | 身份对照 | Identity link | 本人照合 | Identitätsabgleich | 身份對照 |
+| 身份管理员 / identity admin | `identity.section.admins` | 身份管理员 | Identity admins | 本人照合の管理者 | Identitätsverwalter | 身份管理員 |
+| 恢复码 / recovery code | `identity.section.recovery` | 恢复码 | Recovery code | 復元コード | Wiederherstellungscode | 恢復碼 |
+| 待确认的住院 | `identity.admission.header` | 待确认的住院 | Admissions to confirm | 確認待ちの入院 | Zu bestätigende Aufnahmen | 待確認的住院 |
+| 新建患者 | `identity.newPatient` | 新建患者 | New patient | 新しい患者 | Neuer Patient | 新建患者 |
+| 销毁对照表 | `identity.destroy.button` | 销毁对照表 | Destroy the table | 照合表を破棄 | Tabelle vernichten | 銷燬對照表 |
+
+“指纹 / fingerprint” = keyed HMAC of an identity value; the UI never shows a fingerprint or an identity value. 待归档 keeps its b10 words (Inbox · 未振り分け · Eingang).

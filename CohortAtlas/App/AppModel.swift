@@ -116,6 +116,8 @@ final class AppModel {
     }
     /// Bumped after any sync change so space screens reload.
     var syncRevision = 0
+    /// b12: bumped after any change of the identity table (screens that show 已登记 / suggestions reload).
+    var identityRevision = 0
     /// Invite code opened from a QR / link (oioicohortatlas://join?c=…), shown in the join sheet.
     var pendingInviteCode: String?
     /// b7: summary of the last package imported (AirDrop / Files / opened document), shown on the 协作 page.
@@ -191,6 +193,8 @@ final class AppModel {
             syncRevision += 1
             toast = s.alreadyImported ? L("sync.import.already") : LF("sync.import.done", s.authorName, s.changed, s.files, s.conflicts)
             lastImport = s
+            // b12: on an identity-admin device, records members uploaded are linked as soon as they arrive.
+            if !s.alreadyImported, s.projectId == selectedProjectId, isIdentityAdmin { LinkageService.resolveInbox(model: self) }
             return s
         } catch {
             errorMessage = SyncText.error(error)

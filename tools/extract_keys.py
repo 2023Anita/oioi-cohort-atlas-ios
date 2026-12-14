@@ -9,6 +9,7 @@ PAT = re.compile(r'\bLF?\(\s*"([a-zA-Z0-9_.]+)"')
 
 ENUMS = {
     "group": ["collect", "organize", "analyze", "publish"],
+    "identity.basis": ["nationalId", "medicalRecordNumber", "admissionNumber", "nameSexBirth"],
     "search.kind": ["patient", "variable", "document"],
     "checklist.step": ["project", "patient", "document", "extraction", "review", "export"],
     "tip": ["overview", "patients", "fields", "missing", "documents", "review", "qc", "cohort", "versions", "export", "evaluation", "sharing"],

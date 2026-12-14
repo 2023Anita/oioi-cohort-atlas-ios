@@ -14,6 +14,9 @@ struct ImportedDocument: Sendable {
     var document: Document
     var pages: [PageText]
     var redactions: Int
+    /// b12: the lines before de-identification, in memory only, for the identity fingerprints of an identity-admin
+    /// device (IdentityLinker.probe). The importer drops them right after; they are never stored.
+    var rawLines: [String] = []
 }
 
 enum DocumentPipelineError: LocalizedError {
@@ -73,13 +76,13 @@ enum DocumentPipeline {
         let dest = dir.appendingPathComponent("\(id).pdf")
         try pdfData.write(to: dest, options: [.atomic, .completeFileProtection])
         StorageLocation.protect(dest)
-        let (pages, redactions) = try readPages(pdfURL: dest)
+        let (pages, redactions, raw) = try readPagesKeepingRaw(pdfURL: dest)
         let text = pages.map(\.text).joined(separator: "\n\n")
         let source: TextSource = pages.allSatisfy { $0.source == .pdfText } ? .pdfText : pages.allSatisfy { $0.source == .ocr } ? .ocr : .mixed
         let doc = Document(id: id, projectId: projectId, patientId: patientId, fileName: fileName, storedPath: "Files/\(id).pdf",
                            kind: RuleEngine.detectKind(text), pageCount: pages.count, sha256: SHA256.hex(pdfData),
                            ocrText: text, textSource: source)
-        return ImportedDocument(document: doc, pages: pages, redactions: redactions)
+        return ImportedDocument(document: doc, pages: pages, redactions: redactions, rawLines: raw)
     }
 
     static func fileURL(_ doc: Document) -> URL? {
@@ -89,6 +92,13 @@ enum DocumentPipeline {
 
     /// Text of every page: text layer with line boxes, OCR where the layer is missing. Lines are scrubbed.
     static func readPages(pdfURL: URL) throws -> ([PageText], Int) {
+        let (pages, n, _) = try readPagesKeepingRaw(pdfURL: pdfURL)
+        return (pages, n)
+    }
+
+    /// b12: the same reading, plus the raw lines (memory only) for identity fingerprints on an identity-admin device.
+    static func readPagesKeepingRaw(pdfURL: URL) throws -> ([PageText], Int, [String]) {
+        var raw: [String] = []
         guard let pdf = PDFDocument(url: pdfURL), pdf.pageCount > 0 else { throw DocumentPipelineError.unreadable }
         var pages: [PageText] = []
         var redactions = 0
@@ -100,6 +110,7 @@ enum DocumentPipeline {
                 lines = try OCRService.recognize(image, page: i + 1)
                 source = .ocr
             }
+            raw.append(contentsOf: lines.map(\.text))
             lines = lines.map { l in
                 let (t, n) = Deidentifier.scrub(l.text)
                 redactions += n
@@ -107,7 +118,7 @@ enum DocumentPipeline {
             }
             pages.append(PageText(page: i + 1, lines: lines, source: source))
         }
-        return (pages, redactions)
+        return (pages, redactions, raw)
     }
 
     /// PDF text layer, line by line, with boxes normalised to the page (origin top-left).

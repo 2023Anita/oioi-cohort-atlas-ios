@@ -218,6 +218,8 @@ final class NearbySyncService {
         model.reloadProjects()
         model.reload()
         model.syncRevision += 1
+        // b12: an identity-admin device links the records that just arrived (the links go back on the next exchange).
+        if got > 0, model.isIdentityAdmin { LinkageService.resolveInbox(model: model) }
     }
 }
 

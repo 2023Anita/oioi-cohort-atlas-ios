@@ -38,6 +38,8 @@ struct ImportRunItem: Identifiable, Sendable {
     var assignedPatientId: String?
     var suggestion: PatientSuggester.Suggestion?
     var acceptSuggestion: Bool
+    /// b12: what the identity table decided on an identity-admin device (automatic / suggestion / inbox).
+    var identity: LinkDecision? = nil
 }
 
 /// State of one 添加病历 batch, shown in the sheet.
@@ -83,12 +85,22 @@ enum RecordImport {
                     do {
                         try model.repository?.addDocument(imported.document, actor: model.reviewer)
                         var suggestion: PatientSuggester.Suggestion? = nil
+                        var assigned = patientId
+                        var identity: LinkDecision? = nil
                         if patientId == nil {
-                            suggestion = PatientSuggester.suggest(fileName: src.fileName, text: imported.document.ocrText, patients: candidates)
+                            // b12: identity table first (identity-admin device only); the raw lines go no further.
+                            if let out = LinkageService.link(documentId: imported.document.id, rawLines: imported.rawLines, model: model) {
+                                identity = out.decision
+                                if out.linked { assigned = out.decision.patientId }
+                            }
+                            if identity == nil || identity?.kind == .inbox {
+                                suggestion = PatientSuggester.suggest(fileName: src.fileName, text: imported.document.ocrText, patients: candidates)
+                            }
                         }
+                        let accept = suggestion != nil || identity?.kind == .suggestion
                         model.importRun?.items.append(ImportRunItem(id: imported.document.id, fileName: src.fileName,
-                                                                    assignedPatientId: patientId, suggestion: suggestion,
-                                                                    acceptSuggestion: suggestion != nil))
+                                                                    assignedPatientId: assigned, suggestion: suggestion,
+                                                                    acceptSuggestion: accept, identity: identity))
                     } catch RepositoryError.duplicateDocument {
                         // Same content stored meanwhile (e.g. the same photo twice): drop the copy we just wrote.
                         if let url = DocumentPipeline.fileURL(imported.document) { try? FileManager.default.removeItem(at: url) }
@@ -108,10 +120,17 @@ enum RecordImport {
     static func finish(model: AppModel) {
         guard let run = model.importRun else { return }
         var byPatient: [String: [String]] = [:]
+        var assigned = Set(run.items.filter { $0.assignedPatientId != nil }.map(\.id))
         for item in run.items where item.assignedPatientId == nil && item.acceptSuggestion {
+            // b12: a confirmed identity suggestion also registers the record's fingerprints for that patient.
+            if let d = item.identity, d.kind == .suggestion, let pid = d.patientId, let linker = model.linker, linker.isActive {
+                model.perform({ _ in _ = try linker.confirm(documentId: item.id, patientId: pid, actor: model.reviewer) })
+                assigned.insert(item.id)
+                continue
+            }
             if let s = item.suggestion { byPatient[s.patientId, default: []].append(item.id) }
         }
-        var assigned = Set(run.items.filter { $0.assignedPatientId != nil }.map(\.id))
+        if run.items.contains(where: { $0.identity != nil }) { model.identityRevision += 1 }
         for (patient, ids) in byPatient {
             model.perform({ try $0.assignDocuments(ids: ids, patientId: patient, actor: model.reviewer) })
             assigned.formUnion(ids)
@@ -332,6 +351,24 @@ struct AddRecordsSheet: View {
         .accessibilityIdentifier("addRecords.progress")
     }
 
+    /// b12: "可能是 CS-0012（…）" with the switch that accepts it (a person decides; nothing is linked before 完成).
+    private func identitySuggestion(itemId: String, text: String, contradiction: Bool) -> some View {
+        let accepted = Binding<Bool>(
+            get: { model.importRun?.items.first { $0.id == itemId }?.acceptSuggestion ?? false },
+            set: { v in if let i = model.importRun?.items.firstIndex(where: { $0.id == itemId }) { model.importRun?.items[i].acceptSuggestion = v } })
+        return Toggle(isOn: accepted) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(text).font(Theme.caption).fixedSize(horizontal: false, vertical: true)
+                if contradiction {
+                    Text(L("identity.contradiction")).font(Theme.caption).foregroundStyle(Theme.caution)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .tint(Theme.accent)
+        .accessibilityIdentifier("addRecords.identity.suggestion")
+    }
+
     private func review(_ run: ImportRun) -> some View {
         List {
             Section {
@@ -344,7 +381,15 @@ struct AddRecordsSheet: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(item.fileName).font(Theme.body).lineLimit(2).truncationMode(.middle)
                             if let pid = item.assignedPatientId, let p = model.patient(pid) {
-                                Label(p.studyCode, systemImage: "person.fill").font(Theme.caption).foregroundStyle(Theme.success)
+                                if let d = item.identity, d.kind == .automatic {
+                                    Label(LF("identity.linked", p.studyCode, IdentityText.basis(d.basis)), systemImage: "person.badge.shield.checkmark")
+                                        .font(Theme.caption).foregroundStyle(Theme.success).fixedSize(horizontal: false, vertical: true)
+                                        .accessibilityIdentifier("addRecords.identity.linked")
+                                } else {
+                                    Label(p.studyCode, systemImage: "person.fill").font(Theme.caption).foregroundStyle(Theme.success)
+                                }
+                            } else if let d = item.identity, d.kind == .suggestion, let text = IdentityText.suggestion(d, model: model) {
+                                identitySuggestion(itemId: item.id, text: text, contradiction: d.contradiction)
                             } else if let s = item.suggestion {
                                 Toggle(isOn: Binding(get: { model.importRun?.items.first { $0.id == item.id }?.acceptSuggestion ?? false },
                                                      set: { v in if let i = model.importRun?.items.firstIndex(where: { $0.id == item.id }) { model.importRun?.items[i].acceptSuggestion = v } })) {
@@ -383,6 +428,9 @@ struct InboxSheet: View {
     @State private var selected: Set<String> = []
     @State private var choosing = false
     @State private var target: String?
+    /// b12: record whose identity suggestion a person wants to give to someone else (换人).
+    @State private var reassigning: String?
+    @State private var pending: [String: PendingLink] = [:]
 
     private var allSelected: Bool { !docs.isEmpty && selected.count == docs.count }
 
@@ -404,7 +452,9 @@ struct InboxSheet: View {
                                 Text(L("docKind.\(d.kind.rawValue)")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                                 Text(LF("documents.pages", d.pageCount)).font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary)
                             }
-                            if let s = suggestion(d) {
+                            if let link = pending[d.id] {
+                                identityRow(d, link)
+                            } else if let s = suggestion(d) {
                                 Label(LF("inbox.suggested", s.studyCode), systemImage: "lightbulb").font(Theme.caption).foregroundStyle(Theme.accent)
                             }
                         }
@@ -414,7 +464,14 @@ struct InboxSheet: View {
                         .listRowBackground(selected.contains(d.id) ? Theme.accentSoft : Theme.surface)
                     }
                 } footer: {
-                    Text(L("inbox.footer")).font(Theme.caption)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L("inbox.footer")).font(Theme.caption)
+                        if model.isIdentityAdmin {
+                            Text(L("identity.inbox.footer.admin")).font(Theme.caption)
+                        } else if model.access.shared {
+                            Text(L("identity.inbox.footer.member")).font(Theme.caption)
+                        }
+                    }
                 }
             }
             .environment(\.editMode, .constant(.active))
@@ -457,12 +514,19 @@ struct InboxSheet: View {
             .sheet(isPresented: $choosing) {
                 PatientPicker(selection: $target) {
                     choosing = false
-                    if let t = target { assign(Array(selected), to: t) }
+                    if let t = target {
+                        if let one = reassigning { assign([one], to: t) } else { assign(Array(selected), to: t) }
+                    }
+                    reassigning = nil
                 }
                 .appLanguage()
                 .presentationDetents([.medium, .large])
             }
-            .onAppear(perform: load)
+            .onAppear {
+                // b12: records synced from members are linked here first (identity-admin device only).
+                if model.isIdentityAdmin { LinkageService.resolveInbox(model: model) }
+                load()
+            }
         }
         // (No container identifier here: it replaced inbox.selectAll / inbox.applySuggestions / inbox.done.)
     }
@@ -471,12 +535,64 @@ struct InboxSheet: View {
         guard let pid = model.project?.id else { return }
         docs = (try? model.repository?.inboxDocuments(projectId: pid)) ?? []
         selected = selected.intersection(Set(docs.map(\.id)))
+        pending = model.isIdentityAdmin ? (model.linker?.pendingAll() ?? [:]) : [:]
     }
 
     private func assign(_ ids: [String], to patient: String) {
-        model.perform({ try $0.assignDocuments(ids: ids, patientId: patient, actor: model.reviewer) },
-                      toast: LF("inbox.assigned", ids.count))
+        // b12: on an identity-admin device a person's choice also registers each record's fingerprints.
+        if let linker = model.linker, linker.isActive {
+            model.perform({ _ in for id in ids { _ = try linker.confirm(documentId: id, patientId: patient, actor: model.reviewer) } },
+                          toast: LF("inbox.assigned", ids.count))
+            model.identityRevision += 1
+        } else {
+            model.perform({ try $0.assignDocuments(ids: ids, patientId: patient, actor: model.reviewer) },
+                          toast: LF("inbox.assigned", ids.count))
+        }
         target = nil
+        load()
+    }
+
+    /// b12: "可能是 CS-0012（姓名+性别+出生日期一致）" + 确认 / 换人 / 新建患者 (identity-admin device).
+    @ViewBuilder
+    private func identityRow(_ d: Document, _ link: PendingLink) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let text = IdentityText.suggestion(link.decision, model: model) {
+                Label(text, systemImage: link.decision.kind == .suggestion ? "person.crop.circle.badge.questionmark" : "person.2")
+                    .font(Theme.caption).foregroundStyle(Theme.accent).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("inbox.identity.hint")
+            } else {
+                Label(L("identity.noMatch"), systemImage: "person.crop.circle.badge.plus")
+                    .font(Theme.caption).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("inbox.identity.hint")
+            }
+            if link.decision.contradiction {
+                Text(L("identity.contradiction")).font(Theme.caption).foregroundStyle(Theme.caution).fixedSize(horizontal: false, vertical: true)
+            }
+            if link.probe.nationalIdUnreadable {
+                Text(L("identity.unreadableId")).font(Theme.caption).foregroundStyle(Theme.caution).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 14) {
+                if link.decision.kind == .suggestion, let pid = link.decision.patientId {
+                    Button(L("identity.confirm")) { assign([d.id], to: pid) }
+                        .accessibilityIdentifier("inbox.identity.confirm")
+                }
+                Button(L("identity.choose")) { reassigning = d.id; choosing = true }
+                    .accessibilityIdentifier("inbox.identity.choose")
+                Button(L("identity.newPatient")) { newPatient(d.id) }
+                    .accessibilityIdentifier("inbox.identity.new")
+            }
+            .font(Theme.caption.weight(.semibold))
+            .buttonStyle(.borderless)
+            .disabled(model.readOnly)
+        }
+    }
+
+    private func newPatient(_ documentId: String) {
+        guard let linker = model.linker, linker.isActive else { return }
+        var code = ""
+        model.perform({ _ in code = try linker.createPatient(forDocument: documentId, actor: model.reviewer).studyCode })
+        model.identityRevision += 1
+        if !code.isEmpty { model.toast = LF("identity.newPatient.done", code) }
         load()
     }
 

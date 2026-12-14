@@ -3,6 +3,60 @@
 **b8 = polish + extractor generalisation + guide video (branch polish-b8).** See "b8" below. Internal TestFlight only;
 no App Review, no external testing, no release.
 
+## b12 (2026-12-14, branch b12-linkage from b11-flow 27ebdb1 — not merged, not tagged, no TestFlight)
+
+同一患者多次住院自动归档 · 身份对照表, as agreed in the project's patient-linkage-proposal.md §11 (A 加强版).
+- **Identity table** (`CohortCore/Linkage`, `CohortStore/B12Store.swift`): one encrypted file per project
+  (`Application Support/CohortAtlas/Identity/<project>.idvault`, ChaCha20-Poly1305, AAD = project id, Data Protection
+  Complete, excluded from backup), separate from the research database, never synced, never exported. Each patient:
+  research ID ↔ fingerprints. Fingerprint = HMAC-SHA256 under a per-project (= per department space) key kept in the
+  Keychain (`…WhenUnlockedThisDeviceOnly`, not synchronisable). Kinds are domain-separated: `nid` national ID (GB 11643
+  check must pass, X upper-case; 15-digit legacy IDs never primary), `mrn` lifelong medical record number (project
+  setting, off by default), `aux` name (spaces / middle dots removed, traditional → simplified by a fixed OpenCC-derived
+  table, `HantHansTable.swift`) + sex + birth date, `adm` admission number (attached to its admission). No identity
+  value is stored anywhere.
+- **Matching** (`LinkageMatcher`): ID or MRN on exactly one patient and nothing contradicting → automatic (audit note
+  `identity-link auto (nationalId) · 通过身份指纹自动归档`, no value). ID hit but name/sex/birth date differ → suggestion
+  with a warning. Admission number or name + sex + birth date → suggestion only (可能是 CS-xxxx, a person confirms).
+  Patients with a different valid ID are excluded from name-based suggestions (namesakes). Several candidates or none →
+  待归档 (一键新建患者 registers the record's fingerprints). Placement: admission-number fingerprint → that admission;
+  else the record's admission day (shifted by the patient's offset) inside an admission; else 新建第 N 次住院 waits on
+  the patient page for confirmation. An admission that already carries another admission number never swallows a
+  later one.
+- **Flow**: 添加病历 reads the raw lines in memory (`DocumentPipeline.readPagesKeepingRaw`), fingerprints them on an
+  identity-admin device, then the text is scrubbed as before and the raw lines are dropped. Records that arrive by sync
+  (or before the table existed) are linked when the inbox opens or after a package / nearby import
+  (`LinkageService.resolveInbox`, reads the stored PDF again in memory). Master table import: `IdentityLinker.registerTable`
+  (ID / name / sex / birth / MRN / admission columns; identifier columns still dropped). New patient: optional typed ID
+  (fingerprint only; check digit and duplicates refused). Scrubber also removes 出生日期 / 证件号码 / 公民身份号码 /
+  患者ID / 登记号 labels and the given name of a name written with a space ("姓名：王 沐辰").
+- **Roles**: 身份管理员 = devices holding the table — the project owner (who turns it on) plus at most two designated
+  space members; a designated member gets the table by importing a recovery file + code on their device. Other members
+  only upload: their records wait in 待归档, are linked on an identity admin's device and the link (document → patient,
+  new patients, confirmed admissions) syncs back through the normal encrypted packages; fingerprints never do.
+- **Recovery / destroy**: recovery code = 26 Crockford base32 characters (130 bits, shown once) + recovery file sealed
+  under HKDF(code, random salt); both are needed. 销毁对照表 deletes file + key (audited), research database untouched.
+- **UI**: 待归档 row 可能是 CS-xxxx（依据）+ 确认 / 换人… / 新建患者, warnings for contradictions and unreadable IDs;
+  添加病历 result shows 已通过身份指纹自动归档到 …; patient page 身份对照 已登记 ✓ / 未登记 (tap to register an ID) /
+  仅身份管理员设备可见, and 待确认的住院; 项目设置 → 身份对照表 (switch, MRN switch, counts, 身份管理员, 恢复码,
+  从恢复文件导入, 销毁). Five languages (95 new keys), build_strings --check clean.
+- **Tests (Linux, synthetic only)**: B12LinkageTests (8: check digit incl. every single-digit misreading, normalisation,
+  extraction, keyed fingerprints, matcher decisions, admission placement, sealed vault + recovery + destroy, master
+  table) and B12LinkageStoreTests (2). Simulation: 60 synthetic patients, 2–3 admissions each, a new admission number
+  every time, 5 namesake pairs, 20 records with a one-digit OCR error in the ID, no-ID records, traditional characters
+  / spaces in names; half registered from a master table. 450 records → automatic 156 (34.7 %), **wrong automatic
+  links 0**, suggestions 259 (1 wrong suggestion, a namesake, caught by the reviewer), inbox 35; waiting for a person
+  65.3 %, of which 230 are correct admission-number suggestions (lab reports / discharge summaries without an ID).
+  All 150 admissions created by confirmation, 0 records in a wrong admission. Leak scan: every export shape × csv/xlsx/REDCap,
+  codebooks, variable catalog, frozen version, evaluation CSVs, audit log, second-centre table and every text cell of
+  the research database — 0 fingerprints, 0 identity values. Two-device test: member upload → owner links on sync →
+  member receives the link; neither database contains a fingerprint. Linux `swift test` 202 tests, 0 failures.
+  UI: B12UITests (iPhone + iPad; fixture `-CA_UITEST_FIXTURE b12`, screens opened with `-CA_B12_SCREEN`).
+- Known limits: several identity-admin devices each update their own copy (no admin-to-admin sync); recovery needs the
+  file and the code (a code alone cannot carry the table); department-space members still receive the original PDFs
+  (P2 design) — the table only keeps fingerprints out of sync; Swift strings cannot be zeroed, raw lines are dropped,
+  not wiped; name extraction needs a 姓名 label.
+
 ## b11 (2026-12-14, branch b11-flow from b10-onboarding — not merged, not tagged, no TestFlight)
 
 Principle unchanged: nothing reduced (field dictionary, human review, audit trail, version freeze, de-identification);

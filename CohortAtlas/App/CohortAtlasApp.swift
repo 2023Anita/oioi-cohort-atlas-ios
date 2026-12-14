@@ -10,7 +10,7 @@ struct CohortAtlasApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            AppRootSwitch()
                 .environment(model)
                 .environment(language)
                 .appLanguage()
