@@ -457,7 +457,7 @@ struct InboxSheet: View {
             }
             .onAppear(perform: load)
         }
-        .accessibilityIdentifier("inbox.sheet")
+        // (No container identifier here: it replaced inbox.selectAll / inbox.applySuggestions / inbox.done.)
     }
 
     private func load() {

@@ -45,6 +45,9 @@ struct OnboardingCard: View {
                 }
             }
             .card()
+            // .contain keeps the children's own identifiers (checklist.toggle, checklist.step.*); without it the
+            // container id replaced them all (run 49179122406, iPhone).
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("checklist.card")
         }
     }
@@ -119,6 +122,7 @@ struct ScreenGuideModifier: ViewModifier {
                     .padding(12)
                     .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .padding(.horizontal, 12).padding(.top, 6)
+                    .accessibilityElement(children: .contain)   // keep tip.ok reachable under the container id
                     .accessibilityIdentifier("tip.\(section.rawValue)")
                 }
             }
@@ -168,6 +172,7 @@ struct ScreenHelpSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("common.done")) { dismiss() }.accessibilityIdentifier("help.done") } }
         }
+        .accessibilityElement(children: .contain)   // keep help.done reachable under the container id
         .accessibilityIdentifier("help.sheet")
     }
 }

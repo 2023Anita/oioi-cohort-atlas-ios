@@ -8,7 +8,7 @@ import XCTest
 final class B10UITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
-    var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+    @MainActor var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     @MainActor
     func testWelcomePages() {
