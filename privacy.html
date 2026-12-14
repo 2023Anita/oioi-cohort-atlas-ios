@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OiOi Cohort Atlas · Privacy policy</title>
+<style>
+body{font:16px/1.65 -apple-system,system-ui,"PingFang SC","Hiragino Sans",sans-serif;max-width:760px;margin:40px auto;padding:0 20px;color:#1b1d21;background:#f7f5f0}
+h1{font-weight:650;font-size:1.6em;margin-bottom:.2em}h2{font-weight:600;font-size:1.2em;margin-top:1.8em}h3{font-weight:600;font-size:1.02em;margin-top:1.3em}
+.meta{color:#666;font-size:.92em}nav a{margin-right:12px}hr{border:0;border-top:1px solid #ddd;margin:2.5em 0}
+ul{padding-left:1.2em}li{margin:.25em 0}code{background:#ece9e2;padding:0 4px;border-radius:3px}
+</style>
+</head>
+<body>
+<h1>OiOi Cohort Atlas · 队列图谱 — Privacy policy</h1>
+<p class="meta">Version 1.0 · Last updated 14 December 2026 · Applies to the iOS / iPadOS app OiOi Cohort Atlas 1.0 and later.</p>
+<nav><a href="#en">English</a><a href="#zh-hans">简体中文</a><a href="#zh-hant">繁體中文</a><a href="#ja">日本語</a><a href="#de">Deutsch</a></nav>
+
+<section id="en">
+<h2>Summary</h2>
+<p><strong>The developer collects no data.</strong> OiOi Cohort Atlas has no account, no developer server, no analytics,
+no advertising and no tracking. Documents, extracted values, the research database, backups and exports are created
+and kept on your device. Nothing you import is sent to the developer or to any third party by the app.</p>
+
+<h2>What the app stores, and where</h2>
+<ul>
+<li><strong>Research database and documents</strong> are stored in the app's private storage on your device, protected
+by iOS Data Protection ("Complete" – unreadable while the device is locked) and excluded from iCloud and computer
+backups. The app asks you to set a device passcode before real records can be imported, because without a passcode
+iOS does not encrypt the files.</li>
+<li><strong>De-identification before storage.</strong> Recognised identifiers (for example names after a label, ID and
+phone numbers) are removed from extracted text before it is stored; patients appear under study codes, and dates can
+be shifted per patient. Stored files get neutral names (document type_date_number); the original file name is kept
+only in the identity table described below.</li>
+<li><strong>Identity table.</strong> To file several admissions of the same patient automatically, the app keeps a
+separate, encrypted identity table per project on the devices of identity administrators. It contains
+<strong>fingerprints only</strong> – keyed HMAC-SHA256 values of identifiers such as ID number, lifelong record number,
+or name – under a per-project key held in this device's Keychain. The identifiers themselves are not stored in the
+research database, and the table is never exported or sent in department packages. An administrator can create an
+encrypted recovery file protected by a recovery code.</li>
+<li><strong>App lock.</strong> You can require Face ID, Touch ID or the device passcode to open the app. Biometric
+checks are performed by iOS; the app never receives biometric data. A cover hides the screen in the app switcher.</li>
+<li><strong>Encrypted library backups.</strong> "Back up library" creates one <code>.cohortbackup</code> file encrypted
+with a recovery code that is shown to you once. You decide where the file goes (Files, a computer, AirDrop). The
+developer never receives backups or recovery codes.</li>
+</ul>
+
+<h2>Network use</h2>
+<ul>
+<li><strong>Optional model download.</strong> If you choose to use on-device AI extraction, the app downloads an
+open-weight model file (Google MedGemma 2 E4B, Health AI Developer Foundations terms) from a public ModelScope
+mirror (modelscope.cn). As an advanced fallback you may download it from Hugging Face with your own access token,
+which is stored only in this device's Keychain. These requests download a file; no record, value or personal data is
+sent. The model then runs entirely on the device. Like any web request, the download server sees your IP address;
+see the privacy policies of ModelScope and Hugging Face.</li>
+<li><strong>No other network requests.</strong> The app makes no analytics, crash-reporting or advertising calls.
+Links you tap (this policy, support, licence terms) open in your browser.</li>
+</ul>
+
+<h2>Sharing within a research team (department spaces)</h2>
+<p>If you create or join a department space, members exchange <strong>end-to-end encrypted packages</strong> directly
+between their own devices – through AirDrop, Files or other sharing you choose, or by nearby sync over Apple's
+Multipeer Connectivity (local Wi-Fi / Bluetooth, no internet, no server). Packages are encrypted with standard
+algorithms provided by Apple's CryptoKit; the developer has no key and no copy. Packages carry
+<strong>redacted copies of PDFs only</strong> (each page re-rendered with identifier lines covered, without a text
+layer); an original PDF stays on the device that imported it and is sent, sealed, only to the space owner. The identity
+table is never synced. Nearby sync runs only while the app is open and only between members of the same space.</p>
+
+<h2>Exports</h2>
+<p>Data leaves the app only when you export and share it yourself. Exports contain study codes, not names. You are
+responsible for sharing exports only as permitted by your institution's ethics approval and applicable law.</p>
+
+<h2>Deletion</h2>
+<p>Deleting a project removes its database rows, originals, cached redacted copies and identity table from this device;
+a deletion record (who, when, counts, archived audit log) remains so you can export a destruction certificate. Deleting
+the app removes all of its data from the device. Copies you exported or backed up elsewhere are under your control.</p>
+
+<h2>Children</h2>
+<p>The app is a professional research tool and is not directed at children.</p>
+
+<h2>Not a medical device</h2>
+<p>OiOi Cohort Atlas is a research-data organisation tool. It does not diagnose, treat, monitor or prevent any disease
+and gives no medical advice. Research use of real records requires your institution's ethics approval.</p>
+
+<h2>Changes and contact</h2>
+<p>If this policy changes, the new version will be posted on this page with a new date. Questions:
+Lixin Yin (developer) · <a href="mailto:ylx3020129@gmail.com">ylx3020129@gmail.com</a> ·
+<a href="support.html">Support page</a>.</p>
+</section>
+
+<hr>
+<section id="zh-hans" lang="zh-Hans">
+<h2>简体中文</h2>
+<p><strong>开发者不收集任何数据。</strong>本应用没有账号、没有开发者服务器、没有统计分析、没有广告、没有跟踪。导入的文档、抽取的数值、科研数据库、备份和导出都在您的设备上生成和保存，应用不会把任何内容发给开发者或第三方。</p>
+<h3>存储</h3>
+<ul>
+<li>数据库与原件保存在应用私有目录，受 iOS 数据保护（“完全保护”，锁屏时不可读），不进入 iCloud 和电脑备份。设备未设置锁屏密码时，不能导入真实病历（演示项目不受影响）。</li>
+<li>入库前去标识：识别到的姓名、身份证号、电话等从抽取文本中移除；患者以研究编号出现，日期可按患者平移。文件按“文档类型_日期_序号”命名，原文件名只保存在身份对照表中。</li>
+<li>身份对照表：为自动归档同一患者的多次住院，身份管理员的设备上按项目保存一份独立加密的对照表，<strong>只存指纹</strong>（身份证号、终身病案号、姓名等的 HMAC-SHA256 值，密钥保存在本机钥匙串）。对照表从不导出，也不随科室同步包发送。</li>
+<li>应用锁：可开启 Face ID / Touch ID / 设备密码解锁；生物识别由系统完成，应用不接触生物特征数据。切到后台时显示遮罩。</li>
+<li>加密整库备份：“备份整库”生成一个用恢复码加密的 .cohortbackup 文件，存放位置由您决定；开发者不会收到备份或恢复码。</li>
+</ul>
+<h3>联网</h3>
+<p>唯一的联网是您主动发起的可选模型下载：从公开的魔搭 ModelScope 镜像下载开源权重模型（Google MedGemma 2 E4B，遵循 HAI-DEF 条款）；高级选项可用您自己的 Hugging Face 令牌下载（令牌只存本机钥匙串）。下载过程不发送任何病历、数值或个人数据，模型完全在本机运行。无统计、崩溃上报或广告请求。</p>
+<h3>科室协作</h3>
+<p>科室空间成员之间通过隔空投送、文件或附近同步（Multipeer Connectivity，本地 Wi‑Fi/蓝牙，不经互联网和服务器）直接交换<strong>端到端加密</strong>的数据包（Apple CryptoKit 标准算法），开发者没有密钥也没有副本。同步包只带<strong>遮盖版 PDF</strong>；原件只留在导入设备，并仅以加密方式发给空间所有者。身份对照表从不同步。</p>
+<h3>导出与删除</h3>
+<p>数据只有在您自己导出并分享时才离开应用，导出只含研究编号。删除项目会删除本机上的数据库记录、原件、遮盖版缓存和身份对照表，并保留删除记录以便导出销毁证明。</p>
+<p>本应用是科研数据整理工具，不是医疗器械，不提供诊断或治疗建议。使用真实病历需经所在机构伦理批准。联系：殷利鑫 Lixin Yin · ylx3020129@gmail.com</p>
+</section>
+
+<hr>
+<section id="zh-hant" lang="zh-Hant">
+<h2>繁體中文</h2>
+<p><strong>開發者不收集任何資料。</strong>無帳號、無開發者伺服器、無統計分析、無廣告、無追蹤。文件、抽取的數值、研究資料庫、備份與匯出都只在您的裝置上產生與保存。資料庫與原件受 iOS 資料保護並排除於 iCloud 備份之外；身分對照表只存 HMAC 指紋且從不同步；科室成員之間只交換端對端加密、只含遮蓋版 PDF 的資料包，不經任何伺服器。唯一的連網是您主動發起的可選模型下載（ModelScope 公開鏡像，或以您自己的 Hugging Face 權杖），不傳送任何病歷或個人資料。本 App 為研究資料整理工具，並非醫療器材，不提供診斷或治療建議。聯絡：ylx3020129@gmail.com</p>
+</section>
+
+<hr>
+<section id="ja" lang="ja">
+<h2>日本語</h2>
+<p><strong>開発者はデータを一切収集しません。</strong>アカウント、開発者サーバー、解析、広告、トラッキングはありません。文書・抽出値・研究データベース・バックアップ・書き出しはすべて端末内で作成・保存され、iOS のデータ保護で暗号化され、iCloud バックアップから除外されます。本人確認表は HMAC 指紋のみを保持し、同期されません。部門メンバー間ではサーバーを介さず、エンドツーエンド暗号化された墨消し版 PDF のみを含むパッケージを直接交換します。通信は、ユーザーが開始する任意のモデルダウンロード（ModelScope の公開ミラー、または自身の Hugging Face トークン）のみで、記録や個人データは送信されません。本アプリは研究データ整理ツールであり、医療機器ではなく、診断や治療の助言は行いません。連絡先：ylx3020129@gmail.com</p>
+</section>
+
+<hr>
+<section id="de" lang="de">
+<h2>Deutsch</h2>
+<p><strong>Der Entwickler erhebt keine Daten.</strong> Kein Konto, kein Entwickler-Server, keine Analyse, keine Werbung,
+kein Tracking. Dokumente, extrahierte Werte, die Forschungsdatenbank, Backups und Exporte entstehen und bleiben auf
+Ihrem Gerät; sie sind durch den iOS-Datenschutz verschlüsselt und von iCloud-Backups ausgeschlossen. Die
+Identitätstabelle enthält nur HMAC-Fingerabdrücke und wird nie synchronisiert. Mitglieder einer Abteilung tauschen
+Ende-zu-Ende-verschlüsselte Pakete mit ausschließlich geschwärzten PDF-Kopien direkt zwischen ihren Geräten aus, ohne
+Server. Einzige Netzwerkverbindung ist der optionale, von Ihnen gestartete Modell-Download (öffentlicher
+ModelScope-Spiegel oder Hugging Face mit eigenem Token); dabei werden keine Befunde oder personenbezogenen Daten
+gesendet. Die App ist ein Werkzeug zur Organisation von Forschungsdaten, kein Medizinprodukt, und gibt keine Diagnose-
+oder Behandlungsempfehlungen. Kontakt: ylx3020129@gmail.com</p>
+</section>
+</body>
+</html>
