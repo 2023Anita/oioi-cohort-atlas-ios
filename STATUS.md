@@ -3,6 +3,52 @@
 **b8 = polish + extractor generalisation + guide video (branch polish-b8).** See "b8" below. Internal TestFlight only;
 no App Review, no external testing, no release.
 
+## b13 (2026-12-14, branch b13-p0 from b12-linkage 79c6058 — not merged, not tagged, no TestFlight)
+
+The six P0 items of the project's polish-audit-b13.md, approved by the user 2026-12-14 19:24. Synthetic data only.
+- **P0-1 整库备份 / 恢复 / 换机迁移** (`CohortCore/Backup/LibraryBackup.swift`, `CohortStore/B13Store.swift`,
+  `Services/BackupServices.swift`, `Features/Backup/B13Views.swift`): encrypted `.cohortbackup` (SQLite online copy +
+  Files/ originals + manifest + device identity) under a 26-character recovery code (Crockford base32, same form as
+  the b12 recovery code), shown once before the first backup and kept in the Keychain (this device only) so later
+  backups use it; 更换恢复码 makes a new one (older backups keep the old code). Restore checks the code and the
+  database (opens + quick_check on a staged copy) before anything live changes; the current library moves to
+  `PreRestore-<time>`; optional 换机迁移 takes over the backed-up device's place in department spaces. Entry points:
+  下一步 board row 整库备份 · 距上次备份 N 天 (prominent after the reminder rule), Settings → 备份与恢复, welcome 从备份恢复.
+  A local snapshot is kept before every database migration (`AppDatabase.openWithSnapshot`). `error.generic` /
+  `notice.backup` / delete-project confirmation rewritten to point to the real backup.
+- **P0-2 startup failure**: when the database cannot be opened the app shows a full-screen 数据库暂时无法打开 ·
+  请勿删除 App with 重试 / 导出诊断信息 (no patient data, no file names) / 从备份恢复; locked-device case says so and
+  retries when protected data becomes available. Never an empty library.
+- **P0-3 passcode / app lock / privacy cover**: no device passcode → warning (overview, new project, Settings → 安全)
+  and real records cannot be added (demo projects still work); optional app lock (Face ID / Touch ID / passcode on
+  opening or after 0/1/5/15 min away); brand cover while the app is inactive. Lock screen + cover live in their own
+  window above sheets. UI tests count as protected unless `-CA_NO_PASSCODE`.
+- **P0-4 originals and names**: department packages carry a **redacted copy** of each PDF (every page rendered to an
+  image, each line the de-identifier changes covered by a black box, written again with no text layer —
+  `PDFRedactor`); a file whose copy cannot be made is withheld. The original stays on the uploading device and goes
+  sealed to the space owner only. Files are stored as 文档类型_日期_序号.pdf; the picked name is shown during that
+  import only and kept in the identity table on identity-admin devices; older documents are renamed at launch.
+  Scrubber: spaced labels (姓 名), label without colon (table layout), spaced given names, more label kinds. Document
+  page: 预览同步遮盖版 (what a package carries) / 遮盖版 PDF note on members' devices / 原文件名 on identity-admin devices.
+- **P0-5 review state**: export defaults to reviewed values only (turning it off shows a warning); export page shows
+  待核对 N · QC 未处理 M and what README / export_summary.json will say; `value_times.csv` has `review_status`;
+  freezing shows 冻结前检查 and asks a second time (确认冻结这个版本？ · 仍要冻结) with both counts, which go into the
+  version note and DatasetMetadata (`冻结时：待核对 N · QC 未处理 M` on the version row).
+- **P0-6 deletion**: deleting a project deletes its originals, cached redacted copies and identity table on this
+  device; a tombstone outside the project keeps who / when / counts / the archived audit log; Settings → 备份与恢复 →
+  删除记录与销毁证明 exports a certificate (certificate.md + audit_log.csv, zip). Launch sweep removes orphan files;
+  a failed import removes its file.
+- **Tests**: Linux 220 tests (B13StoreTests, B13DeidTests + b12 name check), 1 skipped; hosted `B13HostedTests`
+  (redacted copy has no text layer); `B13UITests` (5 tests, iPhone + iPad in CI: backup code once → 备份已生成,
+  restore + startup failure, no passcode (添加病历 blocked, warning, 安全), lock screen, export 核对状态 + reviewed-only
+  default, 冻结前检查 + second confirmation + counts on the version, tombstone + certificate, redacted preview, stored
+  name). StoryWalkthrough taps 仍要冻结. ios-nearby self-test now checks the member receives a redacted copy.
+- **Screenshots**: work/b13-shots/*_iphone.png / *_ipad.png (evidence only).
+- **App icon**: OiOi spark star (work/logo/AppIcon_final_spark.png, user-approved 2026-12-14), own commit.
+- **Known limits**: backup is manual (no scheduled/automatic backup); the redacted copy covers whole lines the
+  de-identifier recognises — an identifier the scrubber misses is not covered (same limit as the text); OCR-only
+  pages need the Vision text boxes, otherwise the file is withheld; app lock is off by default.
+
 ## b12 (2026-12-14, branch b12-linkage from b11-flow 27ebdb1 — not merged, not tagged, no TestFlight)
 
 同一患者多次住院自动归档 · 身份对照表, as agreed in the project's patient-linkage-proposal.md §11 (A 加强版).
