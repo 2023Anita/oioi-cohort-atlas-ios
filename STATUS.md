@@ -759,7 +759,7 @@ refill of the original Excel template) · demo mode (24 synthetic patients, 3 sy
   UI beyond rule editing, template library, patient timeline charts. Lab dictionary LOINC filled only for unambiguous
   serum items.
 - App icon is a clean placeholder (table glyph); zh-Hant is OpenCC s2t + fixes; ja/de are my translations — both need
-  native review. Privacy/support URLs (oioi-academy.com/cohort-atlas/…) are placeholders to publish.
+  native review. Privacy/support URLs: https://2023anita.github.io/oioi-cohort-atlas-ios/privacy.html and /support.html (GitHub Pages; Settings links switched in b14 / build 11).
 
 ## Steps to TestFlight
 

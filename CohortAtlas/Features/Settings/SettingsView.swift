@@ -82,8 +82,8 @@ struct SettingsView: View {
                 Section(L("settings.about")) {
                     ResearchNotice().listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                     KeyValueRow(key: L("settings.version"), value: (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") + " (" + (Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") + ")", mono: true)
-                    Link(L("settings.privacyPolicy"), destination: URL(string: "https://oioi-academy.com/cohort-atlas/privacy.html")!)
-                    Link(L("settings.support"), destination: URL(string: "https://oioi-academy.com/cohort-atlas/support.html")!)
+                    Link(L("settings.privacyPolicy"), destination: URL(string: "https://2023anita.github.io/oioi-cohort-atlas-ios/privacy.html")!)
+                    Link(L("settings.support"), destination: URL(string: "https://2023anita.github.io/oioi-cohort-atlas-ios/support.html")!)
                     Text(L("settings.medgemmaNotice")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                 }
             }

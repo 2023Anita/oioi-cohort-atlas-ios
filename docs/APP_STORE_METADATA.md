@@ -26,4 +26,4 @@ versioned research dataset — entirely on iPhone, iPad or Mac.
 Research tool only — not for diagnosis or treatment. Research use requires your institution's ethics approval.
 
 **Keywords (en):** research,cohort,REDCap,codebook,clinical research,dataset,OCR,lab report,ethics,MIMIC
-**Privacy:** Data Not Collected · Privacy policy URL: https://oioi-academy.com/cohort-atlas/privacy.html (to be published)
+**Privacy:** Data Not Collected · Privacy policy URL: https://2023anita.github.io/oioi-cohort-atlas-ios/privacy.html · Support URL: https://2023anita.github.io/oioi-cohort-atlas-ios/support.html (GitHub Pages, gh-pages branch)
