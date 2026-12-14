@@ -146,9 +146,9 @@ WHAT THE APP IS: a research-data organisation tool for clinical research teams. 
 
 HOW TO REVIEW WITH SYNTHETIC DATA (no real data needed):
 1. First launch: read the welcome pages (Next), switch on the acknowledgement toggle, tap "Try the demo (synthetic)". This loads a demo project with 24 synthetic patients (it can also be loaded later from Settings > Demo data > Load demo project).
-2. Overview shows the next steps. Documents > + > "Add 3 demo lab reports" adds synthetic PDFs (marked SYNTHETIC on the page).
-3. Review: the original page on the left/top, extracted values beside it; accept, edit or mark missing.
-4. QC, Missing data, Versions (freeze; a pre-freeze check appears), Export (build an export and share it).
+2. Overview shows the next steps. Documents > + > "Add 3 demo lab reports" adds synthetic PDFs (marked SYNTHETIC on the page); then + > "Extract all new documents" (on-device, a few seconds, no model needed).
+3. Review: open a report; the original page is shown beside the extracted values; Accept, Edit or mark missing. Tap a row to see the source line highlighted.
+4. Missing data, Quality control, Versions (Freeze; a pre-freeze check appears), Export (build an export and share it).
 5. Settings: language (5 languages), app lock (Face ID / passcode), Backup & restore, privacy.
 Note: on a device without a passcode the app blocks importing REAL records (so iOS encrypts files); the demo project works regardless.
 
