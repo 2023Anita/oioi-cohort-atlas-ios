@@ -410,6 +410,8 @@ struct ReviewWorkspace: View {
         .onTapGesture { focused = .lab(l.id); if usesSheet { showOriginal = true } }
         .listRowBackground(focused == .lab(l.id) ? Theme.accentSoft : Theme.surface)
         .id(Focus.lab(l.id))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("lab.row.\(l.rawName).\(l.reviewStatus.rawValue)")
         // b11: swipe right = 确认, swipe left = 修改 (pending rows, devices that may edit).
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             if l.reviewStatus == .pending && !model.readOnly {

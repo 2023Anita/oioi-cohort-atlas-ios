@@ -68,20 +68,20 @@ final class B11UITests: XCTestCase {
         let row = containing(app, docName)
         XCTAssertTrue(row.waitForExistence(timeout: 10), "document in the review queue")
         row.tap()
-        let accept = app.buttons.matching(identifier: "lab.accept")
-        XCTAssertTrue(accept.firstMatch.waitForExistence(timeout: 15), "values waiting for review")
-        let before = accept.count
-        XCTAssertGreaterThanOrEqual(before, 1)
-        accept.firstMatch.tap()
+        // ALT has the lowest confidence, so it is the first value waiting.
+        let pendingRow = byId(app, "lab.row.ALT.pending")
+        XCTAssertTrue(pendingRow.waitForExistence(timeout: 15), "ALT waiting for review")
+        let accept = pendingRow.buttons["lab.accept"]
+        XCTAssertTrue(accept.exists, "确认 on the row")
+        accept.tap()
         let undo = app.buttons["undo.button"]
         XCTAssertTrue(undo.waitForExistence(timeout: 5), "undo bar after 确认")
-        XCTAssertTrue(containing(app, "已确认").exists, "what was done")
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: byId(app, "lab.row.ALT.pending"))
+        waitForExpectations(timeout: 5)   // ALT left the waiting state because of the tap (nothing else confirms it)
+        XCTAssertTrue(byId(app, "lab.row.AST.pending").exists || byId(app, "lab.row.ALB.pending").exists, "the others still wait")
         add(screenshot(app, "b11_review_undo_\(device)"))
-        XCTAssertEqual(app.buttons.matching(identifier: "lab.accept").count, before - 1, "one value confirmed")
         undo.tap()
-        let back = NSPredicate(format: "count == %d", before)
-        expectation(for: back, evaluatedWith: app.buttons.matching(identifier: "lab.accept"))
-        waitForExpectations(timeout: 10)
+        XCTAssertTrue(byId(app, "lab.row.ALT.pending").waitForExistence(timeout: 10), "撤销 puts ALT back to waiting")
         XCTAssertFalse(app.buttons["undo.button"].exists, "undo bar gone after 撤销")
         add(screenshot(app, "b11_review_after_undo_\(device)"))
     }
