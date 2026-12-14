@@ -201,6 +201,7 @@ struct ReviewWorkspace: View {
                                 .accessibilityIdentifier("review.nextDocument")
                         }
                     }
+                    .accessibilityElement(children: .contain)   // keep review.nextDocument reachable under the container id
                     .accessibilityIdentifier("review.docDone")
                 }
             }

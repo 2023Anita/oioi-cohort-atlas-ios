@@ -7,8 +7,8 @@ import XCTest
 final class B11UITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
-    var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
-    var device: String { isPad ? "ipad" : "iphone" }
+    @MainActor var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+    @MainActor var device: String { isPad ? "ipad" : "iphone" }
     let docName = "S01-0001_肝功能_合成.pdf"
 
     @MainActor private func start() -> XCUIApplication {
