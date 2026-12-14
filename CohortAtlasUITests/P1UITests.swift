@@ -67,18 +67,27 @@ final class P1UITests: XCTestCase {
         let share = app.descendants(matching: .any)["catalog.codebookShare"]
         if !share.waitForExistence(timeout: 10) { app.swipeDown(velocity: .slow) }
         XCTAssertTrue(share.waitForExistence(timeout: 10), "codebook zip ready to share (top of the catalog)")
+        // b13 (CI 49296321929, iPad, twice): opening the catalog menu again right after the 新建变量 sheet was
+        // dismissed left the menu's collapse animation stuck — 模板库 never presented and the app never went idle.
+        // So: 模板库 first (no sheet before it), and let each sheet finish dismissing before the menu opens again.
         menu.tap()
-        element(app, "新建变量").tap()
+        let templatesItem = element(app, "模板库")
+        XCTAssertTrue(templatesItem.waitForExistence(timeout: 5)); Thread.sleep(forTimeInterval: 1)
+        templatesItem.tap()
+        XCTAssertTrue(element(app, "围术期 / 麻醉（通用）").waitForExistence(timeout: 10), "template library lists bundled templates")
+        add(screenshot(app, "template_library"))
+        let done = app.buttons["完成"]
+        if done.waitForExistence(timeout: 3) { done.tap() } else { app.swipeDown(velocity: .fast) }
+        settleAfterSheet(app, gone: element(app, "围术期 / 麻醉（通用）"))
+        menu.tap()
+        let newItem = element(app, "新建变量")
+        XCTAssertTrue(newItem.waitForExistence(timeout: 5)); Thread.sleep(forTimeInterval: 1)
+        newItem.tap()
         XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 5))
         add(screenshot(app, "field_editor"))
         let cancel = app.buttons["取消"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 5)); cancel.tap()
-        menu.tap()
-        element(app, "模板库").tap()
-        XCTAssertTrue(element(app, "围术期 / 麻醉（通用）").waitForExistence(timeout: 5), "template library lists bundled templates")
-        add(screenshot(app, "template_library"))
-        let done = app.buttons["完成"]
-        if done.waitForExistence(timeout: 3) { done.tap() } else { app.swipeDown(velocity: .fast) }
+        settleAfterSheet(app, gone: cancel)
 
         // Sharing: create a department space, make an invite (QR + code).
         openSection(app, "sharing", isPad: isPad)
@@ -103,5 +112,12 @@ final class P1UITests: XCTestCase {
         XCTAssertTrue(scrollUntil(app, copy, swipes: 6), "invite ready (copy button)")
         XCTAssertTrue(byId(app, "invite.code").exists || scrollUntil(app, byId(app, "invite.code"), swipes: 2), "invite code shown")
         add(screenshot(app, "invite"))
+    }
+
+    /// Waits until a dismissed sheet's element is gone, then lets the dismissal animation finish (iPad, b13).
+    @MainActor private func settleAfterSheet(_ app: XCUIApplication, gone el: XCUIElement) {
+        let end = Date().addingTimeInterval(10)
+        while Date() < end && el.exists { Thread.sleep(forTimeInterval: 0.5) }
+        Thread.sleep(forTimeInterval: 2)
     }
 }
