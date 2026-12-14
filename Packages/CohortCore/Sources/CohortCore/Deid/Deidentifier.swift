@@ -72,7 +72,7 @@ public enum Deidentifier {
         var n = 0
         // 1) Labelled values: "姓名：张三" / "住院号: 123456" (value up to the next whitespace run).
         let labels = ["姓名", "病人姓名", "患者姓名", "名字", "住院号", "住院號", "病案号", "病历号", "病歷號", "门诊号", "門診號",
-                      "床号", "床號", "身份证号", "身份證號", "身份证", "电话", "電話", "手机", "手機", "联系电话", "地址", "住址",
+                      "床号", "床號", "公民身份号码", "身份证号码", "身份证号", "身份證號", "身份证", "证件号码", "證件號碼", "出生日期", "患者ID", "登记号", "电话", "電話", "手机", "手機", "联系电话", "地址", "住址",
                       "Name", "MRN", "Patient", "ID No"]
         for l in labels {
             let pattern = NSRegularExpression.escapedPattern(for: l) + #"\s*[:：]\s*[^\s:：]+"#
@@ -82,6 +82,15 @@ public enum Deidentifier {
             n += matches.count
             out = re.stringByReplacingMatches(in: out, range: NSRange(location: 0, length: ns.length),
                                               withTemplate: NSRegularExpression.escapedTemplate(for: l) + "：" + redaction)
+        }
+        // 1b) b12: a name written with a space ("姓名：[已去标识] 沐辰" from "姓名：王 沐辰") — Han characters right after a
+        //     redacted name, up to the next label.
+        let stop = "性别|性別|年龄|年齡|科室|科别|科別|病床|职务|住址|地址|电话|電話|手机|手機|联系|聯繫|主诉|主訴|诊断|診斷|床号|床號|住院|病案|门诊|門診|身份|出生|民族|婚姻|职业|職業|籍贯|入院|出院|病区|病區|标本|標本"
+        if let re = try? NSRegularExpression(pattern: #"((?:姓名|病人姓名|患者姓名)：\#(NSRegularExpression.escapedPattern(for: redaction)))[ \x{3000}](?!"# + stop + #")\p{Han}{1,4}(?![\p{Han}])"#) {
+            let ns = out as NSString
+            let ms = re.matches(in: out, range: NSRange(location: 0, length: ns.length))
+            n += ms.count
+            out = re.stringByReplacingMatches(in: out, range: NSRange(location: 0, length: ns.length), withTemplate: "$1")
         }
         // 2) Any ID-card or mobile number anywhere.
         for pattern in [#"(?<!\d)\d{17}[\dXx](?!\d)"#, #"(?<!\d)(\+?86[- ]?)?1[3-9]\d{9}(?!\d)"#] {

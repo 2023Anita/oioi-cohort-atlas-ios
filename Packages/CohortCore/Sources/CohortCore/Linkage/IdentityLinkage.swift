@@ -1,0 +1,346 @@
+// OiOi Cohort Atlas · b12 identity linkage — 身份对照表 (patient-linkage-proposal.md §11).
+//
+//  • Fingerprint = HMAC-SHA256 under a key that belongs to one project / department space and lives only in the
+//    Keychain of an identity-admin device. Domain-separated per kind ("nid", "mrn", "aux", "adm"); hex text.
+//    No identity value is ever stored — only these fingerprints, inside the encrypted vault file (IdentityVaultStore).
+//  • Primary: national ID (GB 11643 check must pass), optional lifelong medical record number (project setting).
+//    Auxiliary: name (spaces removed, traditional → simplified) + sex + birth date. Per admission: admission number.
+//  • Decision (LinkageMatcher): a primary hit on exactly one patient with nothing contradicting it → automatic;
+//    an auxiliary or admission-number hit → suggestion a person must confirm; several candidates or none → inbox.
+//    Never automatic on a name, on an ID that failed its check, or when the record contradicts the patient.
+
+import Foundation
+#if canImport(CryptoKit)
+import CryptoKit
+#else
+import Crypto
+#endif
+
+// MARK: - key and fingerprints
+
+/// 256-bit linkage key of one project (HMAC) plus the key that seals the vault file. Kept in the Keychain of an
+/// identity-admin device (this device only, not synchronisable) and inside a recovery package; nowhere else.
+public struct IdentityKeys: Codable, Sendable, Equatable {
+    public var hmacKey: Data
+    public var fileKey: Data
+    public init(hmacKey: Data, fileKey: Data) { self.hmacKey = hmacKey; self.fileKey = fileKey }
+    public static func generate() -> IdentityKeys { IdentityKeys(hmacKey: SyncCrypto.randomKey(), fileKey: SyncCrypto.randomKey()) }
+    public var isValid: Bool { hmacKey.count == 32 && fileKey.count == 32 }
+}
+
+public enum IdentityFingerprintKind: String, Codable, Sendable, CaseIterable {
+    case nationalId = "nid", medicalRecordNumber = "mrn", auxiliary = "aux", admissionNumber = "adm"
+}
+
+public struct IdentityFingerprinter: Sendable {
+    let key: SymmetricKey
+    public init(keys: IdentityKeys) { key = SymmetricKey(data: keys.hmacKey) }
+
+    /// HMAC-SHA256(key, "oioi-ca/id/v1|kind|value") as 64 hex characters.
+    public func fingerprint(_ kind: IdentityFingerprintKind, _ normalized: String) -> String {
+        let mac = HMAC<SyncSHA256>.authenticationCode(for: Data("oioi-ca/id/v1|\(kind.rawValue)|\(normalized)".utf8), using: key)
+        return Data(mac).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Fingerprints of one record's identity fields. The caller clears `fields` right after.
+    public func probe(_ f: IdentityFields, medicalRecordNumberEnabled: Bool) -> IdentityProbe {
+        var p = IdentityProbe()
+        if let id = f.nationalId { p.nationalId = fingerprint(.nationalId, id) }
+        p.nationalIdUnreadable = f.nationalId == nil && f.nationalIdUnreadable
+        if medicalRecordNumberEnabled, let m = f.medicalRecordNumber { p.medicalRecordNumber = fingerprint(.medicalRecordNumber, m) }
+        if let n = f.name, let s = f.sex, let b = f.birthDate { p.auxiliary = fingerprint(.auxiliary, "\(n)|\(s)|\(b)") }
+        if let a = f.admissionNumber { p.admissionNumber = fingerprint(.admissionNumber, a) }
+        p.admitDay = f.admitDay
+        p.dischargeDay = f.dischargeDay
+        return p
+    }
+
+    /// Fingerprint of an ID typed by a person (new patient sheet, master table cell). Nil when the check fails.
+    public func nationalId(_ raw: String) -> String? { IdentityNormalize.nationalId(raw).map { fingerprint(.nationalId, $0) } }
+    public func medicalRecordNumber(_ raw: String) -> String? { IdentityNormalize.hospitalNumber(raw).map { fingerprint(.medicalRecordNumber, $0) } }
+    public func admissionNumber(_ raw: String) -> String? { IdentityNormalize.hospitalNumber(raw).map { fingerprint(.admissionNumber, $0) } }
+    public func auxiliary(name: String, sex: String, birthDate: String) -> String? {
+        guard let n = IdentityNormalize.name(name), let s = IdentityNormalize.sex(sex), let b = IdentityNormalize.birthDate(birthDate) else { return nil }
+        return fingerprint(.auxiliary, "\(n)|\(s)|\(b)")
+    }
+}
+
+/// Fingerprints of one record (no identity values). Admission / discharge days are real dates: they stay inside
+/// the vault and are shifted by the patient's offset before they touch the research database.
+public struct IdentityProbe: Codable, Sendable, Hashable {
+    public var nationalId: String?
+    public var nationalIdUnreadable = false
+    public var medicalRecordNumber: String?
+    public var auxiliary: String?
+    public var admissionNumber: String?
+    public var admitDay: String?
+    public var dischargeDay: String?
+    public init() {}
+    public var hasAnyFingerprint: Bool { nationalId != nil || medicalRecordNumber != nil || auxiliary != nil || admissionNumber != nil }
+    public var fingerprints: [String] { [nationalId, medicalRecordNumber, auxiliary, admissionNumber].compactMap { $0 } }
+}
+
+// MARK: - vault (the 身份对照表 itself)
+
+public struct LinkageSettings: Codable, Sendable, Hashable {
+    /// Use the hospital's lifelong medical record number / patient ID as a second primary fingerprint.
+    public var medicalRecordNumberEnabled = false
+    public init(medicalRecordNumberEnabled: Bool = false) { self.medicalRecordNumberEnabled = medicalRecordNumberEnabled }
+}
+
+/// A device that holds the table. The project owner's device is the first; at most two more (§11).
+public struct IdentityAdmin: Codable, Sendable, Hashable, Identifiable {
+    public var deviceId: String
+    public var displayName: String
+    public var isOwner: Bool
+    public var addedAt: Date
+    public var id: String { deviceId }
+    public init(deviceId: String, displayName: String, isOwner: Bool, addedAt: Date = Date()) {
+        self.deviceId = deviceId; self.displayName = displayName; self.isOwner = isOwner; self.addedAt = addedAt
+    }
+}
+
+public struct AdmissionPrint: Codable, Sendable, Hashable {
+    public var fingerprint: String
+    /// The admission (Encounter) it belongs to, once known.
+    public var encounterId: String?
+    public init(fingerprint: String, encounterId: String?) { self.fingerprint = fingerprint; self.encounterId = encounterId }
+}
+
+/// One patient's row: research ID ↔ fingerprints.
+public struct PatientIdentity: Codable, Sendable, Hashable {
+    public var patientId: String
+    public var studyCode: String
+    public var nationalId: String?
+    public var medicalRecordNumbers: [String] = []
+    public var auxiliary: [String] = []
+    public var admissions: [AdmissionPrint] = []
+    public var registeredAt: Date
+    public init(patientId: String, studyCode: String, registeredAt: Date = Date()) {
+        self.patientId = patientId; self.studyCode = studyCode; self.registeredAt = registeredAt
+    }
+    public var hasPrimary: Bool { nationalId != nil || !medicalRecordNumbers.isEmpty }
+}
+
+/// What the matcher concluded for a record waiting in the inbox (kept so the inbox can show it and a confirmation
+/// can register the record's fingerprints).
+public struct PendingLink: Codable, Sendable, Hashable {
+    public var documentId: String
+    public var probe: IdentityProbe
+    public var decision: LinkDecision
+    public var at: Date
+    public init(documentId: String, probe: IdentityProbe, decision: LinkDecision, at: Date = Date()) {
+        self.documentId = documentId; self.probe = probe; self.decision = decision; self.at = at
+    }
+}
+
+public struct IdentityVault: Codable, Sendable, Hashable {
+    public static let currentVersion = 1
+    public var version: Int
+    public var projectId: String
+    public var createdAt: Date
+    public var settings: LinkageSettings
+    public var admins: [IdentityAdmin]
+    public var patients: [String: PatientIdentity]
+    public var pending: [String: PendingLink]
+    /// Documents already looked at (document id → outcome code), so a synced record is read only once.
+    public var processed: [String: String]
+    public var recoveryCodeCreatedAt: Date?
+
+    public init(projectId: String, owner: IdentityAdmin, settings: LinkageSettings = LinkageSettings(), createdAt: Date = Date()) {
+        version = Self.currentVersion; self.projectId = projectId; self.createdAt = createdAt; self.settings = settings
+        admins = [owner]; patients = [:]; pending = [:]; processed = [:]; recoveryCodeCreatedAt = nil
+    }
+
+    public static let maxAdmins = 3
+
+    public func isRegistered(_ patientId: String) -> Bool { patients[patientId]?.hasPrimary == true }
+    public func isAdmin(deviceId: String) -> Bool { admins.contains { $0.deviceId == deviceId } }
+
+    public enum AdminError: Error, Equatable, Sendable { case tooMany, ownerCannotBeRemoved }
+
+    public mutating func addAdmin(_ a: IdentityAdmin) throws {
+        guard !isAdmin(deviceId: a.deviceId) else { return }
+        guard admins.count < Self.maxAdmins else { throw AdminError.tooMany }
+        admins.append(a)
+    }
+
+    public mutating func removeAdmin(deviceId: String) throws {
+        if admins.first(where: { $0.deviceId == deviceId })?.isOwner == true { throw AdminError.ownerCannotBeRemoved }
+        admins.removeAll { $0.deviceId == deviceId }
+    }
+
+    public struct RegisterResult: Sendable, Hashable {
+        /// The record's ID fingerprint differs from the one already registered for this patient (kept as it was).
+        public var nationalIdConflict = false
+    }
+
+    /// Add a record's fingerprints to a patient after a person or an automatic decision linked it.
+    @discardableResult
+    public mutating func register(_ probe: IdentityProbe, patientId: String, studyCode: String, encounterId: String? = nil,
+                                  at: Date = Date()) -> RegisterResult {
+        var r = RegisterResult()
+        var row = patients[patientId] ?? PatientIdentity(patientId: patientId, studyCode: studyCode, registeredAt: at)
+        row.studyCode = studyCode
+        if let n = probe.nationalId {
+            if row.nationalId == nil { row.nationalId = n } else if row.nationalId != n { r.nationalIdConflict = true }
+        }
+        if let m = probe.medicalRecordNumber, !row.medicalRecordNumbers.contains(m) { row.medicalRecordNumbers.append(m) }
+        if let a = probe.auxiliary, !row.auxiliary.contains(a) { row.auxiliary.append(a) }
+        if let adm = probe.admissionNumber {
+            if let i = row.admissions.firstIndex(where: { $0.fingerprint == adm }) {
+                if row.admissions[i].encounterId == nil { row.admissions[i].encounterId = encounterId }
+            } else {
+                row.admissions.append(AdmissionPrint(fingerprint: adm, encounterId: encounterId))
+            }
+        }
+        patients[patientId] = row
+        return r
+    }
+
+    /// Attach an admission-number fingerprint to an admission (after a new admission was confirmed).
+    public mutating func setEncounter(_ encounterId: String, forAdmission fingerprint: String, patientId: String) {
+        guard var row = patients[patientId], let i = row.admissions.firstIndex(where: { $0.fingerprint == fingerprint }) else { return }
+        row.admissions[i].encounterId = encounterId
+        patients[patientId] = row
+    }
+
+    /// Register a typed ID for a patient (new patient sheet / master table). False when another patient has it.
+    @discardableResult
+    public mutating func registerNationalId(_ fingerprint: String, patientId: String, studyCode: String, at: Date = Date()) -> Bool {
+        if patients.values.contains(where: { $0.patientId != patientId && $0.nationalId == fingerprint }) { return false }
+        var p = IdentityProbe(); p.nationalId = fingerprint
+        return !register(p, patientId: patientId, studyCode: studyCode, at: at).nationalIdConflict
+    }
+
+    /// A patient was deleted from the research database: drop the row (and its pending suggestions).
+    public mutating func forget(patientId: String) {
+        patients[patientId] = nil
+        for (k, v) in pending where v.decision.candidates.contains(patientId) {
+            var v = v
+            v.decision = LinkDecision(kind: .inbox, basis: nil, candidates: v.decision.candidates.filter { $0 != patientId }, contradiction: false)
+            pending[k] = v
+        }
+    }
+
+    public var registeredCount: Int { patients.values.filter(\.hasPrimary).count }
+}
+
+// MARK: - decision
+
+public enum LinkBasis: String, Codable, Sendable, CaseIterable {
+    case nationalId, medicalRecordNumber, admissionNumber, nameSexBirth
+}
+
+public struct LinkDecision: Codable, Sendable, Hashable {
+    public enum Kind: String, Codable, Sendable {
+        /// Link without asking (primary fingerprint, one patient, nothing contradicting).
+        case automatic
+        /// Show "可能是 CS-xxxx" and wait for a person.
+        case suggestion
+        /// Several candidates or none: stays in 待归档.
+        case inbox
+    }
+    public var kind: Kind
+    public var basis: LinkBasis?
+    /// The patient for automatic / suggestion; every candidate for inbox (may be empty).
+    public var candidates: [String]
+    /// The record disagrees with the matched patient on another fingerprint (shown as a warning).
+    public var contradiction: Bool
+
+    public init(kind: Kind, basis: LinkBasis?, candidates: [String], contradiction: Bool) {
+        self.kind = kind; self.basis = basis; self.candidates = candidates; self.contradiction = contradiction
+    }
+
+    public var patientId: String? { kind == .inbox ? nil : candidates.first }
+}
+
+public enum LinkageMatcher {
+    /// Decide where one record belongs. Pure: the vault is not changed.
+    public static func decide(_ p: IdentityProbe, vault: IdentityVault) -> LinkDecision {
+        let rows = Array(vault.patients.values)
+        let useMRN = vault.settings.medicalRecordNumberEnabled
+        let byId = p.nationalId.map { n in rows.filter { $0.nationalId == n } } ?? []
+        let byMRN = (useMRN ? p.medicalRecordNumber : nil).map { m in rows.filter { $0.medicalRecordNumbers.contains(m) } } ?? []
+        let primary = Set((byId + byMRN).map(\.patientId))
+
+        /// Another fingerprint of the record says this is not that patient.
+        func contradicts(_ row: PatientIdentity) -> Bool {
+            if let n = p.nationalId, let rn = row.nationalId, n != rn { return true }
+            if useMRN, let m = p.medicalRecordNumber, !row.medicalRecordNumbers.isEmpty, !row.medicalRecordNumbers.contains(m) { return true }
+            if let a = p.auxiliary, !row.auxiliary.isEmpty, !row.auxiliary.contains(a) { return true }
+            return false
+        }
+
+        if primary.count > 1 { return LinkDecision(kind: .inbox, basis: nil, candidates: primary.sorted(), contradiction: true) }
+        if let pid = primary.first, let row = vault.patients[pid] {
+            let basis: LinkBasis = byId.contains { $0.patientId == pid } ? .nationalId : .medicalRecordNumber
+            if contradicts(row) { return LinkDecision(kind: .suggestion, basis: basis, candidates: [pid], contradiction: true) }
+            return LinkDecision(kind: .automatic, basis: basis, candidates: [pid], contradiction: false)
+        }
+
+        /// Patients this record cannot be: a different valid ID (or MRN) is registered for them.
+        func excluded(_ row: PatientIdentity) -> Bool {
+            if let n = p.nationalId, let rn = row.nationalId, n != rn { return true }
+            if useMRN, let m = p.medicalRecordNumber, !row.medicalRecordNumbers.isEmpty, !row.medicalRecordNumbers.contains(m) { return true }
+            return false
+        }
+
+        if let adm = p.admissionNumber {
+            let hits = Set(rows.filter { r in r.admissions.contains { $0.fingerprint == adm } && !excluded(r) }.map(\.patientId))
+            if hits.count == 1, let pid = hits.first, let row = vault.patients[pid] {
+                return LinkDecision(kind: .suggestion, basis: .admissionNumber, candidates: [pid], contradiction: contradicts(row))
+            }
+            if hits.count > 1 { return LinkDecision(kind: .inbox, basis: .admissionNumber, candidates: hits.sorted(), contradiction: false) }
+        }
+        if let a = p.auxiliary {
+            let hits = rows.filter { $0.auxiliary.contains(a) && !excluded($0) }.map(\.patientId).sorted()
+            if hits.count == 1 { return LinkDecision(kind: .suggestion, basis: .nameSexBirth, candidates: hits, contradiction: false) }
+            if hits.count > 1 { return LinkDecision(kind: .inbox, basis: .nameSexBirth, candidates: hits, contradiction: false) }
+        }
+        return LinkDecision(kind: .inbox, basis: nil, candidates: [], contradiction: false)
+    }
+}
+
+// MARK: - admission placement
+
+/// Where a linked record goes among the patient's admissions.
+public enum StayHint: Sendable, Hashable {
+    /// The record's admission number belongs to this admission, or its admission day falls inside it.
+    case existing(encounterId: String, sequence: Int)
+    /// No admission covers the record's admission day: offer to create one (shifted dates), a person confirms.
+    case createNew(admitAt: Date, dischargeAt: Date?, sequence: Int)
+    /// Nothing to go by (no admission number, no admission day): placed later by the document's own date.
+    case none
+
+    /// `encounters` of the patient as stored (shifted); `shiftDays` = the patient's offset (0 when the project
+    /// stores dates as read).
+    public static func place(_ p: IdentityProbe, patientId: String, vault: IdentityVault, encounters: [EncounterInterval],
+                             shiftDays: Int) -> StayHint {
+        if let adm = p.admissionNumber, let e = vault.patients[patientId]?.admissions.first(where: { $0.fingerprint == adm })?.encounterId,
+           let iv = encounters.first(where: { $0.encounter.id == e }) {
+            return .existing(encounterId: e, sequence: iv.sequence)
+        }
+        guard let ad = p.admitDay.flatMap(DayMath.parse) else { return .none }
+        // An admission that already carries another admission number cannot be this record's admission (its end may
+        // still be open, which would otherwise swallow every later admission).
+        let attached = vault.patients[patientId]?.admissions ?? []
+        let encounters = encounters.filter { iv in
+            guard let adm = p.admissionNumber else { return true }
+            let mine = attached.filter { $0.encounterId == iv.encounter.id }.map(\.fingerprint)
+            return mine.isEmpty || mine.contains(adm)
+        }
+        let admit = DateShift.shift(ad, shiftDays)
+        let discharge = p.dischargeDay.flatMap(DayMath.parse).map { DateShift.shift($0, shiftDays) }
+        if let iv = encounters.first(where: { iv in
+            guard let s = iv.start else { return false }
+            let sDay = DayMath.utc.startOfDay(for: s)
+            let eDay = iv.end.map { DayMath.utc.startOfDay(for: $0) }
+            return admit >= sDay && (eDay.map { admit <= $0 } ?? true)
+        }) {
+            return .existing(encounterId: iv.encounter.id, sequence: iv.sequence)
+        }
+        let before = encounters.filter { ($0.start ?? .distantFuture) < admit }.count
+        return .createNew(admitAt: admit, dischargeAt: discharge, sequence: before + 1)
+    }
+}
