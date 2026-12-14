@@ -212,6 +212,8 @@ struct LockScreenView: View {
             .frame(maxWidth: 360)
             .padding(32)
         }
+        // Keep the children's own identifiers (lock.unlock); without .contain the container id replaces them.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("lock.screen")
     }
 }
@@ -564,10 +566,16 @@ struct TombstonesView: View {
 
 struct DocumentProvenanceRows: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.horizontalSizeClass) private var hSize
     let doc: Document
     @State private var preview = false
 
     var body: some View {
+        // iPhone: the toolbar pushes the inline title (the stored name) out of the bar, so it is shown here.
+        if hSize != .regular {
+            KeyValueRow(key: L("import.file"), value: doc.fileName, mono: true)
+                .accessibilityIdentifier("documents.storedName")
+        }
         if PDFRedactor.isRedactedCopy(doc) {
             Label(L("documents.redactedCopy"), systemImage: "eye.slash").font(Theme.caption).foregroundStyle(Theme.caution)
                 .fixedSize(horizontal: false, vertical: true)

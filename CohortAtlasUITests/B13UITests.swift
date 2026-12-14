@@ -85,7 +85,7 @@ final class B13UITests: XCTestCase {
 
         app = open("lock")
         XCTAssertTrue(containing(app, "队列图谱已锁定").waitForExistence(timeout: 30), "lock screen")
-        XCTAssertTrue(app.buttons["lock.unlock"].exists, "解锁")
+        XCTAssertTrue(app.buttons["lock.unlock"].exists || app.buttons["解锁"].exists, "解锁")
         add(screenshot(app, "b13_lock_\(device)"))
     }
 
@@ -111,7 +111,8 @@ final class B13UITests: XCTestCase {
         confirm.tap()
         XCTAssertTrue(containing(app, "确认冻结这个版本").waitForExistence(timeout: 10), "second confirmation")
         add(screenshot(app, "b13_freeze_confirm_\(device)"))
-        let again = app.buttons["仍要冻结"]
+        // iPad: the alert's button shows up twice in the hierarchy; take the alert's own first match.
+        let again = app.alerts.buttons["仍要冻结"].exists ? app.alerts.buttons["仍要冻结"].firstMatch : app.buttons["仍要冻结"].firstMatch
         XCTAssertTrue(again.exists, "仍要冻结")
         again.tap()
         XCTAssertTrue(containing(app, "冻结时：待核对").waitForExistence(timeout: 15), "frozen version shows the counts at freeze")

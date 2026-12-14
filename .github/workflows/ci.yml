@@ -101,7 +101,7 @@ jobs:
       matrix:
         kind: [iphone, ipad]
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
-    timeout-minutes: 180
+    timeout-minutes: 230
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
@@ -176,7 +176,7 @@ jobs:
           mkdir -p build/logs
           U="${{ steps.sim.outputs.udid }}"
           # The runner sometimes never finishes loading accessibility ("Timed out waiting for AX loaded
-          # notification"): reboot the simulator and try again, at most twice, 50 min per attempt (b11: four more UI tests; b13: five more).
+          # notification"): reboot the simulator and try again, at most twice, 60 min per attempt (b11: four more UI tests; b13: five more — iPhone ran 48 min in run 49284142047).
           for attempt in 1 2 3; do
             rm -rf build/ui.xcresult
             ( xcodebuild test -project CohortAtlas.xcodeproj -scheme CohortAtlasDemo -configuration Debug \
@@ -187,7 +187,7 @@ jobs:
                 -only-testing:CohortAtlasUITests/B11UITests -only-testing:CohortAtlasUITests/B12UITests \
                 -only-testing:CohortAtlasUITests/B13UITests \
                 CODE_SIGNING_ALLOWED=NO > build/logs/ui.log 2>&1 ) &
-            pid=$!; ( sleep 3000; pkill -f "xcodebuild test" ) & watchdog=$!
+            pid=$!; ( sleep 3600; pkill -f "xcodebuild test" ) & watchdog=$!
             wait $pid || true
             kill $watchdog 2>/dev/null || true
             grep -E "Test Case|error:|\*\* TEST|XCTAssert|encountered an error" build/logs/ui.log || true

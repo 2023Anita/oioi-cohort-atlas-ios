@@ -470,7 +470,7 @@ final class Story: Walk {
         if !tap("冻结") { fail("freeze confirm") }
         pause(short)
         // b13 (P0-5): second confirmation with the 待核对 / QC 未处理 counts.
-        let again = app.buttons["仍要冻结"]
+        let again = app.buttons["仍要冻结"].firstMatch   // iPad lists the alert button twice
         if again.waitForExistence(timeout: 5) {
             mark("freeze_check", "冻结前确认：待核对和 QC 未处理的数会写进版本说明")
             pause(short)
