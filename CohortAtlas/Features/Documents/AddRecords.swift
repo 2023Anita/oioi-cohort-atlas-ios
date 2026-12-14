@@ -382,7 +382,7 @@ struct AddRecordsSheet: View {
                             Text(item.fileName).font(Theme.body).lineLimit(2).truncationMode(.middle)
                             if let pid = item.assignedPatientId, let p = model.patient(pid) {
                                 if let d = item.identity, d.kind == .automatic {
-                                    Label(LF("identity.linked", p.studyCode, IdentityText.basis(d.basis)), systemImage: "person.badge.shield.checkmark")
+                                    Label(IdentityText.linked(p.studyCode, d.basis), systemImage: "person.badge.shield.checkmark")
                                         .font(Theme.caption).foregroundStyle(Theme.success).fixedSize(horizontal: false, vertical: true)
                                         .accessibilityIdentifier("addRecords.identity.linked")
                                 } else {
@@ -431,6 +431,10 @@ struct InboxSheet: View {
     /// b12: record whose identity suggestion a person wants to give to someone else (换人).
     @State private var reassigning: String?
     @State private var pending: [String: PendingLink] = [:]
+    /// b12: the last records the table filed by itself (shown above 待归档, nothing to do).
+    @State private var autoFiled: [IdentityLinker.AutoFiled] = []
+    /// b12: 新建患者 from this record (sheet with 性别 / 出生年 from the record's ID, editable).
+    @State private var newPatientFor: NewPatientTarget?
 
     private var allSelected: Bool { !docs.isEmpty && selected.count == docs.count }
 
@@ -481,6 +485,9 @@ struct InboxSheet: View {
                     EmptyStateView(symbol: "tray", title: L("inbox.empty.title"), message: L("inbox.empty.message"))
                 }
             }
+            .safeAreaInset(edge: .top) {
+                if !autoFiled.isEmpty { autoFiledNote }
+            }
             .safeAreaInset(edge: .bottom) {
                 if !docs.isEmpty {
                     VStack(spacing: 8) {
@@ -522,6 +529,11 @@ struct InboxSheet: View {
                 .appLanguage()
                 .presentationDetents([.medium, .large])
             }
+            .sheet(item: $newPatientFor) { t in
+                NewPatientSheet(documentId: t.id) { _ in load() }
+                    .appLanguage()
+                    .presentationDetents([.medium, .large])
+            }
             .onAppear {
                 // b12: records synced from members are linked here first (identity-admin device only).
                 if model.isIdentityAdmin { LinkageService.resolveInbox(model: model) }
@@ -536,6 +548,30 @@ struct InboxSheet: View {
         docs = (try? model.repository?.inboxDocuments(projectId: pid)) ?? []
         selected = selected.intersection(Set(docs.map(\.id)))
         pending = model.isIdentityAdmin ? (model.linker?.pendingAll() ?? [:]) : [:]
+        autoFiled = model.isIdentityAdmin ? ((try? model.linker?.recentlyAutoFiled(limit: 3)) ?? []) : []
+    }
+
+    struct NewPatientTarget: Identifiable { let id: String }
+
+    /// b12: "最近自动归档" — file → research ID · 通过住院号指纹自动归档 / 通过身份指纹自动归档 (no value).
+    private var autoFiledNote: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(L("identity.inbox.autoFiled.header"), systemImage: "checkmark.seal")
+                .font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.success)
+            ForEach(autoFiled, id: \.documentId) { a in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(LF("identity.inbox.autoFiled.row", model.document(a.documentId)?.fileName ?? "—", a.studyCode))
+                        .font(Theme.caption).foregroundStyle(Theme.textPrimary).lineLimit(1).truncationMode(.middle)
+                    Text(IdentityText.autoFiledBy(a.basis)).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .barSurface()
+        .padding(.horizontal, Theme.gutter)
+        .padding(.top, 4)
     }
 
     private func assign(_ ids: [String], to patient: String) {
@@ -578,22 +614,13 @@ struct InboxSheet: View {
                 }
                 Button(L("identity.choose")) { reassigning = d.id; choosing = true }
                     .accessibilityIdentifier("inbox.identity.choose")
-                Button(L("identity.newPatient")) { newPatient(d.id) }
+                Button(L("identity.newPatient")) { newPatientFor = NewPatientTarget(id: d.id) }
                     .accessibilityIdentifier("inbox.identity.new")
             }
             .font(Theme.caption.weight(.semibold))
             .buttonStyle(.borderless)
             .disabled(model.readOnly)
         }
-    }
-
-    private func newPatient(_ documentId: String) {
-        guard let linker = model.linker, linker.isActive else { return }
-        var code = ""
-        model.perform({ _ in code = try linker.createPatient(forDocument: documentId, actor: model.reviewer).studyCode })
-        model.identityRevision += 1
-        if !code.isEmpty { model.toast = LF("identity.newPatient.done", code) }
-        load()
     }
 
     private func applySuggestions(_ list: [Document]) {

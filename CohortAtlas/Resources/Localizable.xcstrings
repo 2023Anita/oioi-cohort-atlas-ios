@@ -19041,6 +19041,76 @@
         }
       }
     },
+    "identity.autoFiled.admissionNumber": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per Aufnahmenummer-Fingerabdruck automatisch zugeordnet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filed automatically by admission-number fingerprint"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "入院番号の指紋で自動振り分け"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过住院号指纹自动归档"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通過住院號指紋自動歸檔"
+          }
+        }
+      }
+    },
+    "identity.autoFiled.identity": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per Identitäts-Fingerabdruck automatisch zugeordnet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filed automatically by identity fingerprint"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本人の指紋で自動振り分け"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过身份指纹自动归档"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通過身份指紋自動歸檔"
+          }
+        }
+      }
+    },
     "identity.autoLinked": {
       "extractionState": "manual",
       "localizations": {
@@ -20021,37 +20091,107 @@
         }
       }
     },
+    "identity.inbox.autoFiled.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kürzlich automatisch zugeordnet (nichts zu tun)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recently filed automatically (nothing to do)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近の自動振り分け（対応不要）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近自动归档（无需处理）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近自動歸檔（無需處理）"
+          }
+        }
+      }
+    },
+    "identity.inbox.autoFiled.row": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ → %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ → %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ → %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ → %2$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ → %2$@"
+          }
+        }
+      }
+    },
     "identity.inbox.footer.admin": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dieses Gerät ist Identitätsverwalter: Unterlagen mit passender Ausweisnummer wurden automatisch zugeordnet; unten stehen die, die Sie brauchen."
+            "value": "Dieses Gerät ist Identitätsverwalter: Unterlagen mit passender Ausweis-, Akten- oder Aufnahmenummer wurden automatisch zugeordnet; unten stehen die, die Sie brauchen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This device is an identity admin: records with a matching ID were linked automatically; below are the ones that need you."
+            "value": "This device is an identity admin: records with a matching ID card, record number or admission number were linked automatically; below are the ones that need you."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この端末は管理者です。身分証番号が一致した記録は自動で振り分け済みで、以下は確認が必要なものです。"
+            "value": "この端末は管理者です。身分証番号・カルテ番号・入院番号が一致した記録は自動で振り分け済みで、以下は確認が必要なものです。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本机是身份管理员：身份证号命中的病历已自动归档；下面是需要你确认的。"
+            "value": "本机是身份管理员：身份证号、病案号或住院号命中的病历已自动归档；下面是需要你确认的。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "本機是身份管理員：身份證號命中的病歷已自動歸檔；下面是需要你確認的。"
+            "value": "本機是身份管理員：身份證號、病案號或住院號命中的病歷已自動歸檔；下面是需要你確認的。"
           }
         }
       }
@@ -20097,31 +20237,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Tabelle liegt verschlüsselt und getrennt auf diesem Gerät (nicht in der Studiendatenbank, kein Backup, keine Synchronisierung): je Patient nur Studien-ID ↔ Fingerabdrücke. Die Fingerabdrücke nutzen einen Schlüssel dieses Abteilungsbereichs, der im Schlüsselbund dieses Geräts bleibt. Eine Übereinstimmung der Ausweisnummer ordnet automatisch zu; stimmen nur Name, Geschlecht und Geburtsdatum überein, ist es ein Vorschlag zum Bestätigen."
+            "value": "Die Tabelle liegt verschlüsselt und getrennt auf diesem Gerät (nicht in der Studiendatenbank, kein Backup, keine Synchronisierung): je Patient nur Studien-ID ↔ Fingerabdrücke. Die Fingerabdrücke nutzen einen Schlüssel dieses Abteilungsbereichs, der im Schlüsselbund dieses Geräts bleibt. Eine Übereinstimmung von Ausweis-, Akten- oder Aufnahmenummer ordnet automatisch zu; stimmen nur Name, Geschlecht und Geburtsdatum überein, ist es ein Vorschlag zum Bestätigen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The table is encrypted on this device on its own (apart from the research database, no backup, no sync): each patient is only research ID ↔ fingerprints. Fingerprints use a key for this department space that stays in this device's Keychain. An ID-card match links automatically; a match on name + sex + birth date only is a suggestion you confirm."
+            "value": "The table is encrypted on this device on its own (apart from the research database, no backup, no sync): each patient is only research ID ↔ fingerprints. Fingerprints use a key for this department space that stays in this device's Keychain. An ID-card, record-number or admission-number match links automatically; a match on name + sex + birth date only is a suggestion you confirm."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "照合表はこの端末に単独で暗号化保存されます（研究データベースとは別、バックアップ・同期なし）。患者ごとに「研究 ID ↔ 指紋」のみを記録します。指紋はこの診療科スペース専用の鍵で計算し、鍵はこの端末のキーチェーンにのみあります。身分証番号が一致すれば自動で振り分け、氏名・性別・生年月日の一致だけなら候補として表示し、確認が必要です。"
+            "value": "照合表はこの端末に単独で暗号化保存されます（研究データベースとは別、バックアップ・同期なし）。患者ごとに「研究 ID ↔ 指紋」のみを記録します。指紋はこの診療科スペース専用の鍵で計算し、鍵はこの端末のキーチェーンにのみあります。身分証番号・カルテ番号・入院番号が一致すれば自動で振り分け、氏名・性別・生年月日の一致だけなら候補として表示し、確認が必要です。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "对照表在本机单独加密保存（与研究库分开、不进备份、不同步）：每位患者只记 研究编号 ↔ 指纹。指纹由本科室空间专用密钥算出，密钥只在本机钥匙串。身份证号命中自动归档；仅姓名+性别+出生日期一致时只提示，需要你确认。"
+            "value": "对照表在本机单独加密保存（与研究库分开、不进备份、不同步）：每位患者只记 研究编号 ↔ 指纹。指纹由本科室空间专用密钥算出，密钥只在本机钥匙串。身份证号、病案号或住院号命中自动归档；仅姓名+性别+出生日期一致时只提示，需要你确认。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "對照表在本機單獨加密保存（與研究庫分開、不進備份、不同步）：每位患者只記 研究編號 ↔ 指紋。指紋由本科室空間專用密鑰算出，密鑰只在本機鑰匙串。身份證號命中自動歸檔；僅姓名+性別+出生日期一致時只提示，需要你確認。"
+            "value": "對照表在本機單獨加密保存（與研究庫分開、不進備份、不同步）：每位患者只記 研究編號 ↔ 指紋。指紋由本科室空間專用密鑰算出，密鑰只在本機鑰匙串。身份證號、病案號或住院號命中自動歸檔；僅姓名+性別+出生日期一致時只提示，需要你確認。"
           }
         }
       }
@@ -20161,37 +20301,72 @@
         }
       }
     },
+    "identity.linked.admission": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per Aufnahmenummer-Fingerabdruck automatisch %1$@ zugeordnet (%2$@)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filed automatically to %1$@ by admission-number fingerprint (%2$@)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "入院番号の指紋で %1$@ に自動で振り分けました（%2$@）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已通过住院号指纹自动归档到 %1$@（%2$@）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已通過住院號指紋自動歸檔到 %1$@（%2$@）"
+          }
+        }
+      }
+    },
     "identity.matching.footer": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ausweisnummer (nur mit gültiger Prüfziffer) oder Aktennummer stimmt: automatisch zugeordnet. Aufnahmenummer oder Name + Geschlecht + Geburtsdatum stimmen: nur Vorschlag. Mehrere oder keine Personen: Eingang."
+            "value": "Ausweisnummer (nur mit gültiger Prüfziffer), Aktennummer oder Aufnahmenummer passt zu einem Patienten: automatisch zugeordnet (ein Treffer über die Aufnahmenummer wird als „per Aufnahmenummer-Fingerabdruck automatisch zugeordnet“ protokolliert). Aufnahmenummer und Ausweis-/Aktennummer zeigen auf verschiedene Patienten oder die Aufnahmenummer passt zu mehreren: Eingang. Nur Name + Geschlecht + Geburtsdatum stimmen: Vorschlag. Kein Treffer: Eingang."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "ID card (only if its check digit is right) or record number match: linked automatically. Admission number or name + sex + birth date match: suggestion only. Several possible people or none: inbox."
+            "value": "ID card (only if its check digit is right), record number or admission number matches one patient: linked automatically (an admission-number match is logged as “filed automatically by admission-number fingerprint”). Admission number and ID card / record number point to different patients, or the admission number matches several: inbox. Only name + sex + birth date match: suggestion. No match: inbox."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "身分証番号（検査数字が正しいもののみ）またはカルテ番号が一致：自動で振り分け。入院番号または氏名・性別・生年月日が一致：候補のみ。複数該当または該当なし：未振り分け。"
+            "value": "身分証番号（検査数字が正しいもののみ）、カルテ番号または入院番号が 1 人の患者に一致：自動で振り分け（入院番号の一致は「入院番号の指紋で自動振り分け」と記録）。入院番号と身分証番号／カルテ番号が別の患者を指す、または入院番号が複数の患者に一致：未振り分け。氏名・性別・生年月日だけが一致：候補のみ。一致なし：未振り分け。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "身份证号（校验位不对的不算）或病案号命中：自动归档。住院号或姓名+性别+出生日期命中：只提示。多人可能或都不中：进待归档。"
+            "value": "身份证号（校验位不对的不算）、病案号或住院号命中一位患者：自动归档（住院号命中记为“通过住院号指纹自动归档”）。住院号与身份证号/病案号指向不同患者，或住院号对应多位患者：进待归档。仅姓名+性别+出生日期一致：只提示。都不中：进待归档。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "身份證號（校驗位不對的不算）或病案號命中：自動歸檔。住院號或姓名+性別+出生日期命中：只提示。多人可能或都不中：進待歸檔。"
+            "value": "身份證號（校驗位不對的不算）、病案號或住院號命中一位患者：自動歸檔（住院號命中記為「通過住院號指紋自動歸檔」）。住院號與身份證號/病案號指向不同患者，或住院號對應多位患者：進待歸檔。僅姓名+性別+出生日期一致：只提示。都不中：進待歸檔。"
           }
         }
       }
@@ -20500,13 +20675,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "文件已加密，必须配合恢复码才能打开。新生成的恢复码会让旧文件随旧码一起保留有效，请销毁不再使用的旧文件。"
+            "value": "文件已加密，必须配合恢复码才能打开。旧的恢复文件配旧的恢复码仍然有效，不再使用的请销毁。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "文件已加密，必須配合恢復碼才能打開。新生成的恢復碼會讓舊文件隨舊碼一起保留有效，請銷燬不再使用的舊文件。"
+            "value": "文件已加密，必須配合恢復碼才能打開。舊的恢復文件配舊的恢復碼仍然有效，不再使用的請銷燬。"
           }
         }
       }
@@ -20517,31 +20692,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zur Wiederherstellung braucht es beides: die Datei (auf Computer oder USB-Stick) und den Code (auf Papier, getrennt aufbewahrt). Die Datei allein lässt sich nicht öffnen."
+            "value": "Zur Wiederherstellung braucht es immer beides: die Datei (auf Computer oder USB-Stick) und den Code (auf Papier, getrennt aufbewahrt). Die Datei allein lässt sich nicht öffnen, und der Code allein stellt nichts wieder her – die Tabelle steckt in der Datei, nicht im Code."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recovery needs both: the recovery file (on a computer or USB stick) and the recovery code (written on paper, kept apart). The file alone cannot be opened."
+            "value": "Recovery needs both, always: the recovery file (on a computer or USB stick) and the recovery code (written on paper, kept apart). The file alone cannot be opened, and the code alone restores nothing — the table is in the file, not in the code."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "復元には両方が必要です：復元ファイル（パソコンや USB メモリ）と復元コード（紙に書いて別に保管）。ファイルだけでは開けません。"
+            "value": "復元には必ず両方が必要です：復元ファイル（パソコンや USB メモリ）と復元コード（紙に書いて別に保管）。ファイルだけでは開けず、コードだけでも復元できません。照合表はファイルの中にあり、コードには含まれません。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "恢复需要两样：恢复文件（存电脑或 U 盘）+ 恢复码（抄在纸上，分开保管）。只有文件没有码打不开。"
+            "value": "恢复需要两样，缺一不可：恢复文件（存电脑或 U 盘）+ 恢复码（抄在纸上，分开保管）。只有文件打不开，只有恢复码也恢复不了——对照表在文件里，不在码里。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "恢復需要兩樣：恢復文件（存電腦或 U 盤）+ 恢復碼（抄在紙上，分開保管）。只有文件沒有碼打不開。"
+            "value": "恢復需要兩樣，缺一不可：恢復文件（存電腦或 U 盤）+ 恢復碼（抄在紙上，分開保管）。只有文件打不開，只有恢復碼也恢復不了——對照表在文件裡，不在碼裡。"
           }
         }
       }
@@ -20587,31 +20762,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der Code wird nur dieses eine Mal angezeigt. Schreiben Sie ihn auf Papier und bewahren Sie ihn offline auf; speichern Sie die Datei auf einem Computer oder USB-Stick. Auf einem neuen Gerät holen Sie die Tabelle mit „Aus Wiederherstellungsdatei importieren“ zurück."
+            "value": "Zur Wiederherstellung braucht es zweierlei: diesen Code und die Datei, die Sie unten sichern – eins allein genügt nicht. Der Code wird nur dieses eine Mal angezeigt: auf Papier schreiben und offline aufbewahren; die Datei getrennt vom Code auf einem Computer oder USB-Stick sichern. Auf einem neuen Gerät mit „Aus Wiederherstellungsdatei importieren“ die Datei wählen und den Code eingeben."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The code is shown only this once. Write it on paper and keep it offline, then save the recovery file to a computer or USB stick. On a new device, use “Import from a recovery file” to bring the table back."
+            "value": "Recovery takes two things: this code and the recovery file you save below — neither works alone. The code is shown only this once: write it on paper and keep it offline; save the file to a computer or USB stick, apart from the code. On a new device, use “Import from a recovery file”, choose the file and enter the code to bring the table back."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "復元コードは今回だけ表示されます。紙に書いてオフラインで保管し、復元ファイルをパソコンや USB メモリに保存してください。新しい端末では「復元ファイルから取り込む」で照合表を戻せます。"
+            "value": "復元には 2 つが必要です：この復元コードと、下で保存する復元ファイル。どちらか一方では復元できません。コードは今回だけ表示されます。紙に書いてオフラインで保管し、ファイルはパソコンや USB メモリにコードとは別に保存してください。新しい端末では「復元ファイルから取り込む」でファイルを選び、コードを入力すると照合表を戻せます。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "恢复码只显示这一次。请抄在纸上离线保存，再把恢复文件存到电脑或 U 盘。新设备上用“从恢复文件导入”即可恢复对照表。"
+            "value": "恢复要靠两样：这个恢复码 + 下面保存的恢复文件，缺一不可。恢复码只显示这一次，请抄在纸上离线保存；恢复文件存到电脑或 U 盘，与恢复码分开放。新设备上用“从恢复文件导入”，选文件再输入恢复码即可恢复对照表。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "恢復碼只顯示這一次。請抄在紙上離線保存，再把恢復文件存到電腦或 U 盤。新設備上用「從恢復文件匯入」即可恢復對照表。"
+            "value": "恢復要靠兩樣：這個恢復碼 + 下面保存的恢復文件，缺一不可。恢復碼只顯示這一次，請抄在紙上離線保存；恢復文件存到電腦或 U 盤，與恢復碼分開放。新設備上用「從恢復文件匯入」，選文件再輸入恢復碼即可恢復對照表。"
           }
         }
       }
@@ -20657,31 +20832,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wiederherstellungscode und -datei erstellen"
+            "value": "Wiederherstellungsdatei und Code erstellen"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create a recovery code and file"
+            "value": "Create a recovery file and code"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "復元コードと復元ファイルを作成"
+            "value": "復元ファイルと復元コードを作成"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "生成恢复码和恢复文件"
+            "value": "生成恢复文件和恢复码"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "生成恢復碼和恢復文件"
+            "value": "生成恢復文件和恢復碼"
           }
         }
       }
@@ -20692,31 +20867,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Noch kein Wiederherstellungscode: Wird dieses Gerät ersetzt oder verloren, ist die Tabelle weg (die Studiendatenbank bleibt unberührt)."
+            "value": "Noch keine Wiederherstellungsdatei mit Code: Wird dieses Gerät ersetzt oder verloren, ist die Tabelle weg (die Studiendatenbank bleibt unberührt)."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No recovery code yet: if this device is replaced or lost the table is gone (the research database is not affected)."
+            "value": "No recovery file and code yet: if this device is replaced or lost the table is gone (the research database is not affected)."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "復元コードがまだありません。端末の交換や紛失で照合表は失われます（研究データベースには影響しません）。"
+            "value": "復元ファイルと復元コードがまだありません。端末の交換や紛失で照合表は失われます（研究データベースには影響しません）。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还没有恢复码：换设备或丢失本机时对照表将作废（研究库不受影响）。"
+            "value": "还没有恢复文件和恢复码：换设备或丢失本机时对照表将作废（研究库不受影响）。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "還沒有恢復碼：換設備或丟失本機時對照表將作廢（研究庫不受影響）。"
+            "value": "還沒有恢復文件和恢復碼：換設備或丟失本機時對照表將作廢（研究庫不受影響）。"
           }
         }
       }
@@ -20937,31 +21112,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wählen Sie die Datei und geben Sie den Code ein. Danach ist dieses Gerät Identitätsverwalter."
+            "value": "Sie brauchen beides: Wiederherstellungsdatei wählen und den dazugehörigen Code eingeben. Danach ist dieses Gerät Identitätsverwalter."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose the recovery file and enter its code. After that this device is an identity admin."
+            "value": "You need both: choose the recovery file, then enter the code that belongs to it. After that this device is an identity admin."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "復元ファイルを選び、復元コードを入力します。復元後、この端末は管理者になります。"
+            "value": "両方が必要です：復元ファイルを選び、それに対応する復元コードを入力してください。復元後、この端末は管理者になります。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择恢复文件并输入恢复码。恢复后本机成为身份管理员。"
+            "value": "两样都要：选择恢复文件，再输入它对应的恢复码。恢复后本机成为身份管理员。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "選擇恢復文件並輸入恢復碼。恢復後本機成為身份管理員。"
+            "value": "兩樣都要：選擇恢復文件，再輸入它對應的恢復碼。恢復後本機成為身份管理員。"
           }
         }
       }
@@ -21147,31 +21322,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wiederherstellungscode"
+            "value": "Wiederherstellungsdatei + Code"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recovery code"
+            "value": "Recovery file + code"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "復元コード"
+            "value": "復元ファイル＋復元コード"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "恢复码"
+            "value": "恢复文件 + 恢复码"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "恢復碼"
+            "value": "恢復文件 + 恢復碼"
           }
         }
       }
@@ -29922,6 +30097,111 @@
           "stringUnit": {
             "state": "translated",
             "value": "新增患者"
+          }
+        }
+      }
+    },
+    "patients.add.badYear": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geburtsjahr bitte vierstellig eingeben (z. B. 1968)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the birth year as 4 digits (e.g. 1968)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生年は 4 桁の数字で入力してください（例：1968）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出生年份请填 4 位数字（如 1968）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出生年份請填 4 位數字（如 1968）。"
+          }
+        }
+      }
+    },
+    "patients.add.fromId": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geschlecht und Geburtsjahr wurden aus der Ausweisnummer übernommen und lassen sich ändern. Die Ausweisnummer selbst wird nicht gespeichert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sex and birth year were filled in from the ID number; you can change them. The ID number itself is not stored."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "性別と生年を身分証番号から入力しました。変更できます。身分証番号そのものは保存しません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已按身份证号填好性别和出生年份，可以修改。身份证号本身不保存。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已按身份證號填好性別和出生年份，可以修改。身份證號本身不保存。"
+          }
+        }
+      }
+    },
+    "patients.add.fromRecord": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geschlecht und Geburtsjahr stammen aus der Ausweisnummer dieser Unterlage und lassen sich ändern. Die Ausweisnummer selbst wird nicht gespeichert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sex and birth year come from the ID number in this record; you can change them. The ID number itself is not stored."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "性別と生年はこの記録の身分証番号から取りました。変更できます。身分証番号そのものは保存しません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "性别和出生年份取自这份病历中的身份证号，可以修改。身份证号本身不保存。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "性別和出生年份取自這份病歷中的身份證號，可以修改。身份證號本身不保存。"
           }
         }
       }

@@ -124,10 +124,20 @@ enum IdentityText {
     static func suggestion(_ d: LinkDecision, model: AppModel) -> String? {
         let codes = d.candidates.compactMap { model.patient($0)?.studyCode }
         switch d.kind {
-        case .automatic: return codes.first.map { LF("identity.linked", $0, basis(d.basis)) }
+        case .automatic: return codes.first.map { linked($0, d.basis) }
         case .suggestion: return codes.first.map { LF("identity.maybe", $0, basis(d.basis)) }
         case .inbox: return codes.isEmpty ? nil : LF("identity.candidates", codes.joined(separator: "、"))
         }
+    }
+
+    /// "已通过身份指纹自动归档到 CS-0001（身份证号一致）"; an admission-number hit says 住院号指纹 (decision 1).
+    static func linked(_ code: String, _ b: LinkBasis?) -> String {
+        b == .admissionNumber ? LF("identity.linked.admission", code, basis(b)) : LF("identity.linked", code, basis(b))
+    }
+
+    /// The audit wording of an automatic link: 通过住院号指纹自动归档 / 通过身份指纹自动归档.
+    static func autoFiledBy(_ b: LinkBasis) -> String {
+        b == .admissionNumber ? L("identity.autoFiled.admissionNumber") : L("identity.autoFiled.identity")
     }
 
     static func error(_ e: Error) -> String {

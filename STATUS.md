@@ -17,43 +17,66 @@ no App Review, no external testing, no release.
   value is stored anywhere.
 - **Matching** (`LinkageMatcher`): ID or MRN on exactly one patient and nothing contradicting → automatic (audit note
   `identity-link auto (nationalId) · 通过身份指纹自动归档`, no value). ID hit but name/sex/birth date differ → suggestion
-  with a warning. Admission number or name + sex + birth date → suggestion only (可能是 CS-xxxx, a person confirms).
+  with a warning. **Admission number (住院号指纹) on exactly one patient → automatic** (user decision 2026-12-14; audit
+  note `identity-link auto (admissionNumber) · 通过住院号指纹自动归档`), except: the admission number and an ID / MRN
+  point to different patients (the record's ID or MRN is someone else's, or the matched patient has a different one),
+  or the number is on more than one patient → 待归档 with the candidates and a warning; an admission-number hit whose
+  name + sex + birth date disagree with the patient stays a warned suggestion. Name + sex + birth date alone →
+  suggestion only (可能是 CS-xxxx, a person confirms).
   Patients with a different valid ID are excluded from name-based suggestions (namesakes). Several candidates or none →
   待归档 (一键新建患者 registers the record's fingerprints). Placement: admission-number fingerprint → that admission;
   else the record's admission day (shifted by the patient's offset) inside an admission; else 新建第 N 次住院 waits on
   the patient page for confirmation. An admission that already carries another admission number never swallows a
-  later one.
+  later one, and 新建第 N 次住院 is numbered among all the patient's admissions (fix for CI run 49230639939, where
+  CS-0001's second admission read 第 1 次 on iPhone and iPad and B12UITests failed).
 - **Flow**: 添加病历 reads the raw lines in memory (`DocumentPipeline.readPagesKeepingRaw`), fingerprints them on an
   identity-admin device, then the text is scrubbed as before and the raw lines are dropped. Records that arrive by sync
   (or before the table existed) are linked when the inbox opens or after a package / nearby import
   (`LinkageService.resolveInbox`, reads the stored PDF again in memory). Master table import: `IdentityLinker.registerTable`
-  (ID / name / sex / birth / MRN / admission columns; identifier columns still dropped). New patient: optional typed ID
-  (fingerprint only; check digit and duplicates refused). Scrubber also removes 出生日期 / 证件号码 / 公民身份号码 /
+  (ID / name / sex / birth / MRN / admission columns; identifier columns still dropped). New patient (sheet, decision 4
+  of 2026-12-14): an ID typed with a valid check digit fills 性别 and 出生年份 at once, and 新建患者 from a 待归档 record
+  takes them from that record's valid ID (`IdentityDemographics`, `IdentityProbe.derivedSex / derivedBirthYear`); the
+  person can change both; only the derived sex and birth year reach the research database, the ID only as a
+  fingerprint in the table (check digit and duplicates refused). Scrubber also removes 出生日期 / 证件号码 / 公民身份号码 /
   患者ID / 登记号 labels and the given name of a name written with a space ("姓名：王 沐辰").
 - **Roles**: 身份管理员 = devices holding the table — the project owner (who turns it on) plus at most two designated
   space members; a designated member gets the table by importing a recovery file + code on their device. Other members
   only upload: their records wait in 待归档, are linked on an identity admin's device and the link (document → patient,
   new patients, confirmed admissions) syncs back through the normal encrypted packages; fingerprints never do.
-- **Recovery / destroy**: recovery code = 26 Crockford base32 characters (130 bits, shown once) + recovery file sealed
-  under HKDF(code, random salt); both are needed. 销毁对照表 deletes file + key (audited), research database untouched.
-- **UI**: 待归档 row 可能是 CS-xxxx（依据）+ 确认 / 换人… / 新建患者, warnings for contradictions and unreadable IDs;
-  添加病历 result shows 已通过身份指纹自动归档到 …; patient page 身份对照 已登记 ✓ / 未登记 (tap to register an ID) /
+- **Recovery / destroy** (decision 2 of 2026-12-14: stays recovery file + recovery code): recovery code = 26 Crockford
+  base32 characters (130 bits, shown once) + recovery file sealed under HKDF(code, random salt); both are needed — the
+  table is in the file, the code only opens it. The UI says so wherever recovery appears (section 恢复文件 + 恢复码,
+  intro, footers, restore sheet). 销毁对照表 deletes file + key (audited), research database untouched.
+- **UI**: 待归档 row 可能是 CS-xxxx（依据）+ 确认 / 换人… / 新建患者 (opens the new-patient sheet), warnings for
+  contradictions and unreadable IDs; above the list, 最近自动归档（无需处理）: file → CS-xxxx · 通过住院号指纹自动归档 /
+  通过身份指纹自动归档 (from the audit log, `IdentityLinker.recentlyAutoFiled`); 添加病历 result shows
+  已通过身份指纹自动归档到 … / 已通过住院号指纹自动归档到 …; patient page 身份对照 已登记 ✓ / 未登记 (tap to register an ID) /
   仅身份管理员设备可见, and 待确认的住院; 项目设置 → 身份对照表 (switch, MRN switch, counts, 身份管理员, 恢复码,
-  从恢复文件导入, 销毁). Five languages (95 new keys), build_strings --check clean.
+  从恢复文件导入, 销毁). Five languages (105 new keys), build_strings --check clean.
 - **Tests (Linux, synthetic only)**: B12LinkageTests (8: check digit incl. every single-digit misreading, normalisation,
   extraction, keyed fingerprints, matcher decisions, admission placement, sealed vault + recovery + destroy, master
   table) and B12LinkageStoreTests (2). Simulation: 60 synthetic patients, 2–3 admissions each, a new admission number
   every time, 5 namesake pairs, 20 records with a one-digit OCR error in the ID, no-ID records, traditional characters
-  / spaces in names; half registered from a master table. 450 records → automatic 156 (34.7 %), **wrong automatic
-  links 0**, suggestions 259 (1 wrong suggestion, a namesake, caught by the reviewer), inbox 35; waiting for a person
-  65.3 %, of which 230 are correct admission-number suggestions (lab reports / discharge summaries without an ID).
+  / spaces in names; half registered from a master table. 450 records → **automatic 386 (85.8 %)** = 156 by ID + 230
+  by admission number, **wrong automatic links 0**, suggestions 29 (1 wrong suggestion, a namesake, caught by the
+  reviewer), inbox 35; **waiting for a person 14.2 %** (before decision 1: automatic 34.7 %, waiting 65.3 %).
+  Metrics in the project's work/b12-metrics.json.
   All 150 admissions created by confirmation, 0 records in a wrong admission. Leak scan: every export shape × csv/xlsx/REDCap,
   codebooks, variable catalog, frozen version, evaluation CSVs, audit log, second-centre table and every text cell of
   the research database — 0 fingerprints, 0 identity values. Two-device test: member upload → owner links on sync →
   member receives the link; neither database contains a fingerprint. Linux `swift test` 202 tests, 0 failures.
   UI: B12UITests (iPhone + iPad; fixture `-CA_UITEST_FIXTURE b12`, screens opened with `-CA_B12_SCREEN`).
-- Known limits: several identity-admin devices each update their own copy (no admin-to-admin sync); recovery needs the
-  file and the code (a code alone cannot carry the table); department-space members still receive the original PDFs
+- Known limits:
+  - **No sync between identity-admin devices** (decision 3 of 2026-12-14). Each identity admin (owner + at most two)
+    holds its own copy of the table from the recovery file it imported; a patient registered, a record linked or an
+    admission number learnt on one admin device is not known to the others. Records linked on one admin device still
+    reach everyone through the normal research-database sync (the link, never a fingerprint), but another admin's
+    table does not learn the fingerprints, so the same person may be suggested or put in 待归档 there. Workaround:
+    one admin device does the linking, or re-hand a fresh recovery file + code to the other admins.
+  - Admission-number auto-filing trusts the number: a record with no ID and no birth date (lab report) whose 住院号 is
+    misread into exactly another patient's existing admission number would be filed to that patient (not seen in the
+    simulation; the audit note 通过住院号指纹自动归档 and the 最近自动归档 list make it visible).
+  - Recovery needs the file and the code (a code alone cannot carry the table); department-space members still receive the original PDFs
   (P2 design) — the table only keeps fingerprints out of sync; Swift strings cannot be zeroed, raw lines are dropped,
   not wiped; name extraction needs a 姓名 label.
 

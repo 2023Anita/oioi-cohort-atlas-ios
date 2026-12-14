@@ -503,3 +503,137 @@ struct IdentityRestoreSheet: View {
         }
     }
 }
+
+// MARK: - new patient (decision 4, 2026-12-14)
+
+/// 新增患者 / 新建患者. A typed ID with a valid GB 11643 check digit fills 性别 and 出生年 at once; from a 待归档
+/// record, the record's own valid ID did (IdentityProbe.derived…). The person can still change both. The research
+/// database gets only the sex and the birth year; the ID itself is never stored (the table keeps its fingerprint).
+struct NewPatientSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    /// nil = typed by a person (patient list); a document id = 新建患者 from that 待归档 record.
+    let documentId: String?
+    var onCreated: (Patient) -> Void = { _ in }
+
+    /// Memory only; cleared when the sheet goes away.
+    @State private var typedId = ""
+    @State private var sex: Sex = .unknown
+    @State private var birthYear = ""
+    @State private var filledFromId = false
+    @State private var prepared = false
+
+    private var year: Int? {
+        guard let y = Int(birthYear.trimmingCharacters(in: .whitespaces)), (1880...2100).contains(y) else { return nil }
+        return y
+    }
+    private var yearInvalid: Bool { !birthYear.trimmingCharacters(in: .whitespaces).isEmpty && year == nil }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if documentId == nil && model.isIdentityAdmin {
+                    Section {
+                        TextField(L("identity.typedId.placeholder"), text: $typedId)
+                            .keyboardType(.asciiCapable).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                            .font(Theme.mono(.body))
+                            .accessibilityIdentifier("patients.add.nationalId")
+                    } footer: {
+                        Text(L("identity.typedId.message")).font(Theme.caption)
+                    }
+                }
+                Section {
+                    Picker(L("patients.sex"), selection: $sex) {
+                        ForEach([Sex.male, .female, .other, .unknown], id: \.self) { s in Text(L("sex.\(s.rawValue)")).tag(s) }
+                    }
+                    .accessibilityIdentifier("patients.add.sex")
+                    LabeledContent(L("patients.birthYearLabel")) {
+                        TextField("", text: $birthYear)
+                            .keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing)
+                            .font(Theme.mono(.body))
+                            .accessibilityIdentifier("patients.add.birthYear")
+                    }
+                } footer: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if filledFromId {
+                            Text(documentId == nil ? L("patients.add.fromId") : L("patients.add.fromRecord"))
+                                .font(Theme.caption).foregroundStyle(Theme.accent)
+                                .accessibilityIdentifier("patients.add.derived")
+                        }
+                        if yearInvalid { Text(L("patients.add.badYear")).font(Theme.caption).foregroundStyle(Theme.caution) }
+                        Text(L("patients.add.message")).font(Theme.caption)
+                    }
+                }
+            }
+            .canvas()
+            .navigationTitle(documentId == nil ? L("patients.add") : L("identity.newPatient"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L("common.cancel")) { typedId = ""; dismiss() }.accessibilityIdentifier("patients.add.cancel")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L("common.create")) { create() }
+                        .disabled(yearInvalid || model.readOnly)
+                        .accessibilityIdentifier("patients.add.create")
+                }
+            }
+            .onChange(of: typedId) { _, raw in
+                // Filled when the ID becomes valid; what the person changes afterwards stays.
+                if let d = IdentityDemographics(nationalId: raw) {
+                    sex = d.sex; birthYear = String(d.birthYear); filledFromId = true
+                } else if filledFromId {
+                    filledFromId = false
+                }
+            }
+            .onAppear { prepare() }
+            .onDisappear { typedId = "" }
+        }
+    }
+
+    private func prepare() {
+        guard !prepared else { return }
+        prepared = true
+        if let documentId, let probe = model.linker?.pending(documentId: documentId)?.probe {
+            if let s = probe.derivedSex { sex = s }
+            if let y = probe.derivedBirthYear { birthYear = String(y) }
+            filledFromId = probe.derivedSex != nil || probe.derivedBirthYear != nil
+        }
+        // UI tests (-CA_B12_TYPED_ID): the synthetic ID is typed in for the screenshot.
+        if AppModel.isUITest, documentId == nil, let raw = AppModel.launchValue("-CA_B12_TYPED_ID") { typedId = raw }
+    }
+
+    private func create() {
+        let raw = typedId
+        typedId = ""
+        let y = year
+        if let linker = model.linker, linker.isActive {
+            do {
+                let p: Patient
+                if let documentId {
+                    p = try linker.createPatient(forDocument: documentId, sex: sex, birthYear: .some(y), actor: model.reviewer)
+                } else {
+                    p = try linker.createPatient(typedNationalId: raw, sex: sex, birthYear: .some(y), actor: model.reviewer)
+                }
+                model.identityRevision += 1
+                model.reload(); model.reloadProjects()
+                if documentId != nil { model.toast = LF("identity.newPatient.done", p.studyCode) }
+                onCreated(p)
+                dismiss()
+            } catch {
+                model.errorMessage = IdentityText.error(error)
+            }
+            return
+        }
+        guard let s = model.snapshot else { return }
+        let prefix = s.project.centerCode.isEmpty ? "P" : s.project.centerCode
+        // b7: in a department space each member numbers inside its own block (A01-M2-0001), so codes never collide.
+        let code = (try? model.repository?.nextStudyCode(projectId: s.project.id)) ?? Deidentifier.studyCode(prefix: prefix, index: s.patients.count + 1)
+        let p = Patient(projectId: s.project.id, studyCode: code, sex: sex, birthYear: y,
+                        dateShiftDays: Deidentifier.dateShift(seed: Deidentifier.randomSeed()))
+        model.perform({ try $0.addPatient(p, actor: model.reviewer) })
+        onCreated(p)
+        dismiss()
+    }
+}

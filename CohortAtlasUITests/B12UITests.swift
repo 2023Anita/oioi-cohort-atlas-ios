@@ -1,8 +1,9 @@
 // b12 UI tests (iPhone + iPad in CI): the 身份对照表 screens with the synthetic fixture -CA_UITEST_FIXTURE b12, each
 // opened directly with -CA_B12_SCREEN so the screenshots do not depend on navigation: 添加病历 result with an
-// automatic link and a suggestion, 待归档 with 可能是 CS-xxxx + 确认 / 换人 / 新建患者, the patient page (身份对照 已登记,
-// 待确认的住院), project settings entry, the table screen, 身份管理员 and 恢复码. Synthetic data only; screenshots are
-// evidence only.
+// automatic link and a suggestion, 待归档 with 可能是 CS-xxxx + 确认 / 换人 / 新建患者 and the 通过住院号指纹自动归档
+// note, the patient page (身份对照 已登记, 新建第 2 次住院), project settings entry, the table screen, 身份管理员 and
+// 恢复码, the new-patient sheet with 性别 / 出生年 from a typed ID and from a record's ID. Synthetic data only;
+// screenshots are evidence only.
 
 import XCTest
 
@@ -28,7 +29,34 @@ final class B12UITests: XCTestCase {
         XCTAssertTrue(containing(app, "姓名+性别+出生日期一致").exists, "basis of the suggestion")
         XCTAssertTrue(containing(app, "换人").exists, "换人")
         XCTAssertTrue(containing(app, "新建患者").exists, "新建患者")
+        XCTAssertTrue(containing(app, "通过住院号指纹自动归档").exists, "auto-filed by admission number, shown above 待归档")
         add(screenshot(app, "b12_inbox_suggestion_\(device)"))
+    }
+
+    /// Synthetic GB 11643 ID (same rule as the fixture).
+    static func syntheticId(birth: String, seq: Int, male: Bool) -> String {
+        var s = seq % 1000
+        if (s % 2 == 1) != male { s = (s + 1) % 1000 }
+        let body = "320281" + birth + String(format: "%03d", s)
+        let w = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2]
+        var sum = 0
+        for (c, x) in zip(body, w) { sum += Int(String(c))! * x }
+        return body + String(Array("10X98765432")[sum % 11])
+    }
+
+    @MainActor
+    func testNewPatientFillsSexAndBirthYearFromId() {
+        var app = launch("zh-Hans", locale: "zh_CN", extra: ["-CA_UITEST_FIXTURE", "b12", "-CA_B12_SCREEN", "newpatient",
+                                                            "-CA_B12_TYPED_ID", Self.syntheticId(birth: "19830618", seq: 141, male: false)])
+        XCTAssertTrue(containing(app, "已按身份证号填好").waitForExistence(timeout: 30), "sex and birth year filled from the typed ID")
+        XCTAssertEqual(byId(app, "patients.add.birthYear").value as? String, "1983")
+        add(screenshot(app, "b12_new_patient_typed_id_\(device)"))
+        app.terminate()
+
+        app = open("newpatient-record")
+        XCTAssertTrue(containing(app, "取自这份病历").waitForExistence(timeout: 30), "sex and birth year from the record's ID")
+        XCTAssertEqual(byId(app, "patients.add.birthYear").value as? String, "1969")
+        add(screenshot(app, "b12_new_patient_from_record_\(device)"))
     }
 
     @MainActor

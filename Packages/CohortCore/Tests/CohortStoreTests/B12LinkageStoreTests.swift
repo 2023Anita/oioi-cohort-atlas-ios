@@ -139,7 +139,7 @@ final class B12LinkageStoreTests: XCTestCase {
 
     struct Metrics: Codable {
         var records = 0, automatic = 0, wrongAutomatic = 0, suggestions = 0, wrongSuggestions = 0, inbox = 0, inboxWithCandidates = 0
-        var noIdentity = 0, autoByNationalId = 0, newPatients = 0, admissionNumberSuggestionsCorrect = 0
+        var noIdentity = 0, autoByNationalId = 0, autoByAdmissionNumber = 0, newPatients = 0, admissionNumberSuggestionsCorrect = 0
         var ocrErrorRecords = 0, ocrErrorAutomatic = 0, namesakeRecords = 0, namesakeAutomaticWrong = 0
         var newAdmissionsConfirmed = 0, recordsInWrongAdmission = 0, recordsWithoutAdmission = 0
         var firstContactRecords = 0
@@ -195,6 +195,7 @@ final class B12LinkageStoreTests: XCTestCase {
             case .automatic:
                 m.automatic += 1
                 if out.decision.basis == .nationalId { m.autoByNationalId += 1 }
+                if out.decision.basis == .admissionNumber { m.autoByAdmissionNumber += 1 }
                 if r.ocrError { m.ocrErrorAutomatic += 1 }
                 let truth = patientOf[r.person]
                 if out.decision.patientId != truth || truth == nil {
@@ -248,7 +249,8 @@ final class B12LinkageStoreTests: XCTestCase {
         XCTAssertEqual(m.recordsInWrongAdmission, 0)
         XCTAssertGreaterThan(m.ocrErrorRecords, 0); XCTAssertGreaterThan(m.automatic, 0)
         let report = """
-        B12_METRICS records=\(m.records) automatic=\(m.automatic) (\(String(format: "%.1f", m.automaticRate * 100))%) wrongAutomatic=\(m.wrongAutomatic) \
+        B12_METRICS records=\(m.records) automatic=\(m.automatic) (\(String(format: "%.1f", m.automaticRate * 100))%) \
+        byId=\(m.autoByNationalId) byAdmissionNumber=\(m.autoByAdmissionNumber) wrongAutomatic=\(m.wrongAutomatic) \
         suggestions=\(m.suggestions) wrongSuggestions=\(m.wrongSuggestions) inbox=\(m.inbox) inboxWithCandidates=\(m.inboxWithCandidates) \
         waiting=\(String(format: "%.1f", m.inboxRate * 100))% noIdentity=\(m.noIdentity) firstContact=\(m.firstContactRecords) \
         newPatients=\(m.newPatients) ocrErrorRecords=\(m.ocrErrorRecords) namesakeRecords=\(m.namesakeRecords) \
@@ -305,6 +307,10 @@ final class B12LinkageStoreTests: XCTestCase {
         let audit = try repo.audit(projectId: project.id, limit: 100_000)
         products.append(("audit.txt", Data(audit.map { "\($0.action.rawValue)|\($0.entity)|\($0.field)|\($0.oldValue)|\($0.newValue)|\($0.note)" }.joined(separator: "\n").utf8)))
         XCTAssertTrue(audit.contains { $0.note.contains("通过身份指纹自动归档") })
+        XCTAssertTrue(audit.contains { $0.note.contains("通过住院号指纹自动归档") })
+        let recent = try linker.recentlyAutoFiled(limit: 50)
+        XCTAssertFalse(recent.isEmpty); XCTAssertTrue(recent.contains { $0.basis == .admissionNumber })
+        XCTAssertTrue(recent.allSatisfy { $0.studyCode.hasPrefix("CS-") })
         let center = try repo.exportCenterTable(projectId: project.id)
         for e in try Zip.read(center.zip) { products.append(("center/" + e.name, e.data)) }
         // The whole research database, every text cell of every table.
@@ -348,6 +354,11 @@ final class B12LinkageStoreTests: XCTestCase {
         let id = SynthID12.make(birth: "19690303", seq: 41, male: true)
         let patient = try linker.createPatient(typedNationalId: id, actor: "主任")
         XCTAssertTrue(linker.isRegistered(patientId: patient.id))
+        // Decision 4: sex and birth year filled from the valid ID; the person may override them; no ID in the database.
+        XCTAssertEqual(patient.sex, .male); XCTAssertEqual(patient.birthYear, 1969)
+        let edited = try linker.createPatient(typedNationalId: SynthID12.make(birth: "19720808", seq: 52, male: false), sex: .other,
+                                              birthYear: .some(nil), actor: "主任")
+        XCTAssertEqual(edited.sex, .other); XCTAssertNil(edited.birthYear)
         XCTAssertThrowsError(try linker.createPatient(typedNationalId: SynthID12.oneDigitError(id, at: 8), actor: "主任"))
         XCTAssertThrowsError(try linker.createPatient(typedNationalId: id, actor: "主任"))
         func exchange(_ a: (CohortRepository, DeviceIdentity, DirectoryFileStore), _ b: (CohortRepository, DeviceIdentity, DirectoryFileStore)) throws {

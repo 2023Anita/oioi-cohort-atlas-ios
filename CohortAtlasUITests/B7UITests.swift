@@ -23,6 +23,7 @@ final class B7UITests: XCTestCase {
         for b in adds.allElementsBoundByIndex where b.exists && b.isEnabled && b.isHittable {
             b.tap()
             XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 2), "add-patient opened for a viewer")
+            XCTAssertFalse(app.buttons["patients.add.create"].exists, "new-patient sheet (b12) opened for a viewer")
         }
         XCTAssertTrue(containing(app, "A01-0001").waitForExistence(timeout: 5), "synced synthetic patients readable")
         add(screenshot(app, "viewer_readonly"))

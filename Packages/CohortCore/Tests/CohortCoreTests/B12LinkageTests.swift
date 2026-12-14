@@ -1,6 +1,6 @@
 // b12 identity linkage (core): GB 11643 check, normalisation (spaces, traditional/simplified), extraction from raw
 // lines, keyed fingerprints, the matcher's decisions (automatic only on a primary fingerprint without
-// contradiction), admission placement, the encrypted vault file, recovery file + code, destroy. Synthetic only.
+// contradiction, or on one admission number without an ID / MRN conflict), admission placement, the encrypted vault file, recovery file + code, destroy. Synthetic only.
 
 import XCTest
 @testable import CohortCore
@@ -40,6 +40,16 @@ final class B12LinkageTests: XCTestCase {
         XCTAssertNil(IdentityNormalize.nationalId(SynthID.make(birth: "19790231", seq: 1, male: true)))  // no 31 Feb
         XCTAssertEqual(IdentityNormalize.sex(fromNationalId: id), "M")
         XCTAssertEqual(IdentityNormalize.birthDate(fromNationalId: id), "19680412")
+        // 新建患者: sex and birth year from a valid ID only (decision 4, 2026-12-14).
+        XCTAssertEqual(IdentityDemographics(nationalId: id), IdentityDemographics(sex: .male, birthYear: 1968))
+        XCTAssertEqual(IdentityDemographics(nationalId: withX.lowercased()), IdentityDemographics(sex: .female, birthYear: 1979))
+        XCTAssertNil(IdentityDemographics(nationalId: SynthID.oneDigitError(id, at: 3)))
+        XCTAssertNil(IdentityDemographics(nationalId: "110105790101002"))
+        let fp = IdentityFingerprinter(keys: .generate())
+        let pr = fp.probe(IdentityExtractor.extract(lines: ["身份证号：\(id)"]), medicalRecordNumberEnabled: false)
+        XCTAssertEqual(pr.derivedSex, .male); XCTAssertEqual(pr.derivedBirthYear, 1968)
+        let bad = fp.probe(IdentityExtractor.extract(lines: ["性别：女", "身份证号：\(SynthID.oneDigitError(id, at: 9))"]), medicalRecordNumberEnabled: false)
+        XCTAssertNil(bad.derivedSex); XCTAssertNil(bad.derivedBirthYear)
     }
 
     func testNameSexBirthNormalisation() {
@@ -117,11 +127,26 @@ final class B12LinkageTests: XCTestCase {
         // Same name + sex + birth date but a different valid ID → a different person: no suggestion at all.
         d = LinkageMatcher.decide(probe(fp, id: idB, name: "王沐辰", birth: "19680412"), vault: v)
         XCTAssertEqual(d.kind, .inbox); XCTAssertTrue(d.candidates.isEmpty)
-        // Admission number of a known admission → suggestion.
+        // Admission number of a known admission, one patient, nothing disagreeing → automatic (user decision 2026-12-14).
         d = LinkageMatcher.decide(probe(fp, name: "王沐辰", adm: "ZY1"), vault: v)
-        XCTAssertEqual(d.kind, .suggestion); XCTAssertEqual(d.basis, .admissionNumber)
+        XCTAssertEqual(d.kind, .automatic); XCTAssertEqual(d.basis, .admissionNumber); XCTAssertEqual(d.patientId, "A")
+        // Admission number + a name / sex / birth date that disagree with the patient → only a warned suggestion.
+        d = LinkageMatcher.decide(probe(fp, name: "李子涵", birth: "19700101", adm: "ZY1"), vault: v)
+        XCTAssertEqual(d.kind, .suggestion); XCTAssertTrue(d.contradiction)
+        // Admission number of A but a valid ID that is not A's → 待归档 (conflict), never automatic.
+        let idC = SynthID.make(birth: "19750505", seq: 21, male: true)
+        d = LinkageMatcher.decide(probe(fp, id: idC, adm: "ZY1"), vault: v)
+        XCTAssertEqual(d.kind, .inbox); XCTAssertTrue(d.contradiction); XCTAssertEqual(d.candidates, ["A"])
         // Two registered namesakes, record without ID → inbox with both candidates.
         v.register(probe(fp, id: idB, name: "王沐辰", birth: "19680412"), patientId: "B", studyCode: "CS-0002")
+        // ID of B but the admission number of A: ID and admission number disagree → 待归档 with both.
+        d = LinkageMatcher.decide(probe(fp, id: idB, adm: "ZY1"), vault: v)
+        XCTAssertEqual(d.kind, .inbox); XCTAssertTrue(d.contradiction); XCTAssertEqual(d.candidates, ["A", "B"])
+        // The same admission number on two patients → 待归档 with both, never automatic.
+        var v2 = v
+        v2.register(probe(fp, adm: "ZY1"), patientId: "B", studyCode: "CS-0002")
+        d = LinkageMatcher.decide(probe(fp, adm: "ZY1"), vault: v2)
+        XCTAssertEqual(d.kind, .inbox); XCTAssertEqual(d.candidates, ["A", "B"]); XCTAssertEqual(d.basis, .admissionNumber)
         d = LinkageMatcher.decide(probe(fp, name: "王沐辰", birth: "19680412"), vault: v)
         XCTAssertEqual(d.kind, .inbox); XCTAssertEqual(Set(d.candidates), ["A", "B"])
         // MRN counts only when the project setting is on.
@@ -149,6 +174,18 @@ final class B12LinkageTests: XCTestCase {
         XCTAssertEqual(StayHint.place(p, patientId: "A", vault: v, encounters: iv, shiftDays: 30),
                        .createNew(admitAt: DayMath.parse("2024-05-31")!, dischargeAt: DayMath.parse("2024-06-08"), sequence: 2))
         XCTAssertEqual(StayHint.place(IdentityProbe(), patientId: "A", vault: v, encounters: iv, shiftDays: 30), .none)
+        // The first admission is still open (no discharge) but carries another admission number: a later record with a
+        // new admission number opens admission no. 2 — it is not swallowed by no. 1, and it is numbered after it.
+        let open1 = Encounter(patientId: "B", admitAt: DayMath.parse("2024-01-10"))
+        let ivB = StayResolver(encounters: [open1], transfers: []).encounters(patientId: "B")
+        var vb = v
+        var first = IdentityProbe(); first.admissionNumber = "fp-adm-1"
+        vb.register(first, patientId: "B", studyCode: "CS-0002", encounterId: open1.id)
+        var later = IdentityProbe(); later.admissionNumber = "fp-adm-2"; later.admitDay = "2024-06-01"
+        XCTAssertEqual(StayHint.place(later, patientId: "B", vault: vb, encounters: ivB, shiftDays: 0),
+                       .createNew(admitAt: DayMath.parse("2024-06-01")!, dischargeAt: nil, sequence: 2))
+        later.admissionNumber = "fp-adm-1"
+        XCTAssertEqual(StayHint.place(later, patientId: "B", vault: vb, encounters: ivB, shiftDays: 0), .existing(encounterId: open1.id, sequence: 1))
     }
 
     func testVaultFileIsSealedAndRecoveryNeedsTheCode() throws {

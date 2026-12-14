@@ -2,10 +2,12 @@
 // table in a temporary folder with an in-memory key store). Synthetic people and synthetic ID numbers only:
 //  • CS-0001 … CS-0004 linked from their first admission notes (ID fingerprint), one admission each;
 //  • CS-0001's second admission note was linked automatically and its new admission waits for confirmation;
-//  • 待归档: a scan whose ID has one misread digit (suggestion CS-0002 by name + sex + birth date), a lab report with
-//    CS-0003's admission number (suggestion), an outpatient note nobody matches (新建患者);
+//  • 待归档: a scan whose ID has one misread digit (suggestion CS-0002 by name + sex + birth date), an outpatient note
+//    nobody matches (新建患者 — 性别 / 出生年 taken from its valid ID);
+//  • a lab report with CS-0003's admission number, filed automatically (通过住院号指纹自动归档, shown above 待归档);
 //  • a second identity admin (a resident's device).
-// -CA_B12_SCREEN <name> opens one screen directly for the screenshots (B12ScreenHost).
+// -CA_B12_SCREEN <name> opens one screen directly for the screenshots (B12ScreenHost); -CA_B12_TYPED_ID puts a
+// synthetic ID into the new-patient sheet.
 
 import SwiftUI
 import UIKit
@@ -118,6 +120,7 @@ struct B12ScreenHost: View {
     let screen: String
 
     private var firstPatientId: String? { model.snapshot?.patients.first { $0.studyCode.hasSuffix("0001") }?.id }
+    private var outpatientDocId: String? { model.snapshot?.documents.first { $0.fileName == "门诊病历_合成.pdf" }?.id }
 
     var body: some View {
         let pid = model.selectedProjectId ?? ""
@@ -129,6 +132,8 @@ struct B12ScreenHost: View {
                 if let id = firstPatientId { PatientDetailView(patientId: id) } else { Text("—") }
             }
         case "settings": ProjectSettingsSheet(projectId: pid)
+        case "newpatient": NewPatientSheet(documentId: nil)
+        case "newpatient-record": NewPatientSheet(documentId: outpatientDocId)
         case "admins": NavigationStack { IdentityAdminsView(projectId: pid) }
         case "recovery": NavigationStack { RecoveryCodeView(projectId: pid) }
         default: NavigationStack { IdentityLinkageView(projectId: pid) }

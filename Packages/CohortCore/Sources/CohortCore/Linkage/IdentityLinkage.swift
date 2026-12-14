@@ -6,8 +6,11 @@
 //  • Primary: national ID (GB 11643 check must pass), optional lifelong medical record number (project setting).
 //    Auxiliary: name (spaces removed, traditional → simplified) + sex + birth date. Per admission: admission number.
 //  • Decision (LinkageMatcher): a primary hit on exactly one patient with nothing contradicting it → automatic;
-//    an auxiliary or admission-number hit → suggestion a person must confirm; several candidates or none → inbox.
-//    Never automatic on a name, on an ID that failed its check, or when the record contradicts the patient.
+//    an admission-number hit on exactly one patient → automatic too (user decision 2026-12-14, audit
+//    "通过住院号指纹自动归档"), unless it disagrees with an ID-card / MRN hit or points to more than one
+//    patient → inbox (待归档); a name + sex + birth date hit → suggestion a person must confirm; several candidates
+//    or none → inbox. Never automatic on a name, on an ID that failed its check, or when the record contradicts
+//    the patient.
 
 import Foundation
 #if canImport(CryptoKit)
@@ -45,7 +48,12 @@ public struct IdentityFingerprinter: Sendable {
     /// Fingerprints of one record's identity fields. The caller clears `fields` right after.
     public func probe(_ f: IdentityFields, medicalRecordNumberEnabled: Bool) -> IdentityProbe {
         var p = IdentityProbe()
-        if let id = f.nationalId { p.nationalId = fingerprint(.nationalId, id) }
+        if let id = f.nationalId {
+            p.nationalId = fingerprint(.nationalId, id)
+            let d = IdentityDemographics(nationalId: id)
+            p.derivedSex = d?.sex
+            p.derivedBirthYear = d?.birthYear
+        }
         p.nationalIdUnreadable = f.nationalId == nil && f.nationalIdUnreadable
         if medicalRecordNumberEnabled, let m = f.medicalRecordNumber { p.medicalRecordNumber = fingerprint(.medicalRecordNumber, m) }
         if let n = f.name, let s = f.sex, let b = f.birthDate { p.auxiliary = fingerprint(.auxiliary, "\(n)|\(s)|\(b)") }
@@ -75,9 +83,28 @@ public struct IdentityProbe: Codable, Sendable, Hashable {
     public var admissionNumber: String?
     public var admitDay: String?
     public var dischargeDay: String?
+    /// Sex and birth year read from a valid ID (GB 11643 check passed) — offered when 新建患者 is made from this
+    /// record. Never the ID itself.
+    public var derivedSex: Sex?
+    public var derivedBirthYear: Int?
     public init() {}
     public var hasAnyFingerprint: Bool { nationalId != nil || medicalRecordNumber != nil || auxiliary != nil || admissionNumber != nil }
     public var fingerprints: [String] { [nationalId, medicalRecordNumber, auxiliary, admissionNumber].compactMap { $0 } }
+}
+
+/// Sex and birth year encoded in an 18-character resident ID (17th digit odd = male; positions 7–10 = year). Only
+/// for an ID whose check character is right; the ID itself is not kept.
+public struct IdentityDemographics: Sendable, Hashable {
+    public var sex: Sex
+    public var birthYear: Int
+    public init(sex: Sex, birthYear: Int) { self.sex = sex; self.birthYear = birthYear }
+
+    /// Nil unless `raw` is a valid 18-character ID (check character and birth date).
+    public init?(nationalId raw: String) {
+        guard let id = IdentityNormalize.nationalId(raw), let b = IdentityNormalize.birthDate(fromNationalId: id),
+              let y = Int(b.prefix(4)), let s = IdentityNormalize.sex(fromNationalId: id) else { return nil }
+        self.init(sex: s == "M" ? .male : .female, birthYear: y)
+    }
 }
 
 // MARK: - vault (the 身份对照表 itself)
@@ -272,9 +299,18 @@ public enum LinkageMatcher {
             return false
         }
 
+        /// Every patient whose table row carries the record's admission number.
+        let byAdmission: Set<String> = p.admissionNumber.map { adm in
+            Set(rows.filter { r in r.admissions.contains { $0.fingerprint == adm } }.map(\.patientId))
+        } ?? []
+
         if primary.count > 1 { return LinkDecision(kind: .inbox, basis: nil, candidates: primary.sorted(), contradiction: true) }
         if let pid = primary.first, let row = vault.patients[pid] {
             let basis: LinkBasis = byId.contains { $0.patientId == pid } ? .nationalId : .medicalRecordNumber
+            // The admission number belongs to someone else: the ID / MRN and the admission number disagree → 待归档.
+            if !byAdmission.isEmpty && byAdmission != [pid] {
+                return LinkDecision(kind: .inbox, basis: basis, candidates: byAdmission.union([pid]).sorted(), contradiction: true)
+            }
             if contradicts(row) { return LinkDecision(kind: .suggestion, basis: basis, candidates: [pid], contradiction: true) }
             return LinkDecision(kind: .automatic, basis: basis, candidates: [pid], contradiction: false)
         }
@@ -286,12 +322,21 @@ public enum LinkageMatcher {
             return false
         }
 
-        if let adm = p.admissionNumber {
-            let hits = Set(rows.filter { r in r.admissions.contains { $0.fingerprint == adm } && !excluded(r) }.map(\.patientId))
-            if hits.count == 1, let pid = hits.first, let row = vault.patients[pid] {
-                return LinkDecision(kind: .suggestion, basis: .admissionNumber, candidates: [pid], contradiction: contradicts(row))
+        if !byAdmission.isEmpty {
+            // 住院号指纹 (user decision 2026-12-14): one patient, no ID-card / MRN disagreement → automatic. The record's
+            // ID or MRN belongs to nobody yet but the matched patient has a different one, or several patients carry the
+            // number → 待归档. A name + sex + birth date that disagrees with the patient keeps it a warned suggestion.
+            let conflicting = byAdmission.contains { vault.patients[$0].map(excluded) ?? false }
+            if conflicting {
+                return LinkDecision(kind: .inbox, basis: .admissionNumber, candidates: byAdmission.sorted(), contradiction: true)
             }
-            if hits.count > 1 { return LinkDecision(kind: .inbox, basis: .admissionNumber, candidates: hits.sorted(), contradiction: false) }
+            if byAdmission.count > 1 {
+                return LinkDecision(kind: .inbox, basis: .admissionNumber, candidates: byAdmission.sorted(), contradiction: false)
+            }
+            if let pid = byAdmission.first, let row = vault.patients[pid] {
+                if contradicts(row) { return LinkDecision(kind: .suggestion, basis: .admissionNumber, candidates: [pid], contradiction: true) }
+                return LinkDecision(kind: .automatic, basis: .admissionNumber, candidates: [pid], contradiction: false)
+            }
         }
         if let a = p.auxiliary {
             let hits = rows.filter { $0.auxiliary.contains(a) && !excluded($0) }.map(\.patientId).sorted()
@@ -325,14 +370,14 @@ public enum StayHint: Sendable, Hashable {
         // An admission that already carries another admission number cannot be this record's admission (its end may
         // still be open, which would otherwise swallow every later admission).
         let attached = vault.patients[patientId]?.admissions ?? []
-        let encounters = encounters.filter { iv in
+        let candidates = encounters.filter { iv in
             guard let adm = p.admissionNumber else { return true }
             let mine = attached.filter { $0.encounterId == iv.encounter.id }.map(\.fingerprint)
             return mine.isEmpty || mine.contains(adm)
         }
         let admit = DateShift.shift(ad, shiftDays)
         let discharge = p.dischargeDay.flatMap(DayMath.parse).map { DateShift.shift($0, shiftDays) }
-        if let iv = encounters.first(where: { iv in
+        if let iv = candidates.first(where: { iv in
             guard let s = iv.start else { return false }
             let sDay = DayMath.utc.startOfDay(for: s)
             let eDay = iv.end.map { DayMath.utc.startOfDay(for: $0) }
@@ -340,6 +385,7 @@ public enum StayHint: Sendable, Hashable {
         }) {
             return .existing(encounterId: iv.encounter.id, sequence: iv.sequence)
         }
+        // Numbered among all admissions of the patient (including those that carry another admission number).
         let before = encounters.filter { ($0.start ?? .distantFuture) < admit }.count
         return .createNew(admitAt: admit, dischargeAt: discharge, sequence: before + 1)
     }

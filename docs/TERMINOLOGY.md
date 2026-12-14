@@ -40,7 +40,10 @@ b12 (身份对照表):
 | 身份对照表 / identity link table | `identity.title` | 身份对照表 | Identity link table | 本人照合表 | Identitätsabgleich | 身份對照表 |
 | 身份对照（患者页） | `identity.status.title` | 身份对照 | Identity link | 本人照合 | Identitätsabgleich | 身份對照 |
 | 身份管理员 / identity admin | `identity.section.admins` | 身份管理员 | Identity admins | 本人照合の管理者 | Identitätsverwalter | 身份管理員 |
-| 恢复码 / recovery code | `identity.section.recovery` | 恢复码 | Recovery code | 復元コード | Wiederherstellungscode | 恢復碼 |
+| 恢复（文件 + 码）/ recovery | `identity.section.recovery` | 恢复文件 + 恢复码 | Recovery file + code | 復元ファイル＋復元コード | Wiederherstellungsdatei + Code | 恢復文件 + 恢復碼 |
+| 恢复码 / recovery code | `identity.restore.code` | 恢复码 | Recovery code | 復元コード | Wiederherstellungscode | 恢復碼 |
+| 通过住院号指纹自动归档 | `identity.autoFiled.admissionNumber` | 通过住院号指纹自动归档 | Filed automatically by admission-number fingerprint | 入院番号の指紋で自動振り分け | Per Aufnahmenummer-Fingerabdruck automatisch zugeordnet | 通過住院號指紋自動歸檔 |
+| 通过身份指纹自动归档 | `identity.autoFiled.identity` | 通过身份指纹自动归档 | Filed automatically by identity fingerprint | 本人の指紋で自動振り分け | Per Identitäts-Fingerabdruck automatisch zugeordnet | 通過身份指紋自動歸檔 |
 | 待确认的住院 | `identity.admission.header` | 待确认的住院 | Admissions to confirm | 確認待ちの入院 | Zu bestätigende Aufnahmen | 待確認的住院 |
 | 新建患者 | `identity.newPatient` | 新建患者 | New patient | 新しい患者 | Neuer Patient | 新建患者 |
 | 销毁对照表 | `identity.destroy.button` | 销毁对照表 | Destroy the table | 照合表を破棄 | Tabelle vernichten | 銷燬對照表 |

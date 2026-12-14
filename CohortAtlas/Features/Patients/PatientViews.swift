@@ -10,8 +10,6 @@ struct PatientListView: View {
     @Binding var detail: DetailSelection?
     @State private var query = ""
     @State private var adding = false
-    /// b12: ID typed when creating a patient on an identity-admin device (only its fingerprint is kept).
-    @State private var typedId = ""
 
     var body: some View {
         let s = model.snapshot
@@ -61,16 +59,11 @@ struct PatientListView: View {
                                actionTitle: model.readOnly || !query.isEmpty ? nil : L("patients.add"), actionId: "empty.addPatient") { adding = true }
             }
         }
-        .alert(L("patients.add"), isPresented: $adding) {
-            if model.isIdentityAdmin {
-                TextField(L("identity.typedId.placeholder"), text: $typedId)
-                    .keyboardType(.asciiCapable).textInputAutocapitalization(.characters).autocorrectionDisabled()
-                    .accessibilityIdentifier("patients.add.nationalId")
-            }
-            Button(L("common.create")) { addPatient() }
-            Button(L("common.cancel"), role: .cancel) { typedId = "" }
-        } message: {
-            Text(model.isIdentityAdmin ? L("patients.add.message") + "\n" + L("identity.typedId.message") : L("patients.add.message"))
+        .sheet(isPresented: $adding) {
+            // b12 (decision 4): a typed ID with a valid check digit fills 性别 and 出生年; both stay editable.
+            NewPatientSheet(documentId: nil) { p in detail = .patient(p.id) }
+                .appLanguage()
+                .presentationDetents([.medium, .large])
         }
     }
 
@@ -79,31 +72,6 @@ struct PatientListView: View {
         if let y = p.birthYear { parts.append(LF("patients.birthYear", String(y))) }  // String: no grouping separator ("1,941")
         if !p.sourceRecordId.isEmpty { parts.append(LF("patients.recordId", p.sourceRecordId)) }
         return parts.joined(separator: " · ")
-    }
-
-    private func addPatient() {
-        guard let s = model.snapshot else { return }
-        // b12: identity-admin device — the typed ID (optional) is checked (GB 11643) and stored only as a fingerprint.
-        if let linker = model.linker, linker.isActive {
-            let raw = typedId
-            typedId = ""
-            do {
-                let p = try linker.createPatient(typedNationalId: raw, actor: model.reviewer)
-                model.identityRevision += 1
-                model.reload(); model.reloadProjects()
-                detail = .patient(p.id)
-            } catch {
-                model.errorMessage = IdentityText.error(error)
-            }
-            return
-        }
-        let prefix = s.project.centerCode.isEmpty ? "P" : s.project.centerCode
-        // b7: in a department space each member numbers inside its own block (A01-M2-0001), so codes never collide.
-        let code = (try? model.repository?.nextStudyCode(projectId: s.project.id)) ?? Deidentifier.studyCode(prefix: prefix, index: s.patients.count + 1)
-        let p = Patient(projectId: s.project.id, studyCode: code,
-                        dateShiftDays: Deidentifier.dateShift(seed: Deidentifier.randomSeed()))
-        model.perform({ try $0.addPatient(p, actor: model.reviewer) })
-        detail = .patient(p.id)
     }
 }
 

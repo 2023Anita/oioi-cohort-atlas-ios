@@ -13,7 +13,16 @@ import CohortCore
 
 public enum LinkageAuditNote {
     /// Audit notes carry the basis only, never a value (审计只记方式).
-    public static func auto(_ b: LinkBasis) -> String { "identity-link auto (\(b.rawValue)) · 通过身份指纹自动归档" }
+    /// An admission-number hit says so in its own words (user decision 2026-12-14): "通过住院号指纹自动归档".
+    public static func auto(_ b: LinkBasis) -> String {
+        b == .admissionNumber ? "\(autoPrefix) (\(b.rawValue)) · 通过住院号指纹自动归档" : "\(autoPrefix) (\(b.rawValue)) · 通过身份指纹自动归档"
+    }
+    public static let autoPrefix = "identity-link auto"
+    /// The basis written into an automatic link's note (nil for any other note).
+    public static func autoBasis(_ note: String) -> LinkBasis? {
+        guard note.hasPrefix(autoPrefix + " ("), let close = note.firstIndex(of: ")") else { return nil }
+        return LinkBasis(rawValue: String(note[note.index(note.startIndex, offsetBy: autoPrefix.count + 2)..<close]))
+    }
     public static let confirmed = "identity-link confirmed · 人工确认归档"
     public static let newPatient = "identity-link new patient · 新建患者并登记身份指纹"
     public static let newAdmission = "identity-link new admission · 确认新建住院"
@@ -121,9 +130,14 @@ public struct IdentityLinker: Sendable {
     }
 
     /// 新建患者: a new research ID for an inbox record nobody matches; its fingerprints are registered.
+    /// Sex and birth year come from the record's ID when it had a valid one (`IdentityProbe.derived…`), unless the
+    /// person set them (the new-patient sheet lets them edit both). Only these two derived values are stored.
     @discardableResult
-    public func createPatient(forDocument documentId: String, actor: String, now: Date = Date()) throws -> Patient {
-        let p = try newPatient(actor: actor, note: LinkageAuditNote.newPatient)
+    public func createPatient(forDocument documentId: String, sex: Sex? = nil, birthYear: Int?? = nil, actor: String,
+                              now: Date = Date()) throws -> Patient {
+        let probe = try vault().pending[documentId]?.probe
+        let p = try newPatient(actor: actor, note: LinkageAuditNote.newPatient, sex: sex ?? probe?.derivedSex ?? .unknown,
+                               birthYear: birthYear ?? probe?.derivedBirthYear)
         _ = try confirm(documentId: documentId, patientId: p.id, actor: actor, now: now)
         return p
     }
@@ -132,16 +146,22 @@ public struct IdentityLinker: Sendable {
     /// fails its check or already belongs to another patient — the patient is then not created.
     public enum TypedIdError: Error, Equatable, Sendable { case invalidNationalId, nationalIdTaken(studyCode: String) }
 
+    /// Sex and birth year: as given (the sheet fills them from the ID and lets the person change them), otherwise
+    /// derived from a valid typed ID. The ID itself is kept only as a fingerprint in the table.
     @discardableResult
-    public func createPatient(typedNationalId raw: String?, actor: String, now: Date = Date()) throws -> Patient {
+    public func createPatient(typedNationalId raw: String?, sex: Sex? = nil, birthYear: Int?? = nil, actor: String,
+                              now: Date = Date()) throws -> Patient {
         var fp: String?
+        var derived: IdentityDemographics?
         if let raw, !raw.trimmingCharacters(in: .whitespaces).isEmpty {
             guard let f = try fingerprinter().nationalId(raw) else { throw TypedIdError.invalidNationalId }
             let v = try vault()
             if let other = v.patients.values.first(where: { $0.nationalId == f }) { throw TypedIdError.nationalIdTaken(studyCode: other.studyCode) }
             fp = f
+            derived = IdentityDemographics(nationalId: raw)
         }
-        let p = try newPatient(actor: actor, note: LinkageAuditNote.newPatient)
+        let p = try newPatient(actor: actor, note: LinkageAuditNote.newPatient, sex: sex ?? derived?.sex ?? .unknown,
+                               birthYear: birthYear ?? derived?.birthYear)
         if let fp { try vaults.update(projectId: projectId) { _ = $0.registerNationalId(fp, patientId: p.id, studyCode: p.studyCode, at: now) } }
         return p
     }
@@ -159,6 +179,25 @@ public struct IdentityLinker: Sendable {
 
     /// 身份对照：已登记 / 未登记 (an ID or medical record number fingerprint is registered).
     public func isRegistered(patientId: String) -> Bool { (try? vault())?.isRegistered(patientId) ?? false }
+
+    /// Records filed automatically, newest first (from the audit log: document, research ID, basis — no value).
+    /// Shown at the top of 待归档 so a person sees what went where without opening each patient.
+    public struct AutoFiled: Sendable, Hashable {
+        public var documentId: String
+        public var studyCode: String
+        public var basis: LinkBasis
+        public var at: Date
+    }
+
+    public func recentlyAutoFiled(limit: Int = 5) throws -> [AutoFiled] {
+        try repository.writer.read { db in
+            try AuditEntry.filter(Column("projectId") == projectId && Column("entity") == "document" && Column("field") == "patientId")
+                .filter(Column("note").like(LinkageAuditNote.autoPrefix + " (%"))
+                .order(Column("at").desc, Column.rowID.desc).limit(limit).fetchAll(db)
+        }.compactMap { e in
+            LinkageAuditNote.autoBasis(e.note).map { AutoFiled(documentId: e.entityId, studyCode: e.newValue, basis: $0, at: e.at) }
+        }
+    }
 
     // MARK: admissions
 
@@ -252,11 +291,11 @@ public struct IdentityLinker: Sendable {
         }
     }
 
-    func newPatient(actor: String, note: String) throws -> Patient {
+    func newPatient(actor: String, note: String, sex: Sex = .unknown, birthYear: Int? = nil) throws -> Patient {
         let project = try repository.writer.read { try Project.fetchOne($0, key: projectId) }
         let code = try repository.nextStudyCode(projectId: projectId)
         let shift = project?.dateShiftPolicy == .alreadyShifted ? 0 : Deidentifier.dateShift(seed: Deidentifier.randomSeed())
-        let p = Patient(projectId: projectId, studyCode: code, dateShiftDays: shift)
+        let p = Patient(projectId: projectId, studyCode: code, sex: sex, birthYear: birthYear, dateShiftDays: shift)
         try repository.addPatient(p, actor: actor)
         return p
     }
