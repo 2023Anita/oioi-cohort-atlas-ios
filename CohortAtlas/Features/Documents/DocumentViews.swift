@@ -76,6 +76,7 @@ struct DocumentListView: View {
                     else { Image(systemName: "checkmark.circle").foregroundStyle(Theme.success) }
                 }
                 .tag(d.id)
+                .selectableRowBackground(detail == DetailSelection.document(d.id))
                 .contextMenu {
                     Button(L("documents.extract"), systemImage: "wand.and.stars") { extract(d) }.editAction()
                     Button(L("documents.setClinicalDate"), systemImage: "calendar") { datingDocument = d }.editAction()

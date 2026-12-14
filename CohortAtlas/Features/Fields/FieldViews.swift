@@ -65,6 +65,7 @@ struct FieldCatalogView: View {
                             }
                         }
                         .tag(f.key)
+                        .selectableRowBackground(detail == DetailSelection.field(f.key))
                     }
                 }
             }
@@ -78,6 +79,7 @@ struct FieldCatalogView: View {
                             Pill(text: L("field.deprecated"), tint: Theme.caution)
                         }
                         .tag(f.key)
+                        .selectableRowBackground(detail == DetailSelection.field(f.key))
                     }
                 }
             }

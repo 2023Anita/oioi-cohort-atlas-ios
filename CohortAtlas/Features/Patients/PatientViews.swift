@@ -34,6 +34,7 @@ struct PatientListView: View {
                 }
                 .padding(.vertical, 4)
                 .tag(p.id)
+                .selectableRowBackground(detail == DetailSelection.patient(p.id))
                 .recordDrop(model: model, patientId: p.id)   // b10 iPad: drop files onto a patient
             }
         }

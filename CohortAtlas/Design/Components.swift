@@ -68,6 +68,14 @@ struct MonoText: View {
     }
 }
 
+extension View {
+    /// b11 fix: iPad paints a selected list row in the dark accent, which hid secondary text (research ID, counts,
+    /// completeness). Own row background instead: soft accent when selected, the usual surface otherwise.
+    func selectableRowBackground(_ selected: Bool) -> some View {
+        listRowBackground(selected ? Theme.accentSoft : Theme.surface)
+    }
+}
+
 extension String {
     /// b11 fix: research IDs, dates and units ("S01-0001", "2030-03-17 17:46", "U/L") wrap only at spaces, never
     /// inside the token (narrow iPad column showed "S01-000/1", "2030-03/-17"). Hyphens become non-breaking

@@ -86,7 +86,7 @@ struct ReviewQueueView: View {
                 .tag(d.id)
                 // b11 fix: iPad painted the selected row in the dark accent, so the research ID / item count line
                 // could not be read. Own row background: soft accent when selected (same as the 待归档 inbox).
-                .listRowBackground(isSelected(d.id) ? Theme.accentSoft : Theme.surface)
+                .selectableRowBackground(isSelected(d.id))
             }
         }
         .listStyle(.insetGrouped)
