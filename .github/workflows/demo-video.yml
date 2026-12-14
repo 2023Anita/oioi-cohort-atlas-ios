@@ -15,7 +15,7 @@ on:
         required: false
         default: "macos-26-intel"
       only:
-        description: "UI test to run (DemoWalkthroughUITests, ScreenTourUITests, StoryWalkthroughUITests)"
+        description: "UI test to run (DemoWalkthroughUITests, ScreenTourUITests, StoryWalkthroughUITests, StoreShotsUITests)"
         required: false
         default: "DemoWalkthroughUITests"
       lang:
@@ -83,7 +83,11 @@ jobs:
           kind = sys.argv[1]
           d = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
           devs = [x for rt, xs in d["devices"].items() if "iOS" in rt for x in xs]
-          prefs = ["iPhone 17 Pro", "iPhone 17", "iPhone 16 Pro"] if kind == "iphone" else ["iPad Pro 11-inch (M5)", "iPad Pro 11-inch (M4)", "iPad Air 11-inch (M3)", "iPad (A16)"]
+          store = "${{ inputs.only }}" == "StoreShotsUITests"   # App Store sizes: 6.9" iPhone, 13" iPad
+          if store:
+              prefs = ["iPhone 17 Pro Max", "iPhone 16 Pro Max", "iPhone 16 Plus"] if kind == "iphone" else ["iPad Pro 13-inch (M5)", "iPad Pro 13-inch (M4)", "iPad Air 13-inch (M3)"]
+          else:
+              prefs = ["iPhone 17 Pro", "iPhone 17", "iPhone 16 Pro"] if kind == "iphone" else ["iPad Pro 11-inch (M5)", "iPad Pro 11-inch (M4)", "iPad Air 11-inch (M3)", "iPad (A16)"]
           fam = "iPhone" if kind == "iphone" else "iPad"
           pick = next((x for p in prefs for x in devs if x["name"] == p), None) or next(x for x in devs if x["name"].startswith(fam))
           print(pick["udid"]); print(pick["name"], file=sys.stderr)
