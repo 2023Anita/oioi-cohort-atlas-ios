@@ -432,8 +432,8 @@ def step_avail(aid):
             url = nxt.replace(API, "") if nxt else None
         want = [t for t in TERRITORIES if t in allt]
         print("Not a storefront:", [t for t in TERRITORIES if t not in allt])
-        inc = [{"type": "territoryAvailabilities", "id": "${t%d}" % i, "attributes": {"available": True},
-                "relationships": {"territory": {"data": {"type": "territories", "id": t}}}} for i, t in enumerate(want)]
+        inc = [{"type": "territoryAvailabilities", "id": "${t%d}" % i, "attributes": {"available": t in want},
+                "relationships": {"territory": {"data": {"type": "territories", "id": t}}}} for i, t in enumerate(allt)]
         r = call("POST", "/v2/appAvailabilities", {"data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": False},
                  "relationships": {"app": {"data": {"type": "apps", "id": aid}}, "territoryAvailabilities": {
                  "data": [{"type": "territoryAvailabilities", "id": x["id"]} for x in inc]}}}, "included": inc})
