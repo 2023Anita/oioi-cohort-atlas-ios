@@ -41,7 +41,16 @@ extension AppModel {
     /// Show an undo bar. A delete still waiting from an earlier offer is carried out first (one bar at a time).
     func offerUndo(_ message: String, undo: @escaping @MainActor () -> Void, commit: (@MainActor () -> Void)? = nil) {
         finishUndoWindow()
-        undoOffer = UndoOffer(message: message, window: UndoWindow(), undo: undo, commit: commit)
+        undoOffer = UndoOffer(message: message, window: UndoWindow(duration: AppModel.undoSeconds), undo: undo, commit: commit)
+    }
+
+    /// 10 seconds. UI tests only (-CA_UITEST plus -CA_UNDO_SECONDS n) may lengthen it: on the CI iPad simulator the
+    /// checks and the screenshot between 确认 and 撤销 took longer than 10 s and the bar had closed (run 49197561314).
+    nonisolated static var undoSeconds: TimeInterval {
+        let args = ProcessInfo.processInfo.arguments
+        guard isUITest, let i = args.firstIndex(of: "-CA_UNDO_SECONDS"), i + 1 < args.count,
+              let n = Double(args[i + 1]), n > 0 else { return UndoWindow.seconds }
+        return n
     }
 
     /// The window closed (timer, a newer offer, or the app going to the background): carry out a pending delete.

@@ -56,7 +56,15 @@ final class B10UITests: XCTestCase {
         self.add(screenshot(app, "b10_inbox"))
         app.buttons["inbox.applySuggestions"].tap()
         XCTAssertTrue(containing(app, "IMG_0002.HEIC").waitForExistence(timeout: 5), "unrecognised records stay in the inbox")
-        XCTAssertFalse(containing(app, "S01-0002_血常规_合成.pdf").exists, "suggested record assigned")
+        // The documents list under the sheet still names the assigned file (run 49197561314), so check the inbox's
+        // own signs: the suggestion line and the 按建议归属 button are gone once it is assigned.
+        let suggestionLine = containing(app, "建议：S01-0002")
+        var gone = false
+        for _ in 0..<10 {
+            if !suggestionLine.exists && !app.buttons["inbox.applySuggestions"].exists { gone = true; break }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        XCTAssertTrue(gone, "suggested record assigned (left the inbox)")
         app.buttons["inbox.done"].tap()
     }
 }

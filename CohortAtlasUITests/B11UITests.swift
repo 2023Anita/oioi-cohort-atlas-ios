@@ -12,7 +12,7 @@ final class B11UITests: XCTestCase {
     let docName = "S01-0001_肝功能_合成.pdf"
 
     @MainActor private func start() -> XCUIApplication {
-        launch("zh-Hans", locale: "zh_CN", extra: ["-CA_UITEST_FIXTURE", "b11"])
+        launch("zh-Hans", locale: "zh_CN", extra: ["-CA_UITEST_FIXTURE", "b11", "-CA_UNDO_SECONDS", "45"])
     }
 
     @MainActor private func showSidebar(_ app: XCUIApplication) {
@@ -35,11 +35,11 @@ final class B11UITests: XCTestCase {
         // Every section is still in the sidebar (none removed), and 设置 sits at the end.
         for id in ["overview", "patients", "documents", "review", "missing", "qc", "evaluation", "cohort", "fields", "versions", "export", "sharing"] {
             let cell = byId(app, "section.\(id)")
-            XCTAssertTrue(scrollUntil(app, cell), "section \(id) in the grouped sidebar")
+            XCTAssertTrue(scrollSidebarUntil(app, cell, isPad: isPad), "section \(id) in the grouped sidebar")
         }
-        XCTAssertTrue(byId(app, "sidebar.group.analyze").exists || scrollUntil(app, byId(app, "sidebar.group.analyze")), "分析 group header")
-        XCTAssertTrue(scrollUntil(app, byId(app, "sidebar.group.publish")), "发布 group header")
-        XCTAssertTrue(scrollUntil(app, byId(app, "sidebar.settings")), "设置 row")
+        XCTAssertTrue(byId(app, "sidebar.group.analyze").exists, "分析 group header")
+        XCTAssertTrue(byId(app, "sidebar.group.publish").exists || scrollSidebarUntil(app, byId(app, "sidebar.group.publish"), isPad: isPad), "发布 group header")
+        XCTAssertTrue(scrollSidebarUntil(app, byId(app, "sidebar.settings"), isPad: isPad), "设置 row")
         add(screenshot(app, "b11_sidebar_\(device)_end"))
     }
 
