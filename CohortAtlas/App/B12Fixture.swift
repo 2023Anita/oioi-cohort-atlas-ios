@@ -150,11 +150,23 @@ struct B12ScreenHost: View {
 
 /// The app's root: the normal RootView, or one b12 screen in UI tests.
 struct AppRootSwitch: View {
+    @Environment(AppModel.self) private var model
     var body: some View {
-        if AppModel.isUITest, let screen = AppModel.launchValue("-CA_B12_SCREEN") {
-            B12ScreenHost(screen: screen)
-        } else {
-            RootView()
+        Group {
+            if AppModel.isUITest, let screen = AppModel.launchValue("-CA_B12_SCREEN") {
+                B12ScreenHost(screen: screen)
+            } else if AppModel.isUITest, let screen = AppModel.launchValue("-CA_B13_SCREEN") {
+                B13ScreenHost(screen: screen)
+            } else if model.startupError != nil {
+                // b13 (P0-2): never an empty app when the database cannot be opened.
+                StartupFailureView()
+            } else {
+                RootView()
+            }
+        }
+        // b13 (P0-2): a start while the device was locked (Data Protection) is retried as soon as it is unlocked.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
+            if model.startupError != nil { model.retryOpen() }
         }
     }
 }

@@ -160,6 +160,7 @@ struct DocumentListView: View {
 
     private func importFiles(_ urls: [URL]) {
         guard let pid = model.project?.id else { return }
+        guard model.mayImportRealRecords else { model.errorMessage = L("passcode.required.import"); return }
         let patient = patientForImport
         model.busy = L("documents.reading")
         Task {
@@ -167,8 +168,7 @@ struct DocumentListView: View {
             for url in urls {
                 do {
                     let imported = try await DocumentPipeline.importFile(at: url, projectId: pid, patientId: patient)
-                    model.perform({ try $0.addDocument(imported.document, actor: model.reviewer) })
-                    added += 1; redactions += imported.redactions
+                    if store(imported, projectId: pid) { added += 1; redactions += imported.redactions }
                 } catch {
                     model.errorMessage = AppErrorText.message(error)
                 }
@@ -180,16 +180,33 @@ struct DocumentListView: View {
 
     private func importScan(_ images: [UIImage]) {
         guard let pid = model.project?.id else { return }
+        guard model.mayImportRealRecords else { model.errorMessage = L("passcode.required.import"); return }
         let patient = patientForImport
         model.busy = L("documents.reading")
         Task {
             do {
                 let imported = try await DocumentPipeline.importScan(images, projectId: pid, patientId: patient)
-                model.perform({ try $0.addDocument(imported.document, actor: model.reviewer) }, toast: LF("documents.imported", 1, imported.redactions))
+                if store(imported, projectId: pid) { model.toast = LF("documents.imported", 1, imported.redactions) }
             } catch {
                 model.errorMessage = AppErrorText.message(error)
             }
             model.busy = nil
+        }
+    }
+
+    /// b13: stored as 文档类型_日期_序号 (P0-4; the original name only in the identity table); a file whose row could not be
+    /// added is removed again (P0-6).
+    private func store(_ imported: ImportedDocument, projectId: String) -> Bool {
+        guard let repo = model.repository else { DocumentPipeline.discard(imported.document); return false }
+        do {
+            let added = try repo.addImportedDocument(imported.document, actor: model.reviewer, language: AppLanguage.shared.code)
+            model.rememberOriginalName(added.originalName, documentId: added.document.id, projectId: projectId)
+            model.reload(); model.reloadProjects()
+            return true
+        } catch {
+            DocumentPipeline.discard(imported.document)
+            model.errorMessage = AppErrorText.message(error)
+            return false
         }
     }
 

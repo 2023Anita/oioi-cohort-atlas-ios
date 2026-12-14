@@ -76,13 +76,23 @@ enum DocumentPipeline {
         let dest = dir.appendingPathComponent("\(id).pdf")
         try pdfData.write(to: dest, options: [.atomic, .completeFileProtection])
         StorageLocation.protect(dest)
-        let (pages, redactions, raw) = try readPagesKeepingRaw(pdfURL: dest)
+        // b13 (P0-6): a file that cannot be read is removed again (no orphan original left in Files/).
+        let pages: [PageText], redactions: Int, raw: [String]
+        do { (pages, redactions, raw) = try readPagesKeepingRaw(pdfURL: dest) } catch {
+            try? FileManager.default.removeItem(at: dest)
+            throw error
+        }
         let text = pages.map(\.text).joined(separator: "\n\n")
         let source: TextSource = pages.allSatisfy { $0.source == .pdfText } ? .pdfText : pages.allSatisfy { $0.source == .ocr } ? .ocr : .mixed
         let doc = Document(id: id, projectId: projectId, patientId: patientId, fileName: fileName, storedPath: "Files/\(id).pdf",
                            kind: RuleEngine.detectKind(text), pageCount: pages.count, sha256: SHA256.hex(pdfData),
                            ocrText: text, textSource: source)
         return ImportedDocument(document: doc, pages: pages, redactions: redactions, rawLines: raw)
+    }
+
+    /// b13 (P0-6): remove the stored file of a document that never made it into the database.
+    static func discard(_ doc: Document) {
+        if let url = fileURL(doc) { try? FileManager.default.removeItem(at: url) }
     }
 
     static func fileURL(_ doc: Document) -> URL? {

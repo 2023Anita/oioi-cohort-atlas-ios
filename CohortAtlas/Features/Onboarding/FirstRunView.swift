@@ -150,6 +150,14 @@ struct FirstRunView: View {
             }
             .disabled(!model.introAcknowledged)
 
+            // b13 (P0-1): a new phone starts from the backup of the old one (换机迁移).
+            Button(L("welcome.restore")) {
+                finish()
+                Task { @MainActor in try? await Task.sleep(for: .milliseconds(700)); model.showRestore = true }
+            }
+            .buttonStyle(.quiet)
+            .accessibilityIdentifier("welcome.restore")
+
             LanguageMenu()
         }
     }

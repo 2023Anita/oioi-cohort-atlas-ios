@@ -40,6 +40,8 @@ struct ImportRunItem: Identifiable, Sendable {
     var acceptSuggestion: Bool
     /// b12: what the identity table decided on an identity-admin device (automatic / suggestion / inbox).
     var identity: LinkDecision? = nil
+    /// b13 (P0-4): the picked file's own name — shown during this import only, never stored (identity table aside).
+    var originalName: String? = nil
 }
 
 /// State of one 添加病历 batch, shown in the sheet.
@@ -61,6 +63,8 @@ enum RecordImport {
     /// Check duplicates, then either ask (duplicates found) or import right away. Opens the sheet to show progress.
     static func begin(_ sources: [RecordSource], model: AppModel, patientId: String?) {
         guard let pid = model.project?.id, !sources.isEmpty, !model.readOnly else { return }
+        // b13 (P0-3): no device passcode → no real records (demo projects excepted).
+        guard model.mayImportRealRecords else { model.errorMessage = L("passcode.required.import"); return }
         let existing = (try? model.repository?.documentHashes(projectId: pid)) ?? []
         let plan = ImportBatch.plan(hashes: sources.map { SHA256.hex($0.data) }, existing: existing)
         let keep = plan.keep.map { sources[$0] }
@@ -83,7 +87,10 @@ enum RecordImport {
                 do {
                     let imported = try await DocumentPipeline.importData(src.data, fileName: src.fileName, projectId: projectId, patientId: patientId)
                     do {
-                        try model.repository?.addDocument(imported.document, actor: model.reviewer)
+                        // b13 (P0-4): stored as 文档类型_日期_序号; the picked file's own name goes to the identity table only.
+                        guard let repo = model.repository else { DocumentPipeline.discard(imported.document); throw DocumentPipelineError.unreadable }
+                        let added = try repo.addImportedDocument(imported.document, actor: model.reviewer, language: AppLanguage.shared.code)
+                        model.rememberOriginalName(added.originalName, documentId: added.document.id, projectId: projectId)
                         var suggestion: PatientSuggester.Suggestion? = nil
                         var assigned = patientId
                         var identity: LinkDecision? = nil
@@ -98,13 +105,17 @@ enum RecordImport {
                             }
                         }
                         let accept = suggestion != nil || identity?.kind == .suggestion
-                        model.importRun?.items.append(ImportRunItem(id: imported.document.id, fileName: src.fileName,
+                        model.importRun?.items.append(ImportRunItem(id: imported.document.id, fileName: added.document.fileName,
                                                                     assignedPatientId: assigned, suggestion: suggestion,
-                                                                    acceptSuggestion: accept, identity: identity))
+                                                                    acceptSuggestion: accept, identity: identity, originalName: src.fileName))
                     } catch RepositoryError.duplicateDocument {
                         // Same content stored meanwhile (e.g. the same photo twice): drop the copy we just wrote.
-                        if let url = DocumentPipeline.fileURL(imported.document) { try? FileManager.default.removeItem(at: url) }
+                        DocumentPipeline.discard(imported.document)
                         model.importRun?.skipped += 1
+                    } catch {
+                        // b13 (P0-6): not in the database → the stored original goes too.
+                        DocumentPipeline.discard(imported.document)
+                        throw error
                     }
                 } catch {
                     model.importRun?.failed += 1
@@ -266,6 +277,21 @@ struct AddRecordsSheet: View {
                     Text(L("addRecords.intro")).font(Theme.body).foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                // b13 (P0-3): without a device passcode, real records are not stored (demo projects still work).
+                if !model.mayImportRealRecords {
+                    PasscodeRequiredCard()
+                } else {
+                choiceTiles
+                }
+                if loading { ProgressView().frame(maxWidth: .infinity) }
+            }
+            .padding(Theme.gutter)
+            .frame(maxWidth: 620)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    @ViewBuilder private var choiceTiles: some View {
                 // The picker runs out of process: no photo-library permission is asked for.
                 Button { pickingPhotos = true } label: {
                     tile("photo.on.rectangle.angled", L("addRecords.photos"), L("addRecords.photos.detail"))
@@ -296,12 +322,6 @@ struct AddRecordsSheet: View {
                 }
                 .tint(Theme.accent)
                 .accessibilityIdentifier("addRecords.autoExtract")
-                if loading { ProgressView().frame(maxWidth: .infinity) }
-            }
-            .padding(Theme.gutter)
-            .frame(maxWidth: 620)
-            .frame(maxWidth: .infinity)
-        }
     }
 
     private func tile(_ symbol: String, _ title: String, _ detail: String) -> some View {
@@ -384,6 +404,11 @@ struct AddRecordsSheet: View {
                     ForEach(run.items) { item in
                         VStack(alignment: .leading, spacing: 6) {
                             Text(item.fileName).font(Theme.body).lineLimit(2).truncationMode(.middle)
+                            if let o = item.originalName, o != item.fileName {
+                                Text(LF("addRecords.originalName", o)).font(Theme.caption).foregroundStyle(Theme.textTertiary)
+                                    .lineLimit(2).truncationMode(.middle)
+                                    .accessibilityIdentifier("addRecords.originalName")
+                            }
                             if let pid = item.assignedPatientId, let p = model.patient(pid) {
                                 if let d = item.identity, d.kind == .automatic {
                                     Label(IdentityText.linked(p.studyCode, d.basis), systemImage: "person.badge.shield.checkmark")

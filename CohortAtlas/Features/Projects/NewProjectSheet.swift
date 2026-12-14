@@ -27,6 +27,10 @@ struct NewProjectSheet: View {
             Form {
                 // b10: a guided three-step form — 1 name → 2 starting template (with a variable preview) →
                 // 3 date shift (recommended default + one line). Steps 2 and 3 open once the project has a name.
+                // b13 (P0-3): checked again when a project is made — without a passcode real records cannot be added.
+                if !AppModel.devicePasscodeSet {
+                    Section { PasscodeWarningBanner(force: true) }
+                }
                 Section {
                     TextField(L("project.name"), text: $name).accessibilityIdentifier("newProject.name")
                     TextField(L("project.centerCode"), text: $center)

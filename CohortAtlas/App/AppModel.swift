@@ -35,8 +35,14 @@ enum ProjectSection: String, CaseIterable, Identifiable, Hashable {
 @MainActor
 @Observable
 final class AppModel {
-    let repository: CohortRepository?
-    let startupError: String?
+    /// b13: `var` so a restore (or a retry after a failed start) can close and reopen the database.
+    private(set) var repository: CohortRepository?
+    /// b13 (P0-2): why the database could not be opened at launch; shown full screen (StartupFailureView).
+    private(set) var startupError: String?
+    /// b13 (P0-2): the start failed while the device was locked (Data Protection): retried by itself on unlock.
+    private(set) var startupWhileLocked = false
+    /// b13 (P0-1): a database copy made right before this launch's migrations (kept in Snapshots/).
+    private(set) var migrationSnapshot: URL?
 
     var projects: [Project] = []
     var selectedProjectId: String?
@@ -81,6 +87,12 @@ final class AppModel {
     var pendingDeleteIds: Set<String> = []
     var pendingDetail: DetailSelection?
     var lastExport: (at: Date, changedSince: Bool)?
+    /// b13: backup / restore sheets (presented from CohortAtlasApp so they also work on the startup-failure screen and
+    /// the welcome), bumped when a backup was made, and the result of the launch's orphan-file sweep.
+    var showBackup = false
+    var showRestore = false
+    var backupRevision = 0
+    var lastOrphanSweep: (deleted: Int, failed: Int)?
 
     /// Who reviews (stored locally; written into the audit log). Defaults to the device owner placeholder.
     var reviewer: String {
@@ -104,7 +116,7 @@ final class AppModel {
 
     // MARK: P2 department space
     /// This device's identity (Keychain, this device only).
-    @ObservationIgnored let device: DeviceIdentity = DeviceKeychain.identity()
+    @ObservationIgnored private(set) var device: DeviceIdentity = DeviceKeychain.identity()
     @ObservationIgnored let files: DirectoryFileStore = AppFileStore.make()
     @ObservationIgnored private var nearbyService: NearbySyncService?
     /// Nearby auto-sync (Multipeer Connectivity), started while the app is in the foreground.
@@ -133,21 +145,63 @@ final class AppModel {
             UserDefaults.standard.set(false, forKey: "ca.introSeen")
             reloadProjects()
             if let fixture = Self.launchValue("-CA_UITEST_FIXTURE") { installUITestFixture(fixture) }
+            // b13 UI test: the startup-failure screen as a real start would show it.
+            if Self.launchValue("-CA_B13_SCREEN") == "startup" {
+                startupError = "SQLiteError(26): file is not a database — UI test (synthetic)"
+            }
             return
         }
+        openDatabase()
+        reloadProjects()
+        if let first = projects.first { select(first.id) }
+        if repository != nil { afterLaunchMaintenance() }
+    }
+
+    /// Open the research database (b13: a snapshot is kept first when migrations are pending). On failure the app shows
+    /// StartupFailureView instead of an empty library.
+    func openDatabase() {
         do {
             let url = try StorageLocation.databaseURL()
-            repository = CohortRepository(try AppDatabase.open(at: url))
+            let snaps = try StorageLocation.root().appendingPathComponent("Snapshots", isDirectory: true)
+            try? StorageLocation.prepare(snaps)
+            let (db, snap) = try AppDatabase.openWithSnapshot(at: url, snapshotDirectory: snaps)
+            repository = CohortRepository(db)
             StorageLocation.protect(url)
+            migrationSnapshot = snap
             startupError = nil
+            startupWhileLocked = false
             try? repository?.bindDevice(device)      // b7: spaces joined before b7 learn this device's id
         } catch {
             repository = nil
             startupError = String(describing: error)
+            startupWhileLocked = !UIApplication.shared.isProtectedDataAvailable
         }
-        reloadProjects()
-        if let first = projects.first { select(first.id) }
     }
+
+    /// b13 (P0-2): try again (button, or by itself when the device is unlocked).
+    func retryOpen() {
+        openDatabase()
+        reloadProjects()
+        select(projects.first?.id)
+        if repository != nil { afterLaunchMaintenance() }
+    }
+
+    /// b13 (P0-1 restore): close the database so its files can be replaced.
+    func closeDatabase() {
+        finishUndoWindow()
+        nearbyService?.stop()
+        try? repository?.db.writer.close()
+        repository = nil
+        snapshot = nil
+        projects = []
+    }
+
+    /// b13 (P0-1): this device takes over the department-space identity of the device a backup came from (换机迁移).
+    func adoptDeviceIdentity(_ id: DeviceIdentity) {
+        DeviceKeychain.replace(id)
+        device = id
+    }
+
 
     /// In-memory model for previews and UI tests.
     init(preview: Bool) {

@@ -304,7 +304,8 @@ struct Sidebar: View {
                                                           }, onUndo: {
                                                               if wasSelected { model.select(p.id) }
                                                           }) {
-                                model.perform({ try $0.deleteProject(id: p.id) })
+                                // b13 (P0-6): rows + original files + identity table; a tombstone stays outside the project.
+                                model.deleteProjectCompletely(id: p.id)
                                 if model.selectedProjectId == p.id { model.select(model.visibleProjects.first?.id) }
                             }
                         }

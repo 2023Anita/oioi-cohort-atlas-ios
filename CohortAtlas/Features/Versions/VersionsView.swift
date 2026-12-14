@@ -11,6 +11,16 @@ struct VersionsView: View {
     @State private var major = false
     @State private var audit: [AuditEntry] = []
     @State private var tab = 0
+    /// b13 (P0-5): second confirmation with the review / QC counts.
+    @State private var confirmFreeze = false
+    /// UI tests / screenshots: open the freeze sheet at once (-CA_B13_SCREEN freeze).
+    var openFreezeSheet = false
+
+    /// Values still waiting for review (current variables) and open QC issues, shown before freezing.
+    private var pendingReview: Int {
+        let s = model.snapshot
+        return CohortRepository.pendingReviewCount(s?.values ?? [], fieldKeys: Set((s?.fields ?? []).filter { !$0.isDeprecated }.map(\.key)))
+    }
 
     var body: some View {
         let versions = model.snapshot?.versions ?? []
@@ -50,6 +60,10 @@ struct VersionsView: View {
                                 if m.staleDerivedValues > 0 {
                                     Text(LF("versions.stale", m.staleDerivedValues)).font(Theme.caption).foregroundStyle(Theme.caution)
                                 }
+                                if let p = m.pendingReviewValues {
+                                    Text(LF("versions.pendingAtFreeze", p, m.openQCIssues ?? 0)).font(Theme.caption)
+                                        .foregroundStyle(p > 0 ? Theme.caution : Theme.textSecondary)
+                                }
                             }
                             Text(v.changelog).font(Theme.caption).foregroundStyle(Theme.textPrimary).padding(.top, 4)
                         }
@@ -82,6 +96,17 @@ struct VersionsView: View {
         .sheet(isPresented: $freezing) {
             NavigationStack {
                 Form {
+                    Section {
+                        KeyValueRow(key: L("versions.check.pending"), value: "\(pendingReview)", mono: true)
+                        KeyValueRow(key: L("versions.check.qc"), value: "\(model.qcIssues.count)", mono: true)
+                        if pendingReview > 0 || !model.qcIssues.isEmpty {
+                            Text(L("versions.check.warning")).font(Theme.caption).foregroundStyle(Theme.caution)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    } header: {
+                        Text(L("versions.check.header"))
+                    }
+                    .accessibilityIdentifier("versions.check")
                     Toggle(L("versions.major"), isOn: $major)
                     TextField(L("versions.note"), text: $note, axis: .vertical).lineLimit(3...6)
                 }
@@ -91,17 +116,28 @@ struct VersionsView: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button(L("common.cancel")) { freezing = false } }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(L("versions.freezeConfirm")) {
-                            guard let pid = model.project?.id else { return }
-                            model.perform({ _ = try $0.freeze(projectId: pid, major: major, note: note, actor: model.reviewer, appVersion: model.appVersion) }, toast: L("versions.frozen"))
-                            note = ""; freezing = false
-                        }
+                        Button(L("versions.freezeConfirm")) { confirmFreeze = true }
+                            .accessibilityIdentifier("versions.freezeConfirm")
                     }
+                }
+                .alert(L("versions.confirm.title"), isPresented: $confirmFreeze) {
+                    Button(L("versions.confirm.freeze")) {
+                        guard let pid = model.project?.id else { return }
+                        let qc = model.qcIssues.count
+                        model.perform({ _ = try $0.freeze(projectId: pid, major: major, note: note, actor: model.reviewer, appVersion: model.appVersion,
+                                                          openQCIssues: qc) }, toast: L("versions.frozen"))
+                        note = ""; freezing = false
+                    }
+                    .accessibilityIdentifier("versions.confirm.freeze")
+                    Button(L("common.cancel"), role: .cancel) {}
+                } message: {
+                    Text(LF("versions.confirm.message", pendingReview, model.qcIssues.count))
                 }
             }
             .appLanguage()
-            .presentationDetents([.medium])
+            .presentationDetents([.medium, .large])
         }
+        .onAppear { if openFreezeSheet { freezing = true } }
     }
 
     private func loadAudit() {

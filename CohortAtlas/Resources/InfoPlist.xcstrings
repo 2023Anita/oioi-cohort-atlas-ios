@@ -71,6 +71,41 @@
         }
       }
     },
+    "NSFaceIDUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zur Bestätigung Ihrer Identität beim Öffnen von Cohort Atlas, um die Forschungsdaten auf diesem Gerät zu schützen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used to confirm it is you when opening Cohort Atlas, to protect the research data on this device."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コホートアトラスを開くときに本人確認を行い、この端末の研究データを守るために使います。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用于在打开队列图谱时验证本人，保护本机上的研究数据。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用於在開啟隊列圖譜時驗證本人，保護本裝置上的研究資料。"
+          }
+        }
+      }
+    },
     "NSLocalNetworkUsageDescription": {
       "extractionState": "manual",
       "localizations": {

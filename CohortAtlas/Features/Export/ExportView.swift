@@ -13,7 +13,8 @@ struct ExportView: View {
     @State private var shape: ExportShape = .widePerPatient
     @State private var formats: Set<ExportFormat> = [.csv, .xlsx]
     @State private var missingStyle: MissingStyle = .code
-    @State private var reviewedOnly = false
+    /// b13 (P0-5): values waiting for review stay out unless the person turns this off.
+    @State private var reviewedOnly = true
     @State private var labelRow = false
     @State private var useVersion = true
     @State private var recipeName = ""
@@ -50,6 +51,7 @@ struct ExportView: View {
                     }
                 }
             }
+            ExportReviewStateSection(chosen: chosen, reviewedOnly: reviewedOnly, useVersion: useVersion && latest != nil)
             Section {
                 ForEach(fields) { f in
                     HStack {
@@ -92,7 +94,11 @@ struct ExportView: View {
                 Picker(L("export.missingStyle"), selection: $missingStyle) {
                     ForEach(MissingStyle.allCases, id: \.self) { m in Text(L("missingStyle.\(m.rawValue)")).tag(m) }
                 }
-                Toggle(L("export.reviewedOnly"), isOn: $reviewedOnly)
+                Toggle(L("export.reviewedOnly"), isOn: $reviewedOnly).accessibilityIdentifier("export.reviewedOnly")
+                if !reviewedOnly {
+                    Text(L("export.reviewedOnly.offWarning")).font(Theme.caption).foregroundStyle(Theme.caution)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Toggle(L("export.cutoff"), isOn: $useCutoff)
                 if useCutoff {
                     Picker(L("export.cutoff.anchor"), selection: $cutoffAnchor) {
@@ -180,7 +186,8 @@ struct ExportView: View {
         guard let s = model.snapshot else { return }
         do {
             let r = recipe
-            let url = try ExportService.export(recipe: r, snapshot: s, useVersion: useVersion, dictionary: model.labDictionary)
+            let url = try ExportService.export(recipe: r, snapshot: s, useVersion: useVersion, dictionary: model.labDictionary,
+                                               openQCIssues: model.qcIssues.count)
             shareURL = url
             try model.repository?.logExport(projectId: s.project.id, recipe: r, versionId: url.deletingPathExtension().lastPathComponent, actor: model.reviewer)
             model.toast = L("export.ready")

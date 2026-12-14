@@ -468,6 +468,14 @@ final class Story: Walk {
         mark("freeze_form", "写变更说明，生成版本号和内容哈希")
         pause(dwell)
         if !tap("冻结") { fail("freeze confirm") }
+        pause(short)
+        // b13 (P0-5): second confirmation with the 待核对 / QC 未处理 counts.
+        let again = app.buttons["仍要冻结"]
+        if again.waitForExistence(timeout: 5) {
+            mark("freeze_check", "冻结前确认：待核对和 QC 未处理的数会写进版本说明")
+            pause(short)
+            again.tap()
+        } else { fail("freeze second confirmation") }
         pause(dwell)
         mark("frozen", "版本已冻结：论文和导出引用同一个版本号")
         pause(dwell)

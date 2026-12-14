@@ -8,6 +8,7 @@
 // Synthetic data only.
 
 import Foundation
+import UIKit
 import CohortCore
 import CohortStore
 
@@ -53,6 +54,7 @@ extension AppModel {
         if name == "b10" { installB10Fixture(); return }
         if name == "b11" { installB11Fixture(); return }
         if name == "b12" { installB12Fixture(); return }
+        if name == "b13" { installB13Fixture(); return }
         guard let repo = repository, let owner = try? Self.makeSyntheticOwner(name: name) else { return }
         do {
             let inv = try owner.repo.makeInvite(spaceId: owner.space.id, role: name == "viewer" ? .viewer : .editor, validDays: 1, maxUses: 1, me: owner.me)
@@ -176,7 +178,13 @@ enum NearbySelfTest {
                 try repo.addPatient(pt, actor: "负责人"); pts.append(pt)
                 try repo.setValue(projectId: p.id, patientId: pt.id, fieldKey: "age_years", value: "\(60 + i)", missing: nil, actor: "负责人")
             }
-            let pdf = Data("%PDF-1.4 synthetic nearby self-test".utf8)
+            // b13: a real PDF with a (synthetic) name line, so the package carries a redacted copy (P0-4).
+            let pdf = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842)).pdfData { ctx in
+                ctx.beginPage()
+                for (i, l) in ["合成人民医院检验报告单（SYNTHETIC）", "姓名：周合成  性别：男  住院号：ZY2024000001", "丙氨酸氨基转移酶 ALT 35 U/L"].enumerated() {
+                    (l as NSString).draw(at: CGPoint(x: CGFloat(48), y: CGFloat(60 + i * 30)), withAttributes: [.font: UIFont.systemFont(ofSize: 14)])
+                }
+            }
             let id = NewID.make()
             try FileManager.default.createDirectory(at: model.files.root.appendingPathComponent("Files"), withIntermediateDirectories: true)
             try pdf.write(to: model.files.root.appendingPathComponent("Files/\(id).pdf"))
@@ -226,7 +234,11 @@ enum NearbySelfTest {
             while Date().timeIntervalSince(started) < 300 {
                 try? await Task.sleep(for: .seconds(2))
                 let snap = try repo.snapshot(projectId: s.projectId)
-                let pdfOK = snap.documents.contains { d in model.files.read(storedPath: d.storedPath).map(SyncCrypto.sha256Hex) == d.sha256 }
+                // b13 (P0-4): a member receives the redacted copy, never the original.
+                let pdfOK = snap.documents.contains { d in
+                    model.files.isRedactedCopy(storedPath: d.storedPath) && model.files.read(storedPath: d.storedPath).map(SyncCrypto.sha256Hex) != d.sha256
+                        && model.files.read(storedPath: d.storedPath) != nil
+                }
                 let block = try repo.access(projectId: s.projectId).fieldRange
                 if snap.patients.count == 3, pdfOK, !sent, let p1 = snap.patients.first(where: { $0.studyCode == "A01-0001" }) {
                     try repo.setValue(projectId: s.projectId, patientId: p1.id, fieldKey: "bmi", value: "23.4", missing: nil, actor: "录入员")

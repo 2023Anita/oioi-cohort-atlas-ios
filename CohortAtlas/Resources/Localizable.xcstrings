@@ -736,6 +736,41 @@
         }
       }
     },
+    "addRecords.originalName": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ursprünglicher Name: %@ (nicht in der Forschungsdatenbank gespeichert)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original name: %@ (not stored in the research database)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元の名前：%@（研究データベースには保存しません）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原文件名：%@（不存入研究库）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原文件名：%@（不存入研究庫）"
+          }
+        }
+      }
+    },
     "addRecords.photos": {
       "extractionState": "manual",
       "localizations": {
@@ -2132,6 +2167,986 @@
           "stringUnit": {
             "state": "translated",
             "value": "確認"
+          }
+        }
+      }
+    },
+    "backup.code.explain": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf Papier notieren und getrennt vom Telefon aufbewahren. Zum Wiederherstellen braucht es die Backup-Datei und diesen Code – beides; ohne Code lässt sich das Backup nicht öffnen. Spätere Backups nutzen denselben Code."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write it on paper and keep it apart from the phone. Restoring needs the backup file and this code — both; without the code the backup cannot be opened. Later backups use the same code."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "紙に書き写し、端末とは別に保管してください。復元にはバックアップファイルとこのコードの両方が必要で、コードがないとバックアップは開けません。以後のバックアップも同じコードを使います。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请抄在纸上，和手机分开保管。恢复备份时需要备份文件 + 这个恢复码，缺一不可；忘了恢复码，备份就无法打开。以后的备份用同一个恢复码。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請抄在紙上，和手機分開保管。恢復備份時需要備份文件 + 這個恢復碼，缺一不可；忘了恢復碼，備份就無法打開。以後的備份用同一個恢復碼。"
+          }
+        }
+      }
+    },
+    "backup.code.first": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vor dem ersten Backup wird ein Code erzeugt – zuerst notieren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A recovery code is made before the first backup — write it down first."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最初のバックアップの前に復元コードを作ります。先に書き写してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第一次备份前会生成恢复码，请先抄下。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第一次備份前會生成恢復碼，請先抄下。"
+          }
+        }
+      }
+    },
+    "backup.code.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup-Wiederherstellungscode (nur jetzt angezeigt)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup recovery code (shown only now)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックアップ復元コード（表示は今回のみ）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备份恢复码（只显示这一次）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "備份恢復碼（只顯示這一次）"
+          }
+        }
+      }
+    },
+    "backup.code.renew": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuer Wiederherstellungscode"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New recovery code"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復元コードを変更"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更换恢复码"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更換恢復碼"
+          }
+        }
+      }
+    },
+    "backup.code.renew.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuen Code erzeugen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make a new code"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいコードを作る"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生成新恢复码"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生成新恢復碼"
+          }
+        }
+      }
+    },
+    "backup.code.renew.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spätere Backups nutzen den neuen Code; ältere öffnen sich weiter nur mit dem alten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Later backups use the new code; earlier backups still open only with the old code."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以後のバックアップは新しいコードを使います。以前のバックアップは古いコードでのみ開けます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "之后的备份用新恢复码；以前的备份仍然只能用旧恢复码打开。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "之後的備份用新恢復碼；以前的備份仍然只能用舊恢復碼打開。"
+          }
+        }
+      }
+    },
+    "backup.code.same": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Backups dieses Geräts werden mit demselben Code verschlüsselt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every backup from this device is encrypted with the same recovery code."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末のバックアップはすべて同じ復元コードで暗号化されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台设备的备份都用同一个恢复码加密。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這臺設備的備份都用同一個恢復碼加密。"
+          }
+        }
+      }
+    },
+    "backup.code.wroteDown": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ich habe den Code notiert"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I have written down the code"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復元コードを書き写しました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我已抄下恢复码"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我已抄下恢復碼"
+          }
+        }
+      }
+    },
+    "backup.contains": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enthält: alle Projekte, Patienten, Werte, Prüf- und Audit-Einträge, eingefrorene Versionen und Originaldokumente."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contains: every project, patient, value, review and audit record, frozen version and original document."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "含まれるもの：すべてのプロジェクト・患者・値・確認と監査記録・凍結版・記録の原本。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "包含：全部项目、患者、变量值、核对与审计记录、冻结版本、病历原件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "包含：全部項目、患者、變量值、核對與審計記錄、凍結版本、病歷原件。"
+          }
+        }
+      }
+    },
+    "backup.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup erstellt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup made"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックアップを作成しました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备份已生成"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "備份已生成"
+          }
+        }
+      }
+    },
+    "backup.error.badCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Code öffnet dieses Backup nicht."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The recovery code does not open this backup."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復元コードが違うため、このバックアップを開けません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复码不对，打不开这个备份。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢復碼不對，打不開這個備份。"
+          }
+        }
+      }
+    },
+    "backup.error.damaged": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Backup-Datei ist unvollständig oder beschädigt; nichts wurde ersetzt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The backup file is incomplete or damaged; nothing was replaced."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックアップファイルが不完全か破損しています。既存のデータは置き換えていません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备份文件不完整或已损坏，没有替换现有数据。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "備份文件不完整或已損壞，沒有替換現有數據。"
+          }
+        }
+      }
+    },
+    "backup.error.newer": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Backup stammt aus einer neueren App-Version – bitte zuerst aktualisieren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This backup comes from a newer version of the app — update the app first."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このバックアップは新しいバージョンのアプリで作られています。先にアプリを更新してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个备份来自更新版本的 App，请先更新 App。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這個備份來自更新版本的 App，請先更新 App。"
+          }
+        }
+      }
+    },
+    "backup.error.notABackup": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das ist kein Cohort-Atlas-Bibliotheks-Backup."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is not a Cohort Atlas library backup."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コホートアトラスのバックアップファイルではありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这不是队列图谱的整库备份文件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這不是隊列圖譜的整庫備份文件。"
+          }
+        }
+      }
+    },
+    "backup.files": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Originale"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Originals"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原本"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原件"
+          }
+        }
+      }
+    },
+    "backup.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Bibliotheks-Backup enthält die Datenbank und alle Originale, verschlüsselt mit einem Wiederherstellungscode. Auf einem neuen Gerät „Aus Backup wiederherstellen“ wählen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A library backup holds the database and every original, encrypted with a recovery code. On a new phone, use Restore from backup."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブラリのバックアップにはデータベースとすべての原本が含まれ、復元コードで暗号化されます。新しい端末では「バックアップから復元」を使います。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整库备份含数据库和全部原件，用恢复码加密。换新手机时在新设备上“从备份恢复”。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整庫備份含資料庫和全部原件，用恢復碼加密。換新手機時在新設備上「從備份恢復」。"
+          }
+        }
+      }
+    },
+    "backup.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup & Wiederherstellung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup & restore"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックアップと復元"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备份与恢复"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "備份與恢復"
+          }
+        }
+      }
+    },
+    "backup.intro": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erstellt eine verschlüsselte Backup-Datei (.cohortbackup) für „Dateien“, einen Computer oder AirDrop an ein anderes Gerät. Ohne Wiederherstellungscode kann niemand sie öffnen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Makes one encrypted backup file (.cohortbackup) to keep in Files, on a computer, or AirDrop to another device. Without the recovery code nobody can open it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暗号化されたバックアップファイル（.cohortbackup）を 1 つ作ります。「ファイル」やパソコンに保存したり、AirDrop で別の端末に送ったりできます。復元コードがなければ誰も開けません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生成一个加密的备份文件（.cohortbackup），存到“文件”、电脑或用隔空投送发到另一台设备。没有恢复码，任何人都打不开它。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生成一個加密的備份文件（.cohortbackup），存到「文件」、電腦或用隔空投送發到另一臺設備。沒有恢復碼，任何人都打不開它。"
+          }
+        }
+      }
+    },
+    "backup.last": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letztes Backup"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last backup"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前回のバックアップ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次备份"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次備份"
+          }
+        }
+      }
+    },
+    "backup.make": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bibliothek sichern"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back up library"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブラリをバックアップ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备份整库"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "備份整庫"
+          }
+        }
+      }
+    },
+    "backup.making": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sichern …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backing up…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックアップ中…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在备份…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在備份…"
+          }
+        }
+      }
+    },
+    "backup.never": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Never"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "なし"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从未"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從未"
+          }
+        }
+      }
+    },
+    "backup.notContains": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht enthalten: der Identitätsabgleich (eigene Wiederherstellungsdatei + Code) und die Modelldatei (neu herunterladen)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not included: the identity link table (it has its own recovery file + code) and the model file (download again)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "含まれないもの：本人照合表（専用の復元ファイル＋コード）とモデルファイル（再ダウンロード可）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不包含：身份对照表（用它自己的恢复文件 + 恢复码）和模型文件（可重新下载）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不包含：身份對照表（用它自己的恢復文件 + 恢復碼）和模型文件（可重新下載）。"
+          }
+        }
+      }
+    },
+    "backup.projects": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projekte"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projects"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "项目"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "項目"
+          }
+        }
+      }
+    },
+    "backup.save": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup-Datei sichern oder senden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save or send the backup file"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックアップファイルを保存・送信"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存或发送备份文件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存或發送備份文件"
+          }
+        }
+      }
+    },
+    "backup.save.explain": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Außerhalb dieses Telefons aufbewahren (Computer, Laufwerk, anderes Gerät). Ein Backup nur auf diesem Telefon geht mit ihm verloren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep it somewhere other than this phone (a computer, a drive, another device). A backup left only on this phone is lost with it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末以外（パソコン、外部ドライブ、別の端末）に保存してください。この端末にだけ残したバックアップは端末と一緒に失われます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请存到本机以外的地方（电脑、移动硬盘、另一台设备）。只留在这台手机上的备份，丢机时会一起丢。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請存到本機以外的地方（電腦、移動硬盤、另一臺設備）。只留在這臺手機上的備份，丟機時會一起丟。"
+          }
+        }
+      }
+    },
+    "backup.size": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Größe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Size"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイズ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大小"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大小"
+          }
+        }
+      }
+    },
+    "backup.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bibliotheks-Backup"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Library backup"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブラリのバックアップ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整库备份"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整庫備份"
           }
         }
       }
@@ -7847,31 +8862,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Patienten, Werte, Dokumente und Versionen werden endgültig von diesem Gerät entfernt. Exportieren Sie vorher, wenn Sie sie behalten möchten."
+            "value": "Patienten, Werte, Dokumente, Versionen und die Originaldateien auf diesem Gerät werden gelöscht; 10 Sekunden lang rückgängig zu machen, danach endgültig. Ein Löschnachweis (wer, wann, wie viele Patienten) und das Audit bleiben unter „Löschnachweise & Zertifikate“."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Its patients, values, documents and versions are removed from this device for good. Export first if you need to keep them."
+            "value": "Its patients, values, documents, versions and the original files on this device are deleted; you can undo for 10 seconds, after that it is final. A deletion record (who, when, how many patients) and the audit stay under Deletion records & certificates."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このプロジェクトの患者・値・文書・バージョンはこの端末から完全に削除されます。残す場合は先に書き出してください。"
+            "value": "プロジェクトの患者・値・文書・版と、この端末上の記録の原本を削除します。10 秒間は取り消せますが、その後は元に戻せません。削除記録（誰が・いつ・患者数）と監査は「削除記録と廃棄証明」に残ります。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "项目里的患者、变量值、文档和版本都会从本机删除，无法恢复。需要保留请先导出。"
+            "value": "项目里的患者、变量值、文档、版本以及本机上的病历原件都会删除，10 秒内可撤销，之后无法恢复。删除记录（谁、何时、多少患者）和审计会保留在“删除记录与销毁证明”里。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "項目裡的患者、變量值、文檔和版本都會從本機刪除，無法恢復。需要保留請先匯出。"
+            "value": "項目裡的患者、變量值、文檔、版本以及本機上的病歷原件都會刪除，10 秒內可撤銷，之後無法恢復。刪除記錄（誰、何時、多少患者）和審計會保留在「刪除記錄與銷燬證明」裡。"
           }
         }
       }
@@ -10676,6 +11691,76 @@
         }
       }
     },
+    "documents.originalName": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ursprünglicher Dateiname"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original file name"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元のファイル名"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原文件名"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原文件名"
+          }
+        }
+      }
+    },
+    "documents.originalName.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur im Identitätsabgleich gespeichert, nur auf Verwalter-Geräten sichtbar"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kept only in the identity table; visible on identity-admin devices only"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本人照合表にのみ保存され、管理者の端末でのみ表示"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只保存在身份对照表里，仅身份管理员设备可见"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只保存在身份對照表裡，僅身份管理員設備可見"
+          }
+        }
+      }
+    },
     "documents.pages": {
       "extractionState": "manual",
       "localizations": {
@@ -10711,6 +11796,111 @@
         }
       }
     },
+    "documents.previewRedacted": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geschwärzte Sync-Kopie ansehen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview the redacted copy for sync"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同期用の黒塗り版をプレビュー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预览同步遮盖版"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "預覽同步遮蓋版"
+          }
+        }
+      }
+    },
+    "documents.previewRedacted.explain": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das erhalten Mitglieder bei der Synchronisation: Zeilen mit Identifikatoren sind geschwärzt, die Seiten ohne Textebene neu gerendert. Das Original bleibt hier und geht versiegelt nur an den Verantwortlichen (Identitätsverwalter)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is what members receive when the department syncs: lines with identifiers are blacked out and the pages are re-rendered without a text layer. The original stays here and goes, sealed, only to the owner (identity admin)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "診療科の同期でメンバーが受け取るのはこの版です。本人情報を含む行は塗りつぶされ、ページはテキスト層なしで再描画されます。原本はこの端末に残り、暗号化して責任者（本人照合の管理者）にのみ送られます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科室同步时成员收到的是这一版：含身份信息的行被涂黑，页面重新渲染、不带文字层。原件只留在本机，并加密发给负责人（身份管理员）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科室同步時成員收到的是這一版：含身份資訊的行被塗黑，頁面重新渲染、不帶文字層。原件只留在本機，並加密發給負責人（身份管理員）。"
+          }
+        }
+      }
+    },
+    "documents.previewRedacted.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von dieser Datei lässt sich keine geschwärzte Kopie erstellen; sie wird beim Synchronisieren nicht gesendet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No redacted copy can be made of this file; it will not be sent when syncing."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このファイルは黒塗り版を作れないため、同期では送信されません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个文件无法生成遮盖版，同步时不会发送它。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這個文件無法生成遮蓋版，同步時不會發送它。"
+          }
+        }
+      }
+    },
     "documents.reading": {
       "extractionState": "manual",
       "localizations": {
@@ -10742,6 +11932,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在本機讀取文字…"
+          }
+        }
+      }
+    },
+    "documents.redactedCopy": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geschwärzte PDF: Zeilen mit Namen, Ausweisnummern u. Ä. sind geschwärzt. Das Original bleibt beim hochladenden Gerät und den Identitätsverwaltern."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redacted PDF: lines with names, ID numbers and the like are blacked out. The original stays with the uploading device and the identity admins."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "黒塗り版 PDF：氏名や ID 番号などの行を塗りつぶしています。原本はアップロードした端末と本人照合の管理者にのみあります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "遮盖版 PDF：姓名、证件号等所在行已涂黑。原件只在上传设备和身份管理员处。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "遮蓋版 PDF：姓名、證件號等所在行已塗黑。原件只在上傳設備和身份管理員處。"
           }
         }
       }
@@ -10997,31 +12222,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das hat nicht geklappt. Bitte erneut versuchen; wenn es weiter fehlschlägt, eine Sicherung exportieren und den Entwickler kontaktieren. (Details: %@)"
+            "value": "Das hat nicht geklappt. Bitte erneut versuchen; wenn es weiter fehlschlägt, unter Einstellungen → Backup & Wiederherstellung ein Bibliotheks-Backup erstellen und den Entwickler kontaktieren. (Details: %@)"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "That did not work. Please try again; if it keeps failing, export a backup and contact the developer. (Details: %@)"
+            "value": "That did not work. Please try again; if it keeps failing, make a library backup in Settings → Backup & restore and contact the developer. (Details: %@)"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "操作を完了できませんでした。もう一度お試しください。続く場合はバックアップを書き出して開発者に連絡してください。（詳細：%@）"
+            "value": "操作を完了できませんでした。もう一度お試しください。続く場合は 設定 → バックアップと復元 でバックアップを作成し、開発者に連絡してください。（詳細：%@）"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "操作没有完成，请重试。若仍不行，可导出数据备份后联系开发者。（详情：%@）"
+            "value": "操作没有完成，请重试。若仍不行，可在 设置 → 备份与恢复 做一次整库备份，再联系开发者。（详情：%@）"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "操作沒有完成，請重試。若仍不行，可匯出數據備份後聯繫開發者。（詳情：%@）"
+            "value": "操作沒有完成，請重試。若仍不行，可在 設定 → 備份與恢復 做一次整庫備份，再聯繫開發者。（詳情：%@）"
           }
         }
       }
@@ -13546,6 +14771,251 @@
         }
       }
     },
+    "export.review.allReviewed": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Werte der gewählten Variablen sind geprüft."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every value in the chosen variables is reviewed."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選んだ変数の値はすべて確認済みです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所选变量的值都已核对。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所選變量的值都已核對。"
+          }
+        }
+      }
+    },
+    "export.review.excluded": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur geprüfte Werte: %lld ungeprüfte Werte der gewählten Variablen bleiben draußen. README und export_summary.json vermerken das."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reviewed values only: %lld values waiting for review in the chosen variables are left out. README and export_summary.json say so."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認済みの値のみ：選んだ変数のうち未確認の %lld 件は書き出しません。README と export_summary.json に記載します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只导出已核对的值：所选变量里 %lld 个待核对的值不会导出。README 和 export_summary.json 会写明。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只匯出已核對的值：所選變量裡 %lld 個待核對的值不會匯出。README 和 export_summary.json 會寫明。"
+          }
+        }
+      }
+    },
+    "export.review.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfstatus"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review state"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認状況"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核对状态"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核對狀態"
+          }
+        }
+      }
+    },
+    "export.review.included": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Achtung: %lld noch ungeprüfte Werte werden exportiert. Das README vermerkt es, review_status in value_times.csv lautet pending."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note: %lld values nobody has reviewed yet will be exported. The README says so and review_status in value_times.csv reads pending."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "注意：まだ誰も確認していない %lld 件の値を書き出します。README に記載し、value_times.csv の review_status は pending になります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "注意：会导出 %lld 个还没人核对的值。README 会写明“含未核对值”，value_times.csv 的 review_status 标为 pending。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "注意：會匯出 %lld 個還沒人核對的值。README 會寫明「含未核對值」，value_times.csv 的 review_status 標為 pending。"
+          }
+        }
+      }
+    },
+    "export.review.pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ungeprüft"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld waiting for review"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未確認 %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待核对 %lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待核對 %lld"
+          }
+        }
+      }
+    },
+    "export.review.qc": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld offene QC-Hinweise"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld open QC issues"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未対応の QC %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QC 未处理 %lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QC 未處理 %lld"
+          }
+        }
+      }
+    },
+    "export.review.version": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export einer eingefrorenen Version: Prüf- und QC-Zahlen beim Einfrieren stehen in den Versionshinweisen und im README."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporting a frozen version: the review and QC counts at freezing are in its notes and the README."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "凍結版で書き出し：凍結時の未確認数と QC 数は版の説明と README に記載されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按冻结版本导出：冻结时的待核对数和 QC 数写在版本说明和 README 里。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按凍結版本匯出：凍結時的待核對數和 QC 數寫在版本說明和 README 裡。"
+          }
+        }
+      }
+    },
     "export.reviewedOnly": {
       "extractionState": "manual",
       "localizations": {
@@ -13577,6 +15047,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "只匯出已核對的值"
+          }
+        }
+      }
+    },
+    "export.reviewedOnly.offWarning": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus: auch ungeprüfte KI-Werte werden exportiert – eine Publikation kann dann nicht „alle Werte manuell geprüft“ angeben."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off: unreviewed AI-extracted values go into the export too — a paper cannot then say every value was checked by a person."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オフ：未確認の AI 抽出値も書き出されます。論文に「すべて人が確認」とは書けません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已关闭：未核对的 AI 抽取值也会进入导出，论文里不能写“全部人工核对”。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已關閉：未核對的 AI 抽取值也會進入匯出，論文裡不能寫「全部人工核對」。"
           }
         }
       }
@@ -24046,6 +25551,391 @@
         }
       }
     },
+    "lock.after": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erneut fragen nach"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask again after leaving for"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "離れてから再認証まで"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "离开后多久需要验证"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "離開後多久需要驗證"
+          }
+        }
+      }
+    },
+    "lock.after.immediately": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sofort"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Immediately"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すぐに"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即"
+          }
+        }
+      }
+    },
+    "lock.after.minutes": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Min."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 分"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 分钟"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 分鐘"
+          }
+        }
+      }
+    },
+    "lock.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit Face ID, Touch ID oder dem Gerätecode entsperren, um fortzufahren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock with Face ID, Touch ID or the device passcode to continue."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID・Touch ID または端末のパスコードでロックを解除して続けてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用面容 ID、触控 ID 或设备密码解锁后继续。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用面容 ID、觸控 ID 或設備密碼解鎖後繼續。"
+          }
+        }
+      }
+    },
+    "lock.cover": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forschungsdaten ausgeblendet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Research data hidden"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "研究データは非表示です"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "研究数据已隐藏"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "研究數據已隱藏"
+          }
+        }
+      }
+    },
+    "lock.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht bestätigt – bitte erneut versuchen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not verified — try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "認証できませんでした。もう一度お試しください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有通过验证，请再试一次。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有通過驗證，請再試一次。"
+          }
+        }
+      }
+    },
+    "lock.reason": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cohort Atlas entsperren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock Cohort Atlas"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コホートアトラスのロックを解除"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解锁队列图谱"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解鎖隊列圖譜"
+          }
+        }
+      }
+    },
+    "lock.reason.enable": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App-Sperre einschalten bestätigen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm turning on the app lock"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリロックをオンにすることを確認"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认开启 App 锁"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認開啟 App 鎖"
+          }
+        }
+      }
+    },
+    "lock.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cohort Atlas ist gesperrt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cohort Atlas is locked"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コホートアトラスはロック中です"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "队列图谱已锁定"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隊列圖譜已鎖定"
+          }
+        }
+      }
+    },
+    "lock.toggle": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID / Code beim Öffnen verlangen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Require Face ID / passcode to open the app"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリを開くときに Face ID / パスコードを要求"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 App 时需要面容 ID / 密码"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打開 App 時需要面容 ID / 密碼"
+          }
+        }
+      }
+    },
+    "lock.unlock": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entsperren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ロック解除"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解锁"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解鎖"
+          }
+        }
+      }
+    },
     "missing.NA": {
       "extractionState": "manual",
       "localizations": {
@@ -28106,6 +29996,146 @@
         }
       }
     },
+    "next.backup.action": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sichern"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back up"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックアップ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去备份"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去備份"
+          }
+        }
+      }
+    },
+    "next.backup.days": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Tage seit dem letzten Backup"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld days since the last backup"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前回のバックアップから %lld 日"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "距上次备份 %lld 天"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "距上次備份 %lld 天"
+          }
+        }
+      }
+    },
+    "next.backup.never": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch kein Backup. Die Daten liegen nicht in iCloud – vor Verlust oder Gerätewechsel sichern."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No backup yet. The data is not in iCloud — back up before a phone is lost or replaced."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだバックアップがありません。データは iCloud にないため、紛失や機種変更の前にバックアップしてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有备份过。数据不在 iCloud 里，丢机或换机前请先备份。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還沒有備份過。數據不在 iCloud 裡，丟機或換機前請先備份。"
+          }
+        }
+      }
+    },
+    "next.backup.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bibliotheks-Backup"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Library backup"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブラリのバックアップ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整库备份"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整庫備份"
+          }
+        }
+      }
+    },
     "next.export.action": {
       "extractionState": "manual",
       "localizations": {
@@ -28602,31 +30632,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Daten bleiben auf diesem Gerät und sind vom iCloud-Backup ausgenommen. Bei Geräteverlust sind sie verloren – regelmäßig exportieren."
+            "value": "Daten bleiben auf diesem Gerät und sind vom iCloud-Backup ausgenommen. Regelmäßig unter Einstellungen → Backup & Wiederherstellung ein verschlüsseltes Bibliotheks-Backup erstellen und die Datei außerhalb des Geräts aufbewahren."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Data stays on this device and is excluded from iCloud backup. If the device is lost, the data is lost — export regularly."
+            "value": "Data stays on this device and is excluded from iCloud backup. Make an encrypted library backup regularly in Settings → Backup & restore and keep the file off this device."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "データはこの端末だけに保存され、iCloud バックアップの対象外です。端末を失うとデータも失われるため、定期的に書き出してください。"
+            "value": "データはこの端末だけに保存され、iCloud バックアップの対象外です。設定 → バックアップと復元 で定期的に暗号化バックアップを作り、ファイルは端末の外に保管してください。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "数据只存于本设备，且不进入 iCloud 备份。设备丢失即数据丢失，请定期导出。"
+            "value": "数据只存于本设备，且不进入 iCloud 备份。请定期在 设置 → 备份与恢复 做加密整库备份，并把备份文件存到本机以外。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "數據只存於本設備，且不進入 iCloud 備份。設備丟失即數據丟失，請定期匯出。"
+            "value": "數據只存於本設備，且不進入 iCloud 備份。請定期在 設定 → 備份與恢復 做加密整庫備份，並把備份文件存到本機以外。"
           }
         }
       }
@@ -30167,6 +32197,251 @@
           "stringUnit": {
             "state": "translated",
             "value": "工作流程"
+          }
+        }
+      }
+    },
+    "passcode.openSettings": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einstellungen öffnen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定を開く"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开系统设置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打開系統設定"
+          }
+        }
+      }
+    },
+    "passcode.required.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Echte Akten dürfen nur auf einem Gerät mit Code liegen, damit das System die Dateien verschlüsselt. Code unter Einstellungen → Face ID & Code aktivieren und dann Akten hinzufügen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Real records can only be stored on a device with a passcode, so that the system encrypts the files. Turn on a passcode in Settings → Face ID & Passcode, then come back to add records."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "実際の記録は、システムがファイルを暗号化できるようパスコードを設定した端末にのみ保存できます。設定 → Face ID とパスコード でパスコードをオンにしてから記録を追加してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "真实病历只能存放在设置了锁屏密码的设备上，这样文件才会被系统加密。请在 设置 → 面容 ID 与密码 中打开密码，再回来添加病历。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "真實病歷只能存放在設定了鎖屏密碼的設備上，這樣文件纔會被系統加密。請在 設定 → 面容 ID 與密碼 中打開密碼，再回來添加病歷。"
+          }
+        }
+      }
+    },
+    "passcode.required.demo": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo-Projekte (synthetische Daten) sind nicht betroffen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo projects (synthetic data) are not affected."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デモプロジェクト（合成データ）には影響しません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "演示项目（合成数据）不受影响。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "演示項目（合成數據）不受影響。"
+          }
+        }
+      }
+    },
+    "passcode.required.import": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Gerät hat keinen Code – echte Akten können nicht importiert werden. Bitte zuerst in den Einstellungen einen Code festlegen (Demo-Projekte funktionieren weiter)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device has no passcode, so real records cannot be imported. Set a passcode in Settings first (demo projects still work)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末にはパスコードが設定されていないため、実際の診療記録は取り込めません。先に設定アプリでパスコードを設定してください（デモプロジェクトは使えます）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机没有设置锁屏密码，不能导入真实病历。请先在系统设置里设置密码（演示项目不受影响）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本機沒有設定鎖屏密碼，不能匯入真實病歷。請先在系統設定裡設定密碼（演示項目不受影響）。"
+          }
+        }
+      }
+    },
+    "passcode.required.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuerst wird ein Gerätecode benötigt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A device passcode is needed first"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まず端末のパスコードが必要です"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要先设置锁屏密码"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要先設定鎖屏密碼"
+          }
+        }
+      }
+    },
+    "passcode.warning.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne Code verschlüsselt iOS die Dateien auf diesem Gerät nicht – Originalakten lägen lesbar vor. Bis ein Code festgelegt ist, können keine echten Akten importiert werden; Demo-Projekte funktionieren wie gewohnt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without a passcode iOS does not encrypt the files on this device, so original records would be stored readable. Until a passcode is set, real records cannot be imported; demo projects work as usual."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスコードがないと iOS は端末内のファイルを暗号化せず、記録の原本が読める状態で保存されます。パスコードを設定するまで実際の記録は取り込めません。デモプロジェクトは通常どおり使えます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有锁屏密码时，iOS 不会加密本机文件，病历原件等于明文存放。设置密码前，真实病历不能导入；演示项目照常可用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有鎖屏密碼時，iOS 不會加密本機文件，病歷原件等於明文存放。設定密碼前，真實病歷不能匯入；演示項目照常可用。"
+          }
+        }
+      }
+    },
+    "passcode.warning.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Gerätecode festgelegt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device has no passcode"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末にパスコードがありません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机未设置锁屏密码"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本機未設定鎖屏密碼"
           }
         }
       }
@@ -34406,6 +36681,636 @@
         }
       }
     },
+    "restore.adopt": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Platz des alten Geräts in Abteilungsbereichen übernehmen (Gerätewechsel)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take over the old device's place in department spaces (moving phones)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元の端末の診療科スペースでの立場を引き継ぐ（機種変更）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接替原设备在科室空间中的身份（换机迁移）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接替原設備在科室空間中的身份（換機遷移）"
+          }
+        }
+      }
+    },
+    "restore.adopt.explain": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn aktiv, synchronisiert dieses Gerät als das alte; danach diese Bereiche nicht mehr vom alten Gerät synchronisieren. Beim Wiederherstellen auf demselben Gerät aktiv lassen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When on, this device syncs as the old one; do not sync those spaces from the old device afterwards. Leave it on when restoring on the same device."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オンにすると、この端末が元の端末として同期します。以後、元の端末ではこれらのスペースを同期しないでください。同じ端末で復元する場合はオンのままで構いません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开后，这台设备用原设备的身份同步；原设备之后不要再同步这些空间。只是在同一台设备上恢复时保持打开即可。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打開後，這臺設備用原設備的身份同步；原設備之後不要再同步這些空間。只是在同一臺設備上恢復時保持打開即可。"
+          }
+        }
+      }
+    },
+    "restore.chooseFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ".cohortbackup-Datei wählen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a .cohortbackup file"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ".cohortbackup ファイルを選ぶ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择 .cohortbackup 文件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇 .cohortbackup 文件"
+          }
+        }
+      }
+    },
+    "restore.code.placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "26-stelliger Code (Bindestriche optional)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "26-character code (dashes optional)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "26 文字のコード（ハイフン可）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "26 位恢复码（可含短横线）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "26 位恢復碼（可含短橫線）"
+          }
+        }
+      }
+    },
+    "restore.confirm.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hier gibt es noch keine Projekte; alles aus dem Backup kommt auf dieses Gerät."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There are no projects here yet; everything in the backup goes onto this device."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末にはまだプロジェクトがありません。バックアップの内容がすべてこの端末に入ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机还没有项目，备份里的全部数据会放到这台设备上。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本機還沒有項目，備份裡的全部數據會放到這臺設備上。"
+          }
+        }
+      }
+    },
+    "restore.confirm.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die %lld Projekte hier werden durch das Backup ersetzt (vorher wird eine Kopie aufbewahrt)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %lld projects here are replaced by the backup (a copy is kept first)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末の %lld 件のプロジェクトはバックアップで置き換えられます（事前に控えを残します）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机现有 %lld 个项目会被备份里的数据替换（替换前自动保留一份）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本機現有 %lld 個項目會被備份裡的數據替換（替換前自動保留一份）。"
+          }
+        }
+      }
+    },
+    "restore.confirm.replace": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ersetzen und wiederherstellen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace and restore"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "置き換えて復元"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "替换并恢复"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "替換並恢復"
+          }
+        }
+      }
+    },
+    "restore.confirm.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daten hier durch das Backup ersetzen?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace the data here with the backup?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末のデータをバックアップで置き換えますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用备份替换本机数据？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用備份替換本機數據？"
+          }
+        }
+      }
+    },
+    "restore.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus Backup wiederhergestellt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restored from backup"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックアップから復元しました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已从备份恢复"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已從備份恢復"
+          }
+        }
+      }
+    },
+    "restore.done.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Projekte und %lld Originale, gesichert am %@ (UTC)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld projects and %lld originals, backed up %@ (UTC)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 件のプロジェクト、%lld 件の原本（バックアップ日時 %@ UTC）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个项目、%lld 份原件，备份时间 %@（UTC）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 個項目、%lld 份原件，備份時間 %@（UTC）。"
+          }
+        }
+      }
+    },
+    "restore.intro": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup-Datei wählen und Code eingeben. Beim Gerätewechsel auf dem neuen Gerät. Die Daten hier werden ersetzt; vorher wird eine Kopie aufbewahrt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the backup file and enter its recovery code. On a new phone, do this on the new device. The data here is replaced by the backup; a copy of it is kept first."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックアップファイルを選び、復元コードを入力します。機種変更では新しい端末で行います。この端末のデータはバックアップで置き換えられ、その前に控えが自動で残ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择备份文件，输入备份恢复码。换新手机时在新设备上做这一步；本机数据会被备份里的数据替换，替换前会自动保留一份。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇備份文件，輸入備份恢復碼。換新手機時在新設備上做這一步；本機數據會被備份裡的數據替換，替換前會自動保留一份。"
+          }
+        }
+      }
+    },
+    "restore.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus Backup wiederherstellen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore from backup"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックアップから復元"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从备份恢复"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從備份恢復"
+          }
+        }
+      }
+    },
+    "restore.replaceNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuerst werden Code und Prüfsumme jeder Datei geprüft; erst dann wird ersetzt. Die aktuellen Daten bleiben im Ordner PreRestore."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The code and every file's checksum are checked first; only then is anything replaced. The current data is kept in a PreRestore folder."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まず復元コードと全ファイルのチェックサムを確認し、すべて通った場合のみ置き換えます。現在のデータは PreRestore フォルダに残ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先检查恢复码和每个文件的校验值，全部通过才替换；当前数据保存在 PreRestore 文件夹里。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先檢查恢復碼和每個文件的校驗值，全部通過才替換；當前數據保存在 PreRestore 資料夾裡。"
+          }
+        }
+      }
+    },
+    "restore.start": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiederherstellen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復元"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢復"
+          }
+        }
+      }
+    },
+    "restore.step.code": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2 · Wiederherstellungscode"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2 · Recovery code"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2 · 復元コード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2 · 恢复码"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2 · 恢復碼"
+          }
+        }
+      }
+    },
+    "restore.step.file": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 · Backup-Datei"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 · Backup file"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 · バックアップファイル"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 · 备份文件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 · 備份文件"
+          }
+        }
+      }
+    },
+    "restore.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus Backup wiederherstellen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore from backup"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックアップから復元"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从备份恢复"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從備份恢復"
+          }
+        }
+      }
+    },
+    "restore.working": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiederherstellen …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restoring…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復元中…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在恢复…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在恢復…"
+          }
+        }
+      }
+    },
     "review.accept": {
       "extractionState": "manual",
       "localizations": {
@@ -38466,6 +41371,181 @@
         }
       }
     },
+    "security.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Im App-Umschalter oder wenn die App verdeckt ist, blendet eine Abdeckung alle Akten aus."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When the app goes to the app switcher or is covered, a cover hides every record."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリ切り替え画面に入ったり覆われたりすると、記録が見えないよう画面を覆います。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App 进入多任务界面或被遮挡时，屏幕会盖上一层遮罩，不显示任何病历。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App 進入多任務界面或被遮擋時，屏幕會蓋上一層遮罩，不顯示任何病歷。"
+          }
+        }
+      }
+    },
+    "security.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sicherheit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Security"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "セキュリティ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安全"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安全"
+          }
+        }
+      }
+    },
+    "security.passcode": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerätecode"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device passcode"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端末のパスコード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备锁屏密码"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設備鎖屏密碼"
+          }
+        }
+      }
+    },
+    "security.passcode.off": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht festgelegt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not set"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未設定"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未设置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未設定"
+          }
+        }
+      }
+    },
+    "security.passcode.on": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Festgelegt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定済み"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已设置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已設定"
+          }
+        }
+      }
+    },
     "selection.all": {
       "extractionState": "manual",
       "localizations": {
@@ -41931,6 +45011,286 @@
         }
       }
     },
+    "startup.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ihre Daten sind noch auf dem Gerät. Zuerst „Erneut versuchen“; hilft das nicht, Diagnose (ohne Akten) für den Entwickler exportieren oder aus einem Backup wiederherstellen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your data is still on this device. Tap Retry first; if that does not help, export the diagnostics (no records in it) for the developer, or restore from a library backup."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データはまだこの端末にあります。まず「再試行」を押してください。解決しない場合は診断情報（記録は含みません）を書き出して開発者に送るか、バックアップから復元してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的数据仍在本机。请先点“重试”；仍不行时导出诊断信息（不含任何病历）发给开发者，或从整库备份恢复。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的數據仍在本機。請先點「重試」；仍不行時匯出診斷資訊（不含任何病歷）發給開發者，或從整庫備份恢復。"
+          }
+        }
+      }
+    },
+    "startup.diagnostics": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnose exportieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export diagnostics"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "診断情報を書き出す"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出诊断信息"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匯出診斷資訊"
+          }
+        }
+      }
+    },
+    "startup.diagnostics.share": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnose senden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send diagnostics"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "診断情報を送る"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送诊断信息"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "發送診斷資訊"
+          }
+        }
+      }
+    },
+    "startup.doNotDelete": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die App nicht löschen – sonst sind alle Daten auf diesem Gerät weg."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do not delete the app — deleting it removes all the data on this device."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリを削除しないでください。削除するとこの端末のデータもすべて消えます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请勿删除 App——删除会把本机上的全部数据一起删掉。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請勿刪除 App——刪除會把本機上的全部數據一起刪掉。"
+          }
+        }
+      }
+    },
+    "startup.locked": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei gesperrtem Gerät ist die Datenbank verschlüsselt und lässt sich nicht öffnen. Nach dem Entsperren wird es automatisch erneut versucht."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While the device is locked the database is protected by encryption, so it cannot open. It is retried as soon as the device is unlocked."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端末がロック中はデータベースが暗号化で保護されているため開けません。ロック解除後に自動で再試行します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备锁定时数据库受系统加密保护，打不开是正常的。解锁设备后会自动重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設備鎖定時資料庫受系統加密保護，打不開是正常的。解鎖設備後會自動重試。"
+          }
+        }
+      }
+    },
+    "startup.retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erneut versuchen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再試行"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重试"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重試"
+          }
+        }
+      }
+    },
+    "startup.retrying": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erneuter Versuch …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retrying…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再試行中…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在重试…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在重試…"
+          }
+        }
+      }
+    },
+    "startup.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datenbank lässt sich gerade nicht öffnen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The database cannot be opened right now"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データベースを今は開けません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "数据库暂时无法打开"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "資料庫暫時無法打開"
+          }
+        }
+      }
+    },
     "stayMeasure.dischargeAgainstAdvice": {
       "extractionState": "manual",
       "localizations": {
@@ -44696,6 +48056,41 @@
         }
       }
     },
+    "sync.export.withheld": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paket erstellt: %lld Einträge, %lld geschwärzte PDFs; %lld ließen sich nicht schwärzen und wurden nicht gesendet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Package made: %lld records, %lld redacted PDFs; %lld could not be redacted and were not sent."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パッケージを作成：%lld 件の記録、%lld 件の黒塗り版 PDF。%lld 件は黒塗りできず送信していません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已生成同步包：%lld 条记录、%lld 份遮盖版 PDF；%lld 份无法生成遮盖版，未发送。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已生成同步包：%lld 條記錄、%lld 份遮蓋版 PDF；%lld 份無法生成遮蓋版，未發送。"
+          }
+        }
+      }
+    },
     "sync.exportFull": {
       "extractionState": "manual",
       "localizations": {
@@ -45252,6 +48647,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "變更包只含本機自上次匯出後的新改動和本機上傳的 PDF，已加密，只有本空間成員能打開；新成員請發完整包。重複匯入不會產生重複數據。"
+          }
+        }
+      }
+    },
+    "sync.redactedPolicy": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pakete enthalten nur geschwärzte PDFs (Zeilen mit Identifikatoren geschwärzt); Originale bleiben beim hochladenden Gerät und gehen versiegelt nur an den Verantwortlichen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Packages carry redacted PDFs only (lines with identifiers blacked out); originals stay on the uploading device and go, sealed, only to the owner (identity admin)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同期パッケージには黒塗り版 PDF のみを含めます（本人情報の行を塗りつぶし）。原本はアップロードした端末に残り、暗号化して責任者（管理者）にのみ渡ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步包里只有遮盖版 PDF（含身份信息的行已涂黑）；原件只留在上传设备，并加密交给负责人（身份管理员）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步包裡只有遮蓋版 PDF（含身份資訊的行已塗黑）；原件只留在上傳設備，並加密交給負責人（身份管理員）。"
           }
         }
       }
@@ -47601,6 +51031,251 @@
         }
       }
     },
+    "tombstones.certificate": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vernichtungszertifikat exportieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export destruction certificate"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "廃棄証明を書き出す"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出销毁证明"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匯出銷燬證明"
+          }
+        }
+      }
+    },
+    "tombstones.counts": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Patienten %lld · Dokumente %lld · Originale gelöscht %lld/%lld · Audit %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Patients %lld · documents %lld · originals deleted %lld/%lld · audit %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "患者 %lld・文書 %lld・原本削除 %lld/%lld・監査 %lld 件"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "患者 %lld · 文档 %lld · 原件已删 %lld/%lld · 审计 %lld 条"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "患者 %lld · 文檔 %lld · 原件已刪 %lld/%lld · 審計 %lld 條"
+          }
+        }
+      }
+    },
+    "tombstones.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch kein Projekt gelöscht."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No project has been deleted."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除したプロジェクトはありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有删除过项目。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還沒有刪除過項目。"
+          }
+        }
+      }
+    },
+    "tombstones.filesLeft": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einige Originale ließen sich nicht löschen; App neu starten und erneut prüfen (beim Start wird aufgeräumt)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some originals could not be deleted; restart the app and check again (it cleans up at launch)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除できなかった原本があります。アプリを再起動してから確認してください（起動時に再度整理します）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有原件没能删除，请重启 App 后再看（启动时会再清理一次）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有原件沒能刪除，請重啟 App 後再看（啟動時會再清理一次）。"
+          }
+        }
+      }
+    },
+    "tombstones.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beim Löschen eines Projekts bleibt hier ein Eintrag (wer, wann, wie viele Patienten und Originale) mit dem vollständigen Audit. Ein Zertifikat gilt nur für dieses Gerät; andere Geräte, Exporte und Backups separat löschen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleting a project leaves a record here (who, when, how many patients and originals) and the project's full audit. A certificate covers this device only; other devices, exports and backups must be deleted separately."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトを削除すると、ここに記録（誰が・いつ・患者数と原本数）とプロジェクトの監査全体が残ります。廃棄証明はこの端末のみが対象です。他の端末、書き出したファイル、バックアップは個別に削除してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除项目时，这里留下一条记录（谁、何时、多少患者和原件）和该项目的完整审计。销毁证明只覆盖本机；其他设备、导出文件和备份需各自删除。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除項目時，這裡留下一條記錄（誰、何時、多少患者和原件）和該項目的完整審計。銷燬證明只覆蓋本機；其他設備、匯出文件和備份需各自刪除。"
+          }
+        }
+      }
+    },
+    "tombstones.row": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gelöscht am %@ (UTC) von %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleted %@ (UTC) by %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（UTC）に %@ が削除"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（UTC）由 %@ 删除"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（UTC）由 %@ 刪除"
+          }
+        }
+      }
+    },
+    "tombstones.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Löschnachweise & Zertifikate"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deletion records & certificates"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除記録と廃棄証明"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除记录与销毁证明"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除記錄與銷燬證明"
+          }
+        }
+      }
+    },
     "transferImport.columns": {
       "extractionState": "manual",
       "localizations": {
@@ -48756,6 +52431,251 @@
         }
       }
     },
+    "versions.check.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vor dem Einfrieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before freezing"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "凍結前の確認"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "冻结前检查"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "凍結前檢查"
+          }
+        }
+      }
+    },
+    "versions.check.pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ungeprüfte Werte"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Values waiting for review"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未確認の値"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待核对的值"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待核對的值"
+          }
+        }
+      }
+    },
+    "versions.check.qc": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offene QC-Hinweise"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open QC issues"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未対応の QC"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QC 未处理"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QC 未處理"
+          }
+        }
+      }
+    },
+    "versions.check.warning": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Zahlen kommen in Versionshinweise und Metadaten und sind für alle sichtbar, die die Version zitieren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These numbers go into the version notes and metadata, visible to anyone who cites this version."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらの数は版の説明とメタデータに記録され、この版を引用する人に見えます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "冻结后这些数字会写进版本说明和元数据，引用这个版本的人都能看到。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "凍結後這些數字會寫進版本說明和元數據，引用這個版本的人都能看到。"
+          }
+        }
+      }
+    },
+    "versions.confirm.freeze": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trotzdem einfrieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeze anyway"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "凍結する"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍要冻结"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍要凍結"
+          }
+        }
+      }
+    },
+    "versions.confirm.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ungeprüfte Werte, %lld offene QC-Hinweise. Beide Zahlen kommen in Versionshinweise und Metadaten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld values waiting for review, %lld open QC issues. Both numbers go into the version notes and metadata."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未確認の値 %lld 件、未対応の QC %lld 件。両方の数を版の説明とメタデータに記録します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待核对 %lld 个值，QC 未处理 %lld 个。这两个数会写进版本说明和元数据。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待核對 %lld 個值，QC 未處理 %lld 個。這兩個數會寫進版本說明和元數據。"
+          }
+        }
+      }
+    },
+    "versions.confirm.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Version einfrieren?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeze this version?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この版を凍結しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认冻结这个版本？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認凍結這個版本？"
+          }
+        }
+      }
+    },
     "versions.counts": {
       "extractionState": "manual",
       "localizations": {
@@ -49071,6 +52991,41 @@
         }
       }
     },
+    "versions.pendingAtFreeze": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beim Einfrieren: %lld ungeprüft · %lld offene QC"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At freezing: %lld waiting for review · %lld open QC"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "凍結時：未確認 %lld・未対応 QC %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "冻结时：待核对 %lld · QC 未处理 %lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "凍結時：待核對 %lld · QC 未處理 %lld"
+          }
+        }
+      }
+    },
     "versions.releases": {
       "extractionState": "manual",
       "localizations": {
@@ -49382,6 +53337,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "第 %1$lld 頁，共 %2$lld 頁"
+          }
+        }
+      }
+    },
+    "welcome.restore": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neues Telefon? Aus Backup wiederherstellen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New phone? Restore from a backup"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "機種変更？バックアップから復元"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "换了新手机？从备份恢复"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "換了新手機？從備份恢復"
           }
         }
       }

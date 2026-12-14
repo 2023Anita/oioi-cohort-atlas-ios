@@ -224,6 +224,7 @@ struct ReviewWorkspace: View {
                 }
             }
             Section(L("review.document")) {
+                DocumentProvenanceRows(doc: doc)
                 Button { datingDocument = doc } label: {
                     KeyValueRow(key: L("documents.clinicalDate"),
                                 value: doc.documentDate.map { DayMath.iso($0, precision: doc.documentDatePrecision) } ?? L("documents.clinicalDate.none"), mono: true)

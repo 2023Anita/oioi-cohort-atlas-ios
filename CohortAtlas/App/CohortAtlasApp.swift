@@ -7,6 +7,8 @@ import SwiftUI
 struct CohortAtlasApp: App {
     @State private var model = AppModel()
     @State private var language = AppLanguage.shared
+    @State private var lock = AppLock.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -33,6 +35,17 @@ struct CohortAtlasApp: App {
                         .dynamicTypeSize(.xSmall ... .xxLarge)
                         .interactiveDismissDisabled()
                 }
+                // b13 (P0-1): backup / restore opened from the 下一步 board or the welcome.
+                .sheet(isPresented: $model.showBackup) {
+                    BackupSheet().environment(model).environment(language).appLanguage().tint(Theme.accent)
+                }
+                .sheet(isPresented: $model.showRestore) {
+                    RestoreSheet().environment(model).environment(language).appLanguage().tint(Theme.accent)
+                }
+                // b13 (P0-3): app lock (Face ID / passcode) and the privacy cover while the app is inactive — drawn in
+                // their own window above everything, sheets included (PrivacyWindow).
+                .onAppear { lock.launch(); if lock.locked { Task { await lock.unlock() } } }
+                .onChange(of: scenePhase) { _, phase in lock.phaseChanged(phase) }
                 .tint(Theme.accent)
                 .dynamicTypeSize(.xSmall ... .xxLarge)  // restrained type, still accessible
         }

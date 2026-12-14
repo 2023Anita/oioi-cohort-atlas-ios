@@ -17,8 +17,39 @@ struct NextStepBoardView: View {
                 if i > 0 { Divider().overlay(Theme.hairline) }
                 row(item, board: b)
             }
+            // b13 (P0-1): days since the last whole-library backup (the library is not in iCloud / Finder backups).
+            if model.hasStudyData {
+                Divider().overlay(Theme.hairline)
+                backupRow
+            }
         }
         .card()
+    }
+
+    @ViewBuilder private var backupRow: some View {
+        let last = model.lastBackupAt
+        let hot = LibraryBackup.reminderDue(lastBackup: last, hasStudyData: true)
+        let detail: String = LibraryBackup.daysSince(last).map { LF("next.backup.days", $0) } ?? L("next.backup.never")
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 12) {
+                label(symbol: "externaldrive.badge.timemachine", title: L("next.backup.title"), detail: detail, hot: hot)
+                Spacer(minLength: 8)
+                backupButton(hot: hot)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                label(symbol: "externaldrive.badge.timemachine", title: L("next.backup.title"), detail: detail, hot: hot)
+                backupButton(hot: hot)
+            }
+        }
+        .padding(.vertical, 10)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("next.backup.row")
+    }
+
+    private func backupButton(hot: Bool) -> some View {
+        Button(L("next.backup.action")) { model.showBackup = true }
+            .buttonStyle(PrimaryButtonStyle(prominent: hot))
+            .accessibilityIdentifier("next.backup")
     }
 
     private struct RowText { let symbol, title, detail, action: String; let section: ProjectSection }

@@ -30,6 +30,9 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<!-- VisionKit document camera (scan a paper lab report). Images stay on the device. -->
+	<!-- b13: optional app lock (Face ID / passcode when opening the app). -->
+	<key>NSFaceIDUsageDescription</key>
+	<string>用于在打开队列图谱时验证本人，保护本机上的研究数据。</string>
 	<key>NSCameraUsageDescription</key>
 	<string>用于扫描纸质化验单和病历，图像只保存在本设备上，不会上传。</string>
 	<!-- P2 nearby auto-sync (Multipeer Connectivity) with members of a department space; no server. -->
@@ -69,6 +72,24 @@
 				<key>public.filename-extension</key>
 				<array>
 					<string>cohortsync</string>
+				</array>
+			</dict>
+		</dict>
+		<!-- b13: encrypted whole-library backup (.cohortbackup); opened from the restore screen. -->
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.oioiacademy.cohortatlas.librarybackup</string>
+			<key>UTTypeDescription</key>
+			<string>Cohort Atlas library backup</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>cohortbackup</string>
 				</array>
 			</dict>
 		</dict>

@@ -70,6 +70,9 @@ struct SettingsView: View {
                     }
                     Text(L("settings.demo.footer")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                 }
+                // b13: 备份与恢复 (P0-1), 安全 — passcode + app lock (P0-3).
+                BackupSettingsSection()
+                SecuritySettingsSection()
                 Section(L("settings.privacy")) {
                     Label(L("settings.privacy.local"), systemImage: "lock.iphone").font(Theme.body)
                     Label(L("settings.privacy.noCloud"), systemImage: "icloud.slash").font(Theme.body)

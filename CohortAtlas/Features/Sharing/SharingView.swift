@@ -81,6 +81,20 @@ enum SyncText {
             case .badFile: return L("center.error.badFile")
             }
         }
+        // b13 (P0-1): backup / restore.
+        if let b = e as? LibraryBackupError {
+            switch b {
+            case .notABackup: return L("backup.error.notABackup")
+            case .badCode: return L("backup.error.badCode")
+            case .damaged: return L("backup.error.damaged")
+            case .unsupportedVersion: return L("backup.error.newer")
+            }
+        }
+        if let r = e as? LibraryRestore.RestoreError {
+            switch r {
+            case .noDatabase, .databaseDamaged: return L("backup.error.damaged")
+            }
+        }
         // Anything else (file system, PDF, database): one plain sentence, the system's wording as the detail.
         let detail = (e as? LocalizedError)?.errorDescription ?? (e as NSError).localizedDescription
         return LF("error.generic", detail)
@@ -291,6 +305,10 @@ struct SharingView: View {
                 Text(s.alreadyImported ? L("sync.import.already") : SyncText.summary(s)).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                     .accessibilityIdentifier("sync.lastImport")
             }
+            // b13 (P0-4): what leaves this device.
+            Label(L("sync.redactedPolicy"), systemImage: "eye.slash").font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("sync.redactedPolicy")
         } header: {
             Overline(text: L("sync.packages"))
         } footer: {
@@ -363,7 +381,7 @@ struct SharingView: View {
             let name = Exporter.safeFileName(model.project?.name ?? "space") + "_" + (full ? "full_" : "") +
                 DayMath.iso(Date()).replacingOccurrences(of: " ", with: "_").replacingOccurrences(of: ":", with: "") + "." + SealedPackage.fileExtension
             packageURL = try ExportService.write(pk.data, name: name)
-            model.toast = LF("sync.export.done", pk.records, pk.files)
+            model.toast = pk.filesWithheld > 0 ? LF("sync.export.withheld", pk.records, pk.files, pk.filesWithheld) : LF("sync.export.done", pk.records, pk.files)
             reload()
         } catch { model.errorMessage = SyncText.error(error) }
     }

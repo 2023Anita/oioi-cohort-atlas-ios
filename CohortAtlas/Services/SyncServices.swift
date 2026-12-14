@@ -33,11 +33,26 @@ enum DeviceKeychain {
         }
         return id
     }
+
+    /// b13 (P0-1 换机迁移): take over the identity of the device a library backup came from.
+    static func replace(_ id: DeviceIdentity) {
+        guard !AppModel.isUITest, let data = try? JSONEncoder().encode(id) else { return }
+        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                                kSecAttrAccount as String: "identity"]
+        SecItemDelete(q as CFDictionary)
+        let add: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                                  kSecAttrAccount as String: "identity", kSecValueData as String: data,
+                                  kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+                                  kSecAttrSynchronizable as String: false]
+        SecItemAdd(add as CFDictionary, nil)
+    }
 }
 
 enum AppFileStore {
+    /// b13 (P0-4): packages carry redacted copies (PDFRedactor); originals stay here and go sealed to the owner only.
     static func make() -> DirectoryFileStore {
-        DirectoryFileStore(root: (try? StorageLocation.root()) ?? FileManager.default.temporaryDirectory)
+        DirectoryFileStore(root: (try? StorageLocation.root()) ?? FileManager.default.temporaryDirectory,
+                           redactor: { PDFRedactor.redact($0) })
     }
 }
 

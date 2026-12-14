@@ -10,7 +10,7 @@ import CohortStore
 struct TableImportView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var picking = !StoryMode.isOn   // story mode: the list is a sheet, opened by the button
+    @State private var picking = !StoryMode.isOn && AppModel.devicePasscodeSet   // story mode: the list is a sheet, opened by the button
     @State private var sheets: [XLSXSheet] = []
     @State private var sheetIndex = 0
     @State private var plan: ImportPlan?
@@ -22,7 +22,10 @@ struct TableImportView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if let plan {
+                if !model.mayImportRealRecords {
+                    // b13 (P0-3): no device passcode → no real patient tables (demo projects excepted).
+                    ScrollView { PasscodeRequiredCard().padding(Theme.gutter) }
+                } else if let plan {
                     mappingForm(plan)
                 } else {
                     VStack(spacing: 16) {

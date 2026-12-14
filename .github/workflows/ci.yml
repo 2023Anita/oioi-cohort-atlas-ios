@@ -101,7 +101,7 @@ jobs:
       matrix:
         kind: [iphone, ipad]
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
-    timeout-minutes: 140
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
@@ -170,13 +170,13 @@ jobs:
           xcrun simctl launch "$U" com.apple.Preferences || true
           sleep 45
           xcrun simctl terminate "$U" com.apple.Preferences || true
-      - name: UI tests (P1UITests + B7UITests + B9UITests + B10UITests + B11UITests + B12UITests)
+      - name: UI tests (P1UITests + B7UITests + B9UITests + B10UITests + B11UITests + B12UITests + B13UITests)
         run: |
           set -o pipefail
           mkdir -p build/logs
           U="${{ steps.sim.outputs.udid }}"
           # The runner sometimes never finishes loading accessibility ("Timed out waiting for AX loaded
-          # notification"): reboot the simulator and try again, at most twice, 40 min per attempt (b11: four more UI tests).
+          # notification"): reboot the simulator and try again, at most twice, 50 min per attempt (b11: four more UI tests; b13: five more).
           for attempt in 1 2 3; do
             rm -rf build/ui.xcresult
             ( xcodebuild test -project CohortAtlas.xcodeproj -scheme CohortAtlasDemo -configuration Debug \
@@ -185,8 +185,9 @@ jobs:
                 -only-testing:CohortAtlasUITests/P1UITests -only-testing:CohortAtlasUITests/B7UITests \
                 -only-testing:CohortAtlasUITests/B9UITests -only-testing:CohortAtlasUITests/B10UITests \
                 -only-testing:CohortAtlasUITests/B11UITests -only-testing:CohortAtlasUITests/B12UITests \
+                -only-testing:CohortAtlasUITests/B13UITests \
                 CODE_SIGNING_ALLOWED=NO > build/logs/ui.log 2>&1 ) &
-            pid=$!; ( sleep 2400; pkill -f "xcodebuild test" ) & watchdog=$!
+            pid=$!; ( sleep 3000; pkill -f "xcodebuild test" ) & watchdog=$!
             wait $pid || true
             kill $watchdog 2>/dev/null || true
             grep -E "Test Case|error:|\*\* TEST|XCTAssert|encountered an error" build/logs/ui.log || true

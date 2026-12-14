@@ -32,6 +32,8 @@ struct OverviewView: View {
                 }
 
                 ReadOnlyBanner()
+                // b13 (P0-3): no device passcode → files are not really encrypted; real records are blocked.
+                PasscodeWarningBanner()
                 // b10: one entry for adding records (photos, files, scan), and the getting-started checklist.
                 Button {
                     model.addRecordsPatientId = nil
