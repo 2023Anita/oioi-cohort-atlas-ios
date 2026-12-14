@@ -5,6 +5,7 @@
 //  • 待归档: a scan whose ID has one misread digit (suggestion CS-0002 by name + sex + birth date), an outpatient note
 //    nobody matches (新建患者 — 性别 / 出生年 taken from its valid ID);
 //  • a lab report with CS-0003's admission number, filed automatically (通过住院号指纹自动归档, shown above 待归档);
+//  • a lab report whose 住院号 hits CS-0004 but whose name differs (name check) → 待归档, 可能是 CS-0004 + reason;
 //  • a second identity admin (a resident's device).
 // -CA_B12_SCREEN <name> opens one screen directly for the screenshots (B12ScreenHost); -CA_B12_TYPED_ID puts a
 // synthetic ID into the new-patient sheet.
@@ -93,6 +94,12 @@ extension AppModel {
                          "身份证号：\(Self.syntheticNationalId(area: "321088", birth: "19691130", seq: 501, male: true))"]
             let otherDoc = try b12Document(repo, projectId: p.id, name: "门诊病历_合成.pdf", kind: .other, lines: other)
             let otherOut = try linker.link(documentId: otherDoc.id, probe: try linker.probe(lines: other), actor: "UI 测试")
+            // Name check (2026-12-14): a lab report whose 住院号 was misread into CS-0004's admission number but carries
+            // another name → not filed, waits in 待归档 as 可能是 CS-0004 with the name-mismatch reason.
+            let misreadLab = ["合成人民医院检验报告单", "姓名：顾明轩  性别：男  年龄：61岁  住院号：ZY202403121", "标本：血清",
+                              "C 反应蛋白(CRP) 12 mg/L"]
+            let misreadDoc = try b12Document(repo, projectId: p.id, name: "血清生化_住院号误读_合成.pdf", kind: .labReport, lines: misreadLab)
+            _ = try linker.link(documentId: misreadDoc.id, probe: try linker.probe(lines: misreadLab), actor: "UI 测试")
 
             identityRevision += 1
             reload()

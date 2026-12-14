@@ -130,6 +130,17 @@ enum IdentityText {
         }
     }
 
+    /// Why an admission-number hit waits for a person (name check, 2026-12-14): name differs / no name on the
+    /// record / no name stored for the patient.
+    static func nameCheck(_ d: LinkDecision) -> String? {
+        switch d.nameCheck {
+        case .mismatch: return L("identity.nameCheck.mismatch")
+        case .missingOnRecord: return L("identity.nameCheck.missingOnRecord")
+        case .missingOnPatient: return L("identity.nameCheck.missingOnPatient")
+        case nil: return nil
+        }
+    }
+
     /// "已通过身份指纹自动归档到 CS-0001（身份证号一致）"; an admission-number hit says 住院号指纹 (decision 1).
     static func linked(_ code: String, _ b: LinkBasis?) -> String {
         b == .admissionNumber ? LF("identity.linked.admission", code, basis(b)) : LF("identity.linked", code, basis(b))

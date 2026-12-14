@@ -1,13 +1,14 @@
 // OiOi Cohort Atlas · b12 identity linkage — 身份对照表 (patient-linkage-proposal.md §11).
 //
 //  • Fingerprint = HMAC-SHA256 under a key that belongs to one project / department space and lives only in the
-//    Keychain of an identity-admin device. Domain-separated per kind ("nid", "mrn", "aux", "adm"); hex text.
+//    Keychain of an identity-admin device. Domain-separated per kind ("nid", "mrn", "aux", "adm", "nam"); hex text.
 //    No identity value is ever stored — only these fingerprints, inside the encrypted vault file (IdentityVaultStore).
 //  • Primary: national ID (GB 11643 check must pass), optional lifelong medical record number (project setting).
 //    Auxiliary: name (spaces removed, traditional → simplified) + sex + birth date. Per admission: admission number.
 //  • Decision (LinkageMatcher): a primary hit on exactly one patient with nothing contradicting it → automatic;
 //    an admission-number hit on exactly one patient → automatic too (user decision 2026-12-14, audit
-//    "通过住院号指纹自动归档"), unless it disagrees with an ID-card / MRN hit or points to more than one
+//    "通过住院号指纹自动归档") when the record's name fingerprint matches the patient's (name check, 2026-12-14 18:13;
+//    no name / no stored name / different name → suggestion), unless it disagrees with an ID-card / MRN hit or points to more than one
 //    patient → inbox (待归档); a name + sex + birth date hit → suggestion a person must confirm; several candidates
 //    or none → inbox. Never automatic on a name, on an ID that failed its check, or when the record contradicts
 //    the patient.
@@ -33,6 +34,9 @@ public struct IdentityKeys: Codable, Sendable, Equatable {
 
 public enum IdentityFingerprintKind: String, Codable, Sendable, CaseIterable {
     case nationalId = "nid", medicalRecordNumber = "mrn", auxiliary = "aux", admissionNumber = "adm"
+    /// Name alone (normalised: spaces / middle dots removed, traditional → simplified). Only used to confirm an
+    /// admission-number hit (name check, user decision 2026-12-14 18:13); never a basis for linking on its own.
+    case name = "nam"
 }
 
 public struct IdentityFingerprinter: Sendable {
@@ -58,6 +62,7 @@ public struct IdentityFingerprinter: Sendable {
         if medicalRecordNumberEnabled, let m = f.medicalRecordNumber { p.medicalRecordNumber = fingerprint(.medicalRecordNumber, m) }
         if let n = f.name, let s = f.sex, let b = f.birthDate { p.auxiliary = fingerprint(.auxiliary, "\(n)|\(s)|\(b)") }
         if let a = f.admissionNumber { p.admissionNumber = fingerprint(.admissionNumber, a) }
+        if let n = f.name { p.name = fingerprint(.name, n) }
         p.admitDay = f.admitDay
         p.dischargeDay = f.dischargeDay
         return p
@@ -67,6 +72,7 @@ public struct IdentityFingerprinter: Sendable {
     public func nationalId(_ raw: String) -> String? { IdentityNormalize.nationalId(raw).map { fingerprint(.nationalId, $0) } }
     public func medicalRecordNumber(_ raw: String) -> String? { IdentityNormalize.hospitalNumber(raw).map { fingerprint(.medicalRecordNumber, $0) } }
     public func admissionNumber(_ raw: String) -> String? { IdentityNormalize.hospitalNumber(raw).map { fingerprint(.admissionNumber, $0) } }
+    public func name(_ raw: String) -> String? { IdentityNormalize.name(raw).map { fingerprint(.name, $0) } }
     public func auxiliary(name: String, sex: String, birthDate: String) -> String? {
         guard let n = IdentityNormalize.name(name), let s = IdentityNormalize.sex(sex), let b = IdentityNormalize.birthDate(birthDate) else { return nil }
         return fingerprint(.auxiliary, "\(n)|\(s)|\(b)")
@@ -81,6 +87,8 @@ public struct IdentityProbe: Codable, Sendable, Hashable {
     public var medicalRecordNumber: String?
     public var auxiliary: String?
     public var admissionNumber: String?
+    /// Name fingerprint (kind "nam") — confirms an admission-number hit; never links by itself.
+    public var name: String?
     public var admitDay: String?
     public var dischargeDay: String?
     /// Sex and birth year read from a valid ID (GB 11643 check passed) — offered when 新建患者 is made from this
@@ -89,7 +97,7 @@ public struct IdentityProbe: Codable, Sendable, Hashable {
     public var derivedBirthYear: Int?
     public init() {}
     public var hasAnyFingerprint: Bool { nationalId != nil || medicalRecordNumber != nil || auxiliary != nil || admissionNumber != nil }
-    public var fingerprints: [String] { [nationalId, medicalRecordNumber, auxiliary, admissionNumber].compactMap { $0 } }
+    public var fingerprints: [String] { [nationalId, medicalRecordNumber, auxiliary, admissionNumber, name].compactMap { $0 } }
 }
 
 /// Sex and birth year encoded in an 18-character resident ID (17th digit odd = male; positions 7–10 = year). Only
@@ -142,6 +150,9 @@ public struct PatientIdentity: Codable, Sendable, Hashable {
     public var medicalRecordNumbers: [String] = []
     public var auxiliary: [String] = []
     public var admissions: [AdmissionPrint] = []
+    /// Name fingerprints (kind "nam") seen for this patient. Optional so tables written before the name check
+    /// still open; nil / empty = no stored name → an admission-number hit without other confirmation stays a suggestion.
+    public var names: [String]?
     public var registeredAt: Date
     public init(patientId: String, studyCode: String, registeredAt: Date = Date()) {
         self.patientId = patientId; self.studyCode = studyCode; self.registeredAt = registeredAt
@@ -214,6 +225,7 @@ public struct IdentityVault: Codable, Sendable, Hashable {
         }
         if let m = probe.medicalRecordNumber, !row.medicalRecordNumbers.contains(m) { row.medicalRecordNumbers.append(m) }
         if let a = probe.auxiliary, !row.auxiliary.contains(a) { row.auxiliary.append(a) }
+        if let n = probe.name, !(row.names ?? []).contains(n) { row.names = (row.names ?? []) + [n] }
         if let adm = probe.admissionNumber {
             if let i = row.admissions.firstIndex(where: { $0.fingerprint == adm }) {
                 if row.admissions[i].encounterId == nil { row.admissions[i].encounterId = encounterId }
@@ -274,9 +286,21 @@ public struct LinkDecision: Codable, Sendable, Hashable {
     public var candidates: [String]
     /// The record disagrees with the matched patient on another fingerprint (shown as a warning).
     public var contradiction: Bool
+    /// Why an admission-number hit was not filed automatically by the name check (nil otherwise).
+    public var nameCheck: NameCheck?
 
-    public init(kind: Kind, basis: LinkBasis?, candidates: [String], contradiction: Bool) {
-        self.kind = kind; self.basis = basis; self.candidates = candidates; self.contradiction = contradiction
+    /// Name check on an admission-number-only hit (user decision 2026-12-14 18:13).
+    public enum NameCheck: String, Codable, Sendable {
+        /// The record's name differs from every name stored for the patient (e.g. an OCR-misread 住院号).
+        case mismatch
+        /// The record carries no readable name.
+        case missingOnRecord
+        /// No name is stored for the patient yet.
+        case missingOnPatient
+    }
+
+    public init(kind: Kind, basis: LinkBasis?, candidates: [String], contradiction: Bool, nameCheck: NameCheck? = nil) {
+        self.kind = kind; self.basis = basis; self.candidates = candidates; self.contradiction = contradiction; self.nameCheck = nameCheck
     }
 
     public var patientId: String? { kind == .inbox ? nil : candidates.first }
@@ -335,6 +359,23 @@ public enum LinkageMatcher {
             }
             if let pid = byAdmission.first, let row = vault.patients[pid] {
                 if contradicts(row) { return LinkDecision(kind: .suggestion, basis: .admissionNumber, candidates: [pid], contradiction: true) }
+                // Name check (user decision 2026-12-14 18:13): the admission number alone is not trusted. Unless the
+                // record's name + sex + birth date match the patient, its name fingerprint must be one stored for the
+                // patient; no name on the record, no name stored, or a different name → suggestion with the reason.
+                // (An ID on the record that the patient does not have yet confirms nothing, so it does not skip this.)
+                let confirmedByNameSexBirth = p.auxiliary.map { row.auxiliary.contains($0) } ?? false
+                if !confirmedByNameSexBirth {
+                    let stored = row.names ?? []
+                    guard let n = p.name else {
+                        return LinkDecision(kind: .suggestion, basis: .admissionNumber, candidates: [pid], contradiction: false, nameCheck: .missingOnRecord)
+                    }
+                    if stored.isEmpty {
+                        return LinkDecision(kind: .suggestion, basis: .admissionNumber, candidates: [pid], contradiction: false, nameCheck: .missingOnPatient)
+                    }
+                    if !stored.contains(n) {
+                        return LinkDecision(kind: .suggestion, basis: .admissionNumber, candidates: [pid], contradiction: true, nameCheck: .mismatch)
+                    }
+                }
                 return LinkDecision(kind: .automatic, basis: .admissionNumber, candidates: [pid], contradiction: false)
             }
         }

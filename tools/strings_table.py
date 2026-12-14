@@ -94,7 +94,7 @@ T = {
     # patients
     "patients.search": ("搜索研究编号", "Search study code", "研究 ID を検索", "Studien-ID suchen"),
     "patients.add": ("新增患者", "Add patient", "患者を追加", "Patient hinzufügen"),
-    "patients.add.message": ("将自动分配下一个研究编号，不填写任何身份信息。", "The next study code is assigned automatically; no identifying information is entered.", "次の研究 ID が自動で割り当てられ、個人を特定する情報は入力しません。", "Die nächste Studien-ID wird automatisch vergeben; keine identifizierenden Angaben."),
+    "patients.add.message": ("将自动分配下一个研究编号；身份证号可不填，填了也只存加密指纹。", "The next study code is assigned automatically. The ID number is optional; if you enter it, only an encrypted fingerprint is stored.", "次の研究 ID が自動で割り当てられます。身分証番号は入力しなくてもかまいません。入力しても暗号化された指紋だけが保存されます。", "Die nächste Studien-ID wird automatisch vergeben. Die Ausweisnummer ist optional; wird sie eingegeben, wird nur ein verschlüsselter Fingerabdruck gespeichert."),
     "patients.add.fromId": ("已按身份证号填好性别和出生年份，可以修改。身份证号本身不保存。",
         "Sex and birth year were filled in from the ID number; you can change them. The ID number itself is not stored.",
         "性別と生年を身分証番号から入力しました。変更できます。身分証番号そのものは保存しません。",
@@ -1521,6 +1521,9 @@ T = {
     "identity.maybe": ("可能是 %1$@（%2$@）", "Possibly %1$@ (%2$@)", "%1$@ の可能性（%2$@）", "Möglicherweise %1$@ (%2$@)"),
     "identity.candidates": ("可能是：%@（请选择）", "Could be: %@ (please choose)", "候補：%@（選んでください）", "Infrage kommen: %@ (bitte wählen)"),
     "identity.noMatch": ("对照表中没有匹配的患者", "No matching patient in the table", "照合表に一致する患者はいません", "Kein passender Patient in der Tabelle"),
+    "identity.nameCheck.mismatch": ("住院号指向该患者，但病历上的姓名与其不一致（可能是住院号识别错误），未自动归档，请核对原件。", "The admission number points to this patient, but the name on the record differs (the admission number may have been misread). Not filed automatically; check the original.", "入院番号はこの患者を示していますが、記録の氏名が一致しません（入院番号の読み取り誤りの可能性）。自動では振り分けていません。原本を確認してください。", "Die Aufnahmenummer verweist auf diesen Patienten, aber der Name auf der Unterlage weicht ab (Aufnahmenummer evtl. falsch erkannt). Nicht automatisch zugeordnet; prüfen Sie das Original."),
+    "identity.nameCheck.missingOnRecord": ("仅住院号一致，病历上没有可读的姓名可核对，未自动归档，请确认。", "Only the admission number matches and the record has no readable name to check, so it was not filed automatically. Please confirm.", "入院番号だけが一致し、記録に照合できる氏名がないため、自動では振り分けていません。確認してください。", "Nur die Aufnahmenummer stimmt, und die Unterlage enthält keinen lesbaren Namen zum Abgleich; daher nicht automatisch zugeordnet. Bitte bestätigen."),
+    "identity.nameCheck.missingOnPatient": ("仅住院号一致，该患者尚未登记姓名指纹可核对，未自动归档，请确认。", "Only the admission number matches and no name fingerprint is registered for this patient yet, so it was not filed automatically. Please confirm.", "入院番号だけが一致し、この患者には照合用の氏名の指紋がまだ登録されていないため、自動では振り分けていません。確認してください。", "Nur die Aufnahmenummer stimmt, und für diesen Patienten ist noch kein Namens-Fingerabdruck hinterlegt; daher nicht automatisch zugeordnet. Bitte bestätigen."),
     "identity.contradiction": ("注意：病历中的其他身份信息与该患者不一致，请核对原件。", "Note: other identity details in the record differ from this patient; check the original.", "注意：記録の他の本人情報がこの患者と一致しません。原本を確認してください。", "Achtung: andere Identitätsangaben der Unterlage passen nicht zu diesem Patienten; prüfen Sie das Original."),
     "identity.unreadableId": ("身份证号校验位不对（可能识别错一位），未用于自动归档。", "The ID number's check digit is wrong (possibly one misread digit); not used to link automatically.", "身分証番号の検査数字が一致しません（1 桁の読み誤りの可能性）。自動の振り分けには使っていません。", "Die Prüfziffer der Ausweisnummer stimmt nicht (evtl. eine falsch gelesene Ziffer); nicht für die automatische Zuordnung verwendet."),
     "identity.confirm": ("确认", "Accept", "承認", "Übernehmen"),

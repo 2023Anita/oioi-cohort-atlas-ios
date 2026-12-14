@@ -865,7 +865,7 @@
  "patients.add.badYear": "出生年份請填 4 位數字（如 1968）。",
  "patients.add.fromId": "已按身份證號填好性別和出生年份，可以修改。身份證號本身不保存。",
  "patients.add.fromRecord": "性別和出生年份取自這份病歷中的身份證號，可以修改。身份證號本身不保存。",
- "patients.add.message": "將自動分配下一個研究編號，不填寫任何身份資訊。",
+ "patients.add.message": "將自動分配下一個研究編號；身分證號可不填，填了也只存加密指紋。",
  "patients.birthYear": "%@ 年生",
  "patients.birthYearLabel": "出生年份",
  "patients.dateShift": "日期",
@@ -1426,5 +1426,8 @@
  "workflow.freeze": "凍結版本",
  "workflow.importTable": "匯入已有表格",
  "workflow.qc": "品管",
- "workflow.review": "核對抽取結果"
+ "workflow.review": "核對抽取結果",
+ "identity.nameCheck.mismatch": "住院號指向該患者，但病歷上的姓名與其不一致（可能是住院號辨識錯誤），未自動歸檔，請核對原件。",
+ "identity.nameCheck.missingOnRecord": "僅住院號一致，病歷上沒有可讀的姓名可核對，未自動歸檔，請確認。",
+ "identity.nameCheck.missingOnPatient": "僅住院號一致，該患者尚未登記姓名指紋可核對，未自動歸檔，請確認。"
 }

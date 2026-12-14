@@ -20476,6 +20476,111 @@
         }
       }
     },
+    "identity.nameCheck.mismatch": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Aufnahmenummer verweist auf diesen Patienten, aber der Name auf der Unterlage weicht ab (Aufnahmenummer evtl. falsch erkannt). Nicht automatisch zugeordnet; prüfen Sie das Original."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The admission number points to this patient, but the name on the record differs (the admission number may have been misread). Not filed automatically; check the original."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "入院番号はこの患者を示していますが、記録の氏名が一致しません（入院番号の読み取り誤りの可能性）。自動では振り分けていません。原本を確認してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "住院号指向该患者，但病历上的姓名与其不一致（可能是住院号识别错误），未自动归档，请核对原件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "住院號指向該患者，但病歷上的姓名與其不一致（可能是住院號辨識錯誤），未自動歸檔，請核對原件。"
+          }
+        }
+      }
+    },
+    "identity.nameCheck.missingOnPatient": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur die Aufnahmenummer stimmt, und für diesen Patienten ist noch kein Namens-Fingerabdruck hinterlegt; daher nicht automatisch zugeordnet. Bitte bestätigen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the admission number matches and no name fingerprint is registered for this patient yet, so it was not filed automatically. Please confirm."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "入院番号だけが一致し、この患者には照合用の氏名の指紋がまだ登録されていないため、自動では振り分けていません。確認してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅住院号一致，该患者尚未登记姓名指纹可核对，未自动归档，请确认。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅住院號一致，該患者尚未登記姓名指紋可核對，未自動歸檔，請確認。"
+          }
+        }
+      }
+    },
+    "identity.nameCheck.missingOnRecord": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur die Aufnahmenummer stimmt, und die Unterlage enthält keinen lesbaren Namen zum Abgleich; daher nicht automatisch zugeordnet. Bitte bestätigen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the admission number matches and the record has no readable name to check, so it was not filed automatically. Please confirm."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "入院番号だけが一致し、記録に照合できる氏名がないため、自動では振り分けていません。確認してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅住院号一致，病历上没有可读的姓名可核对，未自动归档，请确认。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅住院號一致，病歷上沒有可讀的姓名可核對，未自動歸檔，請確認。"
+          }
+        }
+      }
+    },
     "identity.newPatient": {
       "extractionState": "manual",
       "localizations": {
@@ -30212,31 +30317,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die nächste Studien-ID wird automatisch vergeben; keine identifizierenden Angaben."
+            "value": "Die nächste Studien-ID wird automatisch vergeben. Die Ausweisnummer ist optional; wird sie eingegeben, wird nur ein verschlüsselter Fingerabdruck gespeichert."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The next study code is assigned automatically; no identifying information is entered."
+            "value": "The next study code is assigned automatically. The ID number is optional; if you enter it, only an encrypted fingerprint is stored."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "次の研究 ID が自動で割り当てられ、個人を特定する情報は入力しません。"
+            "value": "次の研究 ID が自動で割り当てられます。身分証番号は入力しなくてもかまいません。入力しても暗号化された指紋だけが保存されます。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将自动分配下一个研究编号，不填写任何身份信息。"
+            "value": "将自动分配下一个研究编号；身份证号可不填，填了也只存加密指纹。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "將自動分配下一個研究編號，不填寫任何身份資訊。"
+            "value": "將自動分配下一個研究編號；身分證號可不填，填了也只存加密指紋。"
           }
         }
       }

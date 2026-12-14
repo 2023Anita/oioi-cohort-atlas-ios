@@ -352,14 +352,18 @@ struct AddRecordsSheet: View {
     }
 
     /// b12: "可能是 CS-0012（…）" with the switch that accepts it (a person decides; nothing is linked before 完成).
-    private func identitySuggestion(itemId: String, text: String, contradiction: Bool) -> some View {
+    private func identitySuggestion(itemId: String, text: String, contradiction: Bool, reason: String? = nil) -> some View {
         let accepted = Binding<Bool>(
             get: { model.importRun?.items.first { $0.id == itemId }?.acceptSuggestion ?? false },
             set: { v in if let i = model.importRun?.items.firstIndex(where: { $0.id == itemId }) { model.importRun?.items[i].acceptSuggestion = v } })
         return Toggle(isOn: accepted) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(text).font(Theme.caption).fixedSize(horizontal: false, vertical: true)
-                if contradiction {
+                if let reason {
+                    Text(reason).font(Theme.caption).foregroundStyle(Theme.caution)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("addRecords.identity.nameCheck")
+                } else if contradiction {
                     Text(L("identity.contradiction")).font(Theme.caption).foregroundStyle(Theme.caution)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -389,7 +393,7 @@ struct AddRecordsSheet: View {
                                     Label(p.studyCode, systemImage: "person.fill").font(Theme.caption).foregroundStyle(Theme.success)
                                 }
                             } else if let d = item.identity, d.kind == .suggestion, let text = IdentityText.suggestion(d, model: model) {
-                                identitySuggestion(itemId: item.id, text: text, contradiction: d.contradiction)
+                                identitySuggestion(itemId: item.id, text: text, contradiction: d.contradiction, reason: IdentityText.nameCheck(d))
                             } else if let s = item.suggestion {
                                 Toggle(isOn: Binding(get: { model.importRun?.items.first { $0.id == item.id }?.acceptSuggestion ?? false },
                                                      set: { v in if let i = model.importRun?.items.firstIndex(where: { $0.id == item.id }) { model.importRun?.items[i].acceptSuggestion = v } })) {
@@ -601,7 +605,10 @@ struct InboxSheet: View {
                     .font(Theme.caption).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("inbox.identity.hint")
             }
-            if link.decision.contradiction {
+            if let reason = IdentityText.nameCheck(link.decision) {
+                Text(reason).font(Theme.caption).foregroundStyle(Theme.caution).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("inbox.identity.nameCheck")
+            } else if link.decision.contradiction {
                 Text(L("identity.contradiction")).font(Theme.caption).foregroundStyle(Theme.caution).fixedSize(horizontal: false, vertical: true)
             }
             if link.probe.nationalIdUnreadable {

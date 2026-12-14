@@ -71,7 +71,10 @@ public enum IdentityNormalize {
         let drop = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "·•・‧.．-_"))
         let h = TextNorm.halfWidth(raw)
         let kept = String(String.UnicodeScalarView(h.unicodeScalars.filter { !drop.contains($0) }))
-        guard !kept.isEmpty, kept.count <= 30, !kept.contains(where: { $0.isNumber }), !kept.contains("[") else { return nil }
+        // Decimal digits only: Character.isNumber is also true for Han characters with a numeric value (一, 万, 陆, 伍 …),
+        // which are ordinary characters of given names and surnames (b12 name check: 金一诺 / 陆瑾瑜 read as no name).
+        guard !kept.isEmpty, kept.count <= 30, !kept.unicodeScalars.contains(where: { CharacterSet.decimalDigits.contains($0) }),
+              !kept.contains("[") else { return nil }
         return simplified(kept).lowercased()
     }
 

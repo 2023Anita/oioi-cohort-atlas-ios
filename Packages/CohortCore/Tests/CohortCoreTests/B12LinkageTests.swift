@@ -162,6 +162,70 @@ final class B12LinkageTests: XCTestCase {
         XCTAssertEqual(v.patients["A"]?.nationalId, fp.nationalId(idA))
     }
 
+    /// Name check on admission-number-only hits (user decision 2026-12-14 18:13): a record with no ID and no birth
+    /// date that matches a patient only by 住院号指纹 is filed automatically only when its name fingerprint is one of
+    /// the patient's; a different name, no name, or no name stored → suggestion with the reason.
+    func testAdmissionNumberHitNeedsTheNameToMatch() {
+        let fp = IdentityFingerprinter(keys: .generate())
+        var v = vault(fp)
+        let idA = SynthID.make(birth: "19680412", seq: 11, male: true), idB = SynthID.make(birth: "19750505", seq: 21, male: false)
+        v.register(probe(fp, id: idA, name: "王沐辰", birth: "19680412", adm: "ZY2024001"), patientId: "A", studyCode: "CS-0001")
+        v.register(probe(fp, id: idB, name: "林若溪", sex: "F", birth: "19750505", adm: "ZY2024002"), patientId: "B", studyCode: "CS-0002")
+        // Only the name fingerprint is stored, never the name.
+        let names = v.patients["A"]?.names ?? []
+        XCTAssertEqual(names, [fp.name("王沐辰")!]); XCTAssertEqual(names.first?.count, 64)
+        XCTAssertFalse(names.contains("王沐辰"))
+        // Han characters with a numeric value are name characters, digits are not.
+        XCTAssertEqual(IdentityNormalize.name("金一诺"), "金一诺"); XCTAssertEqual(IdentityNormalize.name("陸瑾瑜"), "陆瑾瑜")
+        XCTAssertEqual(IdentityNormalize.name("伍万里"), "伍万里"); XCTAssertNil(IdentityNormalize.name("王3")); XCTAssertNil(IdentityNormalize.name("王３"))
+        XCTAssertEqual(fp.name("王 沐辰"), fp.name("王沐辰")); XCTAssertNotEqual(fp.name("王沐辰"), fp.auxiliary(name: "王沐辰", sex: "M", birthDate: "19680412"))
+
+        // Lab report: 住院号 + the same name (traditional characters / a space allowed) → automatic.
+        var d = LinkageMatcher.decide(probe(fp, name: "王 沐辰", adm: "ZY2024001"), vault: v)
+        XCTAssertEqual(d.kind, .automatic); XCTAssertEqual(d.basis, .admissionNumber); XCTAssertEqual(d.patientId, "A"); XCTAssertNil(d.nameCheck)
+        d = LinkageMatcher.decide(probe(fp, name: "林若溪", adm: "ZY2024002"), vault: v)
+        XCTAssertEqual(d.kind, .automatic); XCTAssertEqual(d.patientId, "B")
+        // 住院号 + a different name → suggestion (待归档), mismatch, warned.
+        d = LinkageMatcher.decide(probe(fp, name: "李子涵", adm: "ZY2024001"), vault: v)
+        XCTAssertEqual(d.kind, .suggestion); XCTAssertEqual(d.basis, .admissionNumber); XCTAssertEqual(d.patientId, "A")
+        XCTAssertEqual(d.nameCheck, .mismatch); XCTAssertTrue(d.contradiction)
+        // 住院号 and no name on the record → suggestion, missing on record.
+        d = LinkageMatcher.decide(probe(fp, adm: "ZY2024001"), vault: v)
+        XCTAssertEqual(d.kind, .suggestion); XCTAssertEqual(d.nameCheck, .missingOnRecord); XCTAssertFalse(d.contradiction)
+        // Residual misfile case: OCR misread the 住院号 of patient B's record into A's admission number → the name is
+        // B's, not A's → not filed to A.
+        d = LinkageMatcher.decide(probe(fp, name: "林若溪", sex: "F", adm: "ZY2024001"), vault: v)
+        XCTAssertNotEqual(d.kind, .automatic); XCTAssertEqual(d.nameCheck, .mismatch); XCTAssertEqual(d.candidates, ["A"])
+        // A valid ID on the record that the patient does not have yet confirms nothing: name check still applies.
+        let idNew = SynthID.make(birth: "19800101", seq: 31, male: true)
+        var c = vault(fp)
+        c.register(probe(fp, name: "王沐辰", adm: "ZY2024001"), patientId: "A", studyCode: "CS-0001")
+        d = LinkageMatcher.decide(probe(fp, id: idNew, name: "赵一诺", adm: "ZY2024001"), vault: c)
+        XCTAssertNotEqual(d.kind, .automatic)
+        // Patient with no stored name fingerprint (e.g. a table written before the name check) → suggestion.
+        var old = vault(fp)
+        var row = PatientIdentity(patientId: "A", studyCode: "CS-0001")
+        row.admissions = [AdmissionPrint(fingerprint: fp.admissionNumber("ZY2024001")!, encounterId: nil)]
+        old.patients["A"] = row
+        d = LinkageMatcher.decide(probe(fp, name: "王沐辰", adm: "ZY2024001"), vault: old)
+        XCTAssertEqual(d.kind, .suggestion); XCTAssertEqual(d.nameCheck, .missingOnPatient)
+        // Name + sex + birth date matching the patient confirm the admission number on their own (they include the name).
+        d = LinkageMatcher.decide(probe(fp, name: "王沐辰", birth: "19680412", adm: "ZY2024001"), vault: v)
+        XCTAssertEqual(d.kind, .automatic)
+        // Existing rules unchanged: ID conflict → 待归档; two patients with the number → 待归档.
+        d = LinkageMatcher.decide(probe(fp, id: idB, name: "王沐辰", adm: "ZY2024001"), vault: v)
+        XCTAssertEqual(d.kind, .inbox); XCTAssertTrue(d.contradiction)
+        var two = v
+        two.register(probe(fp, adm: "ZY2024001"), patientId: "B", studyCode: "CS-0002")
+        d = LinkageMatcher.decide(probe(fp, name: "王沐辰", adm: "ZY2024001"), vault: two)
+        XCTAssertEqual(d.kind, .inbox); XCTAssertEqual(d.candidates, ["A", "B"])
+        // A decision from a table written before the name check still decodes (nameCheck absent → nil).
+        let legacy = Data(#"{"kind":"automatic","basis":"admissionNumber","candidates":["A"],"contradiction":false}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(LinkDecision.self, from: legacy).nameCheck)
+        let legacyRow = Data(#"{"patientId":"A","studyCode":"CS-0001","medicalRecordNumbers":[],"auxiliary":[],"admissions":[],"registeredAt":0}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(PatientIdentity.self, from: legacyRow).names)
+    }
+
     func testStayHintShiftsTheAdmissionDay() {
         let fp = IdentityFingerprinter(keys: .generate())
         let v = vault(fp)

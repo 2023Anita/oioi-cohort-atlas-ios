@@ -33,6 +33,17 @@ final class B12UITests: XCTestCase {
         add(screenshot(app, "b12_inbox_suggestion_\(device)"))
     }
 
+    /// Name check (2026-12-14): a record matched only by 住院号指纹 whose name differs waits in 待归档 with the reason.
+    @MainActor
+    func testInboxShowsNameMismatchSuggestion() {
+        let app = open("inbox")
+        XCTAssertTrue(containing(app, "可能是").waitForExistence(timeout: 30), "待归档 loaded")
+        let reason = containing(app, "病历上的姓名与其不一致")
+        XCTAssertTrue(scrollUntil(app, reason, swipes: 10), "name-mismatch reason on the admission-number suggestion")
+        XCTAssertTrue(containing(app, "住院号一致").exists, "basis: admission number")
+        add(screenshot(app, "b12_inbox_name_mismatch_\(device)"))
+    }
+
     /// Synthetic GB 11643 ID (same rule as the fixture).
     static func syntheticId(birth: String, seq: Int, male: Bool) -> String {
         var s = seq % 1000
@@ -50,6 +61,7 @@ final class B12UITests: XCTestCase {
                                                             "-CA_B12_TYPED_ID", Self.syntheticId(birth: "19830618", seq: 141, male: false)])
         XCTAssertTrue(containing(app, "已按身份证号填好").waitForExistence(timeout: 30), "sex and birth year filled from the typed ID")
         XCTAssertEqual(byId(app, "patients.add.birthYear").value as? String, "1983")
+        XCTAssertTrue(containing(app, "身份证号可不填").exists, "new-patient copy: ID optional, only an encrypted fingerprint")
         add(screenshot(app, "b12_new_patient_typed_id_\(device)"))
         app.terminate()
 

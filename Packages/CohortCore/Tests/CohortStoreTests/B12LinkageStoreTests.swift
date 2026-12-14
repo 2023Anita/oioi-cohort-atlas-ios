@@ -267,7 +267,7 @@ final class B12LinkageStoreTests: XCTestCase {
         let vault = try linker.vault()
         var needles: [String] = []
         for row in vault.patients.values {
-            needles += [row.nationalId].compactMap { $0 } + row.medicalRecordNumbers + row.auxiliary + row.admissions.map(\.fingerprint)
+            needles += [row.nationalId].compactMap { $0 } + row.medicalRecordNumbers + row.auxiliary + row.admissions.map(\.fingerprint) + (row.names ?? [])
         }
         needles = needles.flatMap { [$0, String($0.prefix(16))] }
         for r in records { for l in r.lines { if let rg = l.range(of: "姓名：") { needles.append(String(l[rg.upperBound...].split(separator: "性")[0]).trimmingCharacters(in: .whitespaces)) } } }

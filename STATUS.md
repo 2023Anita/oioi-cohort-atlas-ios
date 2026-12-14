@@ -1,4 +1,4 @@
-# STATUS — OiOi Cohort Atlas v1 (P0 + P1 + P2 + P3) · 2026-12-13
+# STATUS — OiOi Cohort Atlas v1 (P0 + P1 + P2 + P3) · 2026-12-14
 
 **b8 = polish + extractor generalisation + guide video (branch polish-b8).** See "b8" below. Internal TestFlight only;
 no App Review, no external testing, no release.
@@ -21,7 +21,14 @@ no App Review, no external testing, no release.
   note `identity-link auto (admissionNumber) · 通过住院号指纹自动归档`), except: the admission number and an ID / MRN
   point to different patients (the record's ID or MRN is someone else's, or the matched patient has a different one),
   or the number is on more than one patient → 待归档 with the candidates and a warning; an admission-number hit whose
-  name + sex + birth date disagree with the patient stays a warned suggestion. Name + sex + birth date alone →
+  name + sex + birth date disagree with the patient stays a warned suggestion. **Name check** (user decision
+  2026-12-14 18:13): an admission-number hit is filed automatically only when the record's name + sex + birth date
+  match the patient or its **name fingerprint** (kind `nam`, normalised like the other identifiers, HMAC only — no
+  plaintext) is one of the patient's; a different name (e.g. an OCR-misread 住院号 that lands on another patient), no
+  name on the record, or no name stored for the patient → suggestion 可能是 CS-xxxx（住院号一致） in 待归档 with the reason
+  (`LinkDecision.nameCheck` = mismatch / missingOnRecord / missingOnPatient; an ID on the record that the patient does
+  not have yet does not skip the check). Name fingerprints are registered from master tables, records linked by ID,
+  confirmations and 新建患者 from a record. Name + sex + birth date alone →
   suggestion only (可能是 CS-xxxx, a person confirms).
   Patients with a different valid ID are excluded from name-based suggestions (namesakes). Several candidates or none →
   待归档 (一键新建患者 registers the record's fingerprints). Placement: admission-number fingerprint → that admission;
@@ -53,19 +60,26 @@ no App Review, no external testing, no release.
   已通过身份指纹自动归档到 … / 已通过住院号指纹自动归档到 …; patient page 身份对照 已登记 ✓ / 未登记 (tap to register an ID) /
   仅身份管理员设备可见, and 待确认的住院; 项目设置 → 身份对照表 (switch, MRN switch, counts, 身份管理员, 恢复码,
   从恢复文件导入, 销毁). Five languages (105 new keys), build_strings --check clean.
-- **Tests (Linux, synthetic only)**: B12LinkageTests (8: check digit incl. every single-digit misreading, normalisation,
-  extraction, keyed fingerprints, matcher decisions, admission placement, sealed vault + recovery + destroy, master
-  table) and B12LinkageStoreTests (2). Simulation: 60 synthetic patients, 2–3 admissions each, a new admission number
+- **Tests (Linux, synthetic only)**: B12LinkageTests (9: check digit incl. every single-digit misreading, normalisation,
+  extraction, keyed fingerprints, matcher decisions, name check on admission-number hits — name ok → automatic,
+  name differs → suggestion, no name → suggestion, OCR-misread 住院号 landing on another patient with a different name →
+  not automatic, no stored name → suggestion, legacy tables still decode —, admission placement, sealed vault +
+  recovery + destroy, master table) and B12LinkageStoreTests (2). Simulation: 60 synthetic patients, 2–3 admissions each, a new admission number
   every time, 5 namesake pairs, 20 records with a one-digit OCR error in the ID, no-ID records, traditional characters
   / spaces in names; half registered from a master table. 450 records → **automatic 386 (85.8 %)** = 156 by ID + 230
-  by admission number, **wrong automatic links 0**, suggestions 29 (1 wrong suggestion, a namesake, caught by the
-  reviewer), inbox 35; **waiting for a person 14.2 %** (before decision 1: automatic 34.7 %, waiting 65.3 %).
+  by admission number (all with the name check passed), **wrong automatic links 0**, suggestions 32 (1 wrong
+  suggestion, a namesake, caught by the reviewer), inbox 32; **waiting for a person 14.2 %** (before decision 1:
+  automatic 34.7 %, waiting 65.3 %). Name normalisation fix found by the name check: Han characters with a numeric
+  value (一, 陆, 万, 伍 …) were treated as digits, so 金一诺 / 陆瑾瑜 read as "no name" (that alone would have dropped
+  automatic to 80.0 %).
   Metrics in the project's work/b12-metrics.json.
   All 150 admissions created by confirmation, 0 records in a wrong admission. Leak scan: every export shape × csv/xlsx/REDCap,
   codebooks, variable catalog, frozen version, evaluation CSVs, audit log, second-centre table and every text cell of
   the research database — 0 fingerprints, 0 identity values. Two-device test: member upload → owner links on sync →
-  member receives the link; neither database contains a fingerprint. Linux `swift test` 202 tests, 0 failures.
-  UI: B12UITests (iPhone + iPad; fixture `-CA_UITEST_FIXTURE b12`, screens opened with `-CA_B12_SCREEN`).
+  member receives the link; neither database contains a fingerprint. Linux `swift test` 203 tests, 0 failures.
+  UI: B12UITests (iPhone + iPad; fixture `-CA_UITEST_FIXTURE b12`, screens opened with `-CA_B12_SCREEN`; the fixture
+  has a lab report whose 住院号 hits CS-0004 under another name → 待归档 with the name-mismatch reason).
+- New-patient sheet copy (2026-12-14 18:13): 将自动分配下一个研究编号；身份证号可不填，填了也只存加密指纹 (5 languages).
 - Known limits:
   - **No sync between identity-admin devices** (decision 3 of 2026-12-14). Each identity admin (owner + at most two)
     holds its own copy of the table from the recovery file it imported; a patient registered, a record linked or an
@@ -73,9 +87,11 @@ no App Review, no external testing, no release.
     reach everyone through the normal research-database sync (the link, never a fingerprint), but another admin's
     table does not learn the fingerprints, so the same person may be suggested or put in 待归档 there. Workaround:
     one admin device does the linking, or re-hand a fresh recovery file + code to the other admins.
-  - Admission-number auto-filing trusts the number: a record with no ID and no birth date (lab report) whose 住院号 is
-    misread into exactly another patient's existing admission number would be filed to that patient (not seen in the
-    simulation; the audit note 通过住院号指纹自动归档 and the 最近自动归档 list make it visible).
+  - Admission-number auto-filing: since the name check, a 住院号 misread into another patient's admission number is
+    filed only if the names also match (namesake whose 住院号 was misread onto the namesake — not seen in the
+    simulation; the audit note 通过住院号指纹自动归档 and the 最近自动归档 list make it visible). Tables made before the
+    name check hold no name fingerprints, so admission-number hits there wait as suggestions until a record linked by
+    ID or a confirmation adds the name.
   - Recovery needs the file and the code (a code alone cannot carry the table); department-space members still receive the original PDFs
   (P2 design) — the table only keeps fingerprints out of sync; Swift strings cannot be zeroed, raw lines are dropped,
   not wiped; name extraction needs a 姓名 label.
