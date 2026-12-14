@@ -55,10 +55,12 @@ struct OnboardingCard: View {
     private func row(_ step: OnboardingStep, checklist c: OnboardingChecklist) -> some View {
         let done = c.isDone(step)
         let isNext = c.next == step
+        let symbol: String = done ? "checkmark.circle.fill" : (isNext ? "arrow.right.circle.fill" : "circle")
+        let tint: Color = done ? Theme.success : (isNext ? Theme.accent : Theme.textTertiary)
         return Button { go(step) } label: {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: done ? "checkmark.circle.fill" : (isNext ? "arrow.right.circle.fill" : "circle"))
-                    .foregroundStyle(done ? Theme.success : (isNext ? Theme.accent : Theme.textTertiary))
+                Image(systemName: symbol)
+                    .foregroundStyle(tint)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L("checklist.step.\(step.rawValue)")).font(Theme.body.weight(isNext ? .semibold : .regular))
                         .foregroundStyle(done ? Theme.textSecondary : Theme.textPrimary)

@@ -27,7 +27,10 @@ extension AppModel {
             let pdf = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842)).pdfData { ctx in
                 ctx.beginPage()
                 for (i, l) in lines.enumerated() {
-                    (l as NSString).draw(at: CGPoint(x: 48, y: 60 + i * 34), withAttributes: [.font: UIFont.systemFont(ofSize: i == 0 ? 20 : 15)])
+                    let y: CGFloat = 60 + CGFloat(i) * 34
+                    let size: CGFloat = i == 0 ? 20 : 15
+                    let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: size)]
+                    (l as NSString).draw(at: CGPoint(x: CGFloat(48), y: y), withAttributes: attrs)
                 }
             }
             let id = NewID.make()

@@ -157,6 +157,14 @@ struct Sidebar: View {
     @State private var query = ""
     @State private var searching = false
 
+    static func searchSymbol(_ kind: SearchHit.Kind) -> String {
+        switch kind {
+        case .patient: return "person"
+        case .variable: return "list.bullet.rectangle"
+        case .document: return "doc.text"
+        }
+    }
+
     var body: some View {
         List(selection: Binding(get: { model.section }, set: { model.section = $0 })) {
             if model.snapshot != nil && !query.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -201,7 +209,7 @@ struct Sidebar: View {
                             searching = false
                         } label: {
                             HStack(spacing: 10) {
-                                Image(systemName: kind == .patient ? "person" : kind == .variable ? "list.bullet.rectangle" : "doc.text")
+                                Image(systemName: Self.searchSymbol(kind))
                                     .foregroundStyle(Theme.accent).accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(h.title).font(kind == .patient ? Theme.mono(.body) : Theme.body)

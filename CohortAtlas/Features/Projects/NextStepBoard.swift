@@ -37,7 +37,12 @@ struct NextStepBoardView: View {
             var detail = L("next.export.never")
             if let d = b.lastExportAt {
                 let when = d.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(Locale(identifier: AppLanguage.shared.code)))
-                detail = LF("next.export.last", when) + (b.changedSinceExport ? " · " + L("next.export.changed") : "")
+                var text: String = LF("next.export.last", when)
+                if b.changedSinceExport {
+                    text += " · "
+                    text += L("next.export.changed")
+                }
+                detail = text
             }
             return RowText(symbol: "square.and.arrow.up", title: L("next.export.title"), detail: detail,
                            action: L("next.export.action"), section: .export)

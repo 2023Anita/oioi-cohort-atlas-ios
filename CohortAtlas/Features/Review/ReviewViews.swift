@@ -267,7 +267,11 @@ struct ReviewWorkspace: View {
     /// (Built step by step: one long `+` chain of mapped arrays did not type-check in time, CI run 49188932542.)
     static func order(labs: [LabResult], observations: [ClinicalObservation], values: [FieldValue], events: [ClinicalEvent]) -> [Focus] {
         var out: [Focus] = []
-        out.reserveCapacity(labs.count + observations.count + values.count + events.count)
+        var capacity: Int = labs.count
+        capacity += observations.count
+        capacity += values.count
+        capacity += events.count
+        out.reserveCapacity(capacity)
         for l in labs { out.append(Focus.lab(l.id)) }
         for o in observations { out.append(Focus.observation(o.id)) }
         for v in values { out.append(Focus.value(v.id)) }

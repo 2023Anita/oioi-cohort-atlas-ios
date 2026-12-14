@@ -82,8 +82,10 @@ enum RecordImport {
                     let imported = try await DocumentPipeline.importData(src.data, fileName: src.fileName, projectId: projectId, patientId: patientId)
                     do {
                         try model.repository?.addDocument(imported.document, actor: model.reviewer)
-                        let suggestion = patientId == nil
-                            ? PatientSuggester.suggest(fileName: src.fileName, text: imported.document.ocrText, patients: candidates) : nil
+                        var suggestion: PatientSuggester.Suggestion? = nil
+                        if patientId == nil {
+                            suggestion = PatientSuggester.suggest(fileName: src.fileName, text: imported.document.ocrText, patients: candidates)
+                        }
                         model.importRun?.items.append(ImportRunItem(id: imported.document.id, fileName: src.fileName,
                                                                     assignedPatientId: patientId, suggestion: suggestion,
                                                                     acceptSuggestion: suggestion != nil))
@@ -382,6 +384,8 @@ struct InboxSheet: View {
     @State private var choosing = false
     @State private var target: String?
 
+    private var allSelected: Bool { !docs.isEmpty && selected.count == docs.count }
+
     private var candidates: [PatientSuggester.Candidate] {
         (model.snapshot?.patients ?? []).map { PatientSuggester.Candidate(id: $0.id, studyCode: $0.studyCode) }
     }
@@ -440,8 +444,8 @@ struct InboxSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(selected.count == docs.count && !docs.isEmpty ? L("inbox.selectNone") : L("inbox.selectAll")) {
-                        selected = selected.count == docs.count ? [] : Set(docs.map(\.id))
+                    Button(allSelected ? L("inbox.selectNone") : L("inbox.selectAll")) {
+                        if selected.count == docs.count { selected = [] } else { selected = Set(docs.map(\.id)) }
                     }
                     .accessibilityIdentifier("inbox.selectAll")
                 }
