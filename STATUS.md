@@ -1,5 +1,9 @@
 # STATUS — OiOi Cohort Atlas v1 (P0 + P1 + P2 + P3) · 2026-12-14
 
+**TestFlight 1.0.0 (9) = b9 + b10 + b11 + iPad portrait fixes** (branch b11-flow merged into main, tag
+ios-v1.0.0-b9). Internal TestFlight only; no App Review, no external testing, no release. See "b9 / b10 / b11 on
+main" and the b11, b10, b9 sections below.
+
 **b8 = polish + extractor generalisation + guide video (branch polish-b8).** See "b8" below. Internal TestFlight only;
 no App Review, no external testing, no release.
 
@@ -142,7 +146,21 @@ The six P0 items of the project's polish-audit-b13.md, approved by the user 2026
   (P2 design) — the table only keeps fingerprints out of sync; Swift strings cannot be zeroed, raw lines are dropped,
   not wiped; name extraction needs a 姓名 label.
 
-## b11 (2026-12-14, branch b11-flow from b10-onboarding — not merged, not tagged, no TestFlight)
+## b9 / b10 / b11 on main (2026-12-14) — TestFlight 1.0.0 (9), internal only
+
+- b11-flow (b9 aa58557, b10, b11 and the fixes below) merged into main after b8 (tag ios-v1.0.0-b8 @60ef5dc); the
+  video-b8 branch is not merged. Version 1.0.0; build number = run number of ios-testflight.yml (9).
+- **iPad portrait fixes** (from the b11 screenshots): opening a detail on a narrow iPad (window < 1100 pt) folds the
+  sidebar away so list + detail share the width (it comes back when the detail closes; the system sidebar button
+  shows it any time); review focus mode is its own flag (`AppModel.reviewFocus`). Research IDs, dates and units wrap
+  only at spaces (`String.noMidBreak`: non-breaking hyphen / word joiner, display only, accessibility label
+  unchanged); lab rows stack name over value when the column is narrow. Review queue, patient / document / variable lists
+  and the 待归档 inbox: a selected row keeps a soft accent background and readable text (`selectableRowBackground`). The undo bar sits at the bottom of the content area on iPad
+  instead of over the sidebar's 导出 row.
+- Internal TestFlight group "Internal" (tester 524607986@qq.com). No App Review submission, no external testing, no
+  release.
+
+## b11 (2026-12-14, branch b11-flow from b10-onboarding — merged into main, TestFlight 1.0.0 (9))
 
 Principle unchanged: nothing reduced (field dictionary, human review, audit trail, version freeze, de-identification);
 guidance and shortcuts only move focus or open pages — nothing is confirmed by itself.
@@ -173,7 +191,7 @@ guidance and shortcuts only move focus or open pages — nothing is confirmed by
   B11WorkflowTests (5), B11UndoStoreTests (4) — Linux `swift test` 192 tests, 0 failures. UI: B11UITests (grouped
   sidebar, 下一步 board, review + undo, global search; iPhone + iPad), fixture `-CA_UITEST_FIXTURE b11`.
 
-## b10 (2026-12-14, branch b10-onboarding from b9-project-settings — not merged, not tagged, no TestFlight)
+## b10 (2026-12-14, branch b10-onboarding from b9-project-settings — merged into main via b11-flow, TestFlight 1.0.0 (9))
 
 Principle: nothing reduced (field dictionary, human review, audit trail, version freeze, de-identification all
 kept); guidance never confirms, edits or assigns data by itself.
@@ -203,7 +221,7 @@ kept); guidance never confirms, edits or assigns data by itself.
 - Not in b10: share extension (needs separate approval); b11 (sidebar groups, 下一步 board, review shortcuts, undo,
   global search).
 
-## b9 (2026-12-14, branch b9-project-settings — not merged, not tagged, no TestFlight)
+## b9 (2026-12-14, branch b9-project-settings — merged into main via b11-flow, TestFlight 1.0.0 (9))
 
 - **Project settings** for an existing project (long-press a project in the list → 项目设置, or 概览 → 项目设置):
   title / centre code / ethics / summary; **starting template** — switching only appends the new template's
