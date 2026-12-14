@@ -1,13 +1,18 @@
-# Manual: TestFlight internal group / tester / build status via the ASC API. Never submits anything.
+# Manual: TestFlight internal group / tester / build status via the ASC API (asc_testflight.py), and on the
+# asc-store branch the App Store listing / submission steps (tools/asc_submit.py, owner-approved 2026-12-14).
 name: TestFlight status (internal)
 
 on:
   workflow_dispatch:
     inputs:
       steps:
-        description: "asc_testflight.py steps (group,status,invite)"
+        description: "asc_testflight.py steps (group,status,invite) or asc_submit.py steps"
         required: false
         default: "group,status"
+      script:
+        description: "asc_testflight.py or asc_submit.py"
+        required: false
+        default: "asc_testflight.py"
 
 jobs:
   status:
@@ -19,4 +24,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip3 install --quiet pyjwt cryptography requests
-      - run: python3 tools/asc_testflight.py "${{ inputs.steps }}"
+      - run: python3 -u "tools/${{ inputs.script || 'asc_testflight.py' }}" "${{ inputs.steps }}"
