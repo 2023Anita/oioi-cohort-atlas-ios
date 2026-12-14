@@ -21,8 +21,13 @@ struct UndoOffer: Identifiable {
 extension AppModel {
     var pendingReviewCount: Int {
         guard let s = snapshot else { return 0 }
-        return s.labs.filter { $0.reviewStatus == .pending }.count + s.events.filter { $0.reviewStatus == .pending }.count
-            + s.values.filter { $0.reviewStatus == .pending }.count + s.observations.filter { $0.reviewStatus == .pending }.count
+        // Summed step by step (a single + chain of filtered counts is slow to type-check).
+        var n = 0
+        n += s.labs.filter { $0.reviewStatus == ReviewStatus.pending }.count
+        n += s.events.filter { $0.reviewStatus == ReviewStatus.pending }.count
+        n += s.values.filter { $0.reviewStatus == ReviewStatus.pending }.count
+        n += s.observations.filter { $0.reviewStatus == ReviewStatus.pending }.count
+        return n
     }
 
     var nextStepBoard: NextStepBoard {

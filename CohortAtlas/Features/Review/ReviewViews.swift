@@ -264,23 +264,36 @@ struct ReviewWorkspace: View {
     // MARK: b11 — order, auto-advance, keyboard
 
     /// Items of this document in the order they are shown.
+    /// (Built step by step: one long `+` chain of mapped arrays did not type-check in time, CI run 49188932542.)
     static func order(labs: [LabResult], observations: [ClinicalObservation], values: [FieldValue], events: [ClinicalEvent]) -> [Focus] {
-        labs.map { .lab($0.id) } + observations.map { .observation($0.id) } + values.map { .value($0.id) } + events.map { .event($0.id) }
+        var out: [Focus] = []
+        out.reserveCapacity(labs.count + observations.count + values.count + events.count)
+        for l in labs { out.append(Focus.lab(l.id)) }
+        for o in observations { out.append(Focus.observation(o.id)) }
+        for v in values { out.append(Focus.value(v.id)) }
+        for e in events { out.append(Focus.event(e.id)) }
+        return out
     }
 
     static func pending(labs: [LabResult], observations: [ClinicalObservation], values: [FieldValue], events: [ClinicalEvent]) -> Set<Focus> {
-        Set(labs.filter { $0.reviewStatus == .pending }.map { Focus.lab($0.id) }
-            + observations.filter { $0.reviewStatus == .pending }.map { Focus.observation($0.id) }
-            + values.filter { $0.reviewStatus == .pending }.map { Focus.value($0.id) }
-            + events.filter { $0.reviewStatus == .pending }.map { Focus.event($0.id) })
+        var out = Set<Focus>()
+        for l in labs where l.reviewStatus == ReviewStatus.pending { out.insert(Focus.lab(l.id)) }
+        for o in observations where o.reviewStatus == ReviewStatus.pending { out.insert(Focus.observation(o.id)) }
+        for v in values where v.reviewStatus == ReviewStatus.pending { out.insert(Focus.value(v.id)) }
+        for e in events where e.reviewStatus == ReviewStatus.pending { out.insert(Focus.event(e.id)) }
+        return out
     }
 
     /// After a decision on `item`: focus the next item still waiting (ReviewNavigator), so the reviewer goes on
     /// without scrolling. Focus only moves; nothing is decided for the next item.
     private func advance(from item: Focus) {
         guard let s = model.snapshot else { return }
-        let labs = s.labs.filter { $0.sourceDocumentId == documentId }
-            .sorted { ($0.reviewStatus == .pending ? 0 : 1, $0.confidence) < ($1.reviewStatus == .pending ? 0 : 1, $1.confidence) }
+        let labs: [LabResult] = s.labs.filter { $0.sourceDocumentId == documentId }.sorted { (a: LabResult, b: LabResult) -> Bool in
+            let ra: Int = a.reviewStatus == ReviewStatus.pending ? 0 : 1
+            let rb: Int = b.reviewStatus == ReviewStatus.pending ? 0 : 1
+            if ra != rb { return ra < rb }
+            return a.confidence < b.confidence
+        }
         let obs = s.observations.filter { $0.sourceDocumentId == documentId }
         let vals = s.values.filter { $0.sourceDocumentId == documentId && $0.origin == .extracted }
         let evs = s.events.filter { $0.sourceDocumentId == documentId }
@@ -294,10 +307,11 @@ struct ReviewWorkspace: View {
 
     private func nextDocumentId(after id: String) -> String? {
         guard let s = model.snapshot else { return nil }
-        let pendingDocs = Set(s.labs.filter { $0.reviewStatus == .pending }.compactMap(\.sourceDocumentId)
-                              + s.events.filter { $0.reviewStatus == .pending }.compactMap(\.sourceDocumentId)
-                              + s.values.filter { $0.reviewStatus == .pending }.compactMap(\.sourceDocumentId)
-                              + s.observations.filter { $0.reviewStatus == .pending }.compactMap(\.sourceDocumentId))
+        var pendingDocs = Set<String>()
+        for l in s.labs where l.reviewStatus == ReviewStatus.pending { if let d = l.sourceDocumentId { pendingDocs.insert(d) } }
+        for e in s.events where e.reviewStatus == ReviewStatus.pending { if let d = e.sourceDocumentId { pendingDocs.insert(d) } }
+        for v in s.values where v.reviewStatus == ReviewStatus.pending { if let d = v.sourceDocumentId { pendingDocs.insert(d) } }
+        for o in s.observations where o.reviewStatus == ReviewStatus.pending { if let d = o.sourceDocumentId { pendingDocs.insert(d) } }
         let docs = s.documents.filter { pendingDocs.contains($0.id) && $0.id != id && !model.isPendingDelete($0.id) }
         return docs.first?.id
     }
