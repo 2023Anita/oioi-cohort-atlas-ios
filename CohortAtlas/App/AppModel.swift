@@ -52,6 +52,9 @@ final class AppModel {
     var toast: String?
     /// Settings sheet; lives here so it survives the RootView rebuild on a language switch.
     var showSettings = false
+    /// b11 fix: review focus mode (list hidden too) is its own flag; the sidebar alone also folds away on its own
+    /// when a detail opens on a narrow iPad (portrait), which must not hide the review list.
+    var reviewFocus = false
     /// First-run notice: presented from CohortAtlasApp outside the language-keyed rebuild, and its "I understand"
     /// toggle lives here, so switching the language on that screen neither resets the toggle nor re-presents it.
     var showIntro = false

@@ -19,6 +19,10 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @State private var detail: DetailSelection?
     @State private var columns: NavigationSplitViewVisibility = .all
+    /// b11 fix: window width, and whether the sidebar was folded away by opening a detail (not by the user).
+    @State private var windowWidth: CGFloat = 0
+    @State private var autoCollapsed = false
+    nonisolated static let narrowRegularWidth: CGFloat = 1100
     @State private var showJoin = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -62,6 +66,11 @@ struct RootView: View {
                 .navigationSplitViewStyle(.balanced)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
+        // b11 fix: on a narrow iPad (portrait) sidebar + list + detail left the detail ~180 pt wide (lab names two
+        // characters a line, dates and research IDs broken). Opening a detail folds the sidebar away; it comes
+        // back by itself when the detail closes, and the system sidebar button still shows it any time.
+        .onChange(of: detail) { _, d in foldSidebar(for: d) }
         .onChange(of: model.section) { _, _ in detail = nil }
         // b11: global search opens an item after its section is shown.
         .onChange(of: model.pendingDetail) { _, d in
@@ -92,7 +101,9 @@ struct RootView: View {
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
                 ToastView()
-                UndoBar()
+                // b11 fix: on iPad / Mac the undo bar sits at the bottom of the content area (RegularSectionArea),
+                // so it no longer covers the sidebar's last row (导出).
+                if hSize != .regular { UndoBar() }
             }
         }
         .overlay(alignment: .bottomTrailing) {
@@ -112,6 +123,22 @@ struct RootView: View {
     }
 }
 
+extension RootView {
+    fileprivate func foldSidebar(for d: DetailSelection?) {
+        guard hSize == .regular else { return }
+        if d != nil {
+            let narrow: Bool = windowWidth > 0 && windowWidth < Self.narrowRegularWidth
+            if narrow && columns != .detailOnly {
+                withAnimation { columns = .detailOnly }
+                autoCollapsed = true
+            }
+        } else if autoCollapsed {
+            autoCollapsed = false
+            if !model.reviewFocus { withAnimation { columns = .all } }
+        }
+    }
+}
+
 /// Regular width: a page section fills the area (readable width, centred); a list section shows list | detail.
 struct RegularSectionArea: View {
     @Environment(AppModel.self) private var model
@@ -127,9 +154,11 @@ struct RegularSectionArea: View {
                     .frame(maxWidth: .infinity)
                     .background(Theme.canvas.ignoresSafeArea())
             }
+            .overlay(alignment: .bottom) { UndoBar() }
         } else {
-            // Review focus mode hides the list too once a document is open.
-            let hideList = section == .review && columns == .detailOnly && detail != nil
+            // Review focus mode hides the list too once a document is open (its own flag: the sidebar alone also
+            // folds away when a detail opens on a narrow iPad).
+            let hideList: Bool = section == .review && model.reviewFocus && detail != nil
             HStack(spacing: 0) {
                 if !hideList {
                     NavigationStack {
@@ -142,6 +171,7 @@ struct RegularSectionArea: View {
                     DetailRouter(selection: detail)
                 }
                 .frame(maxWidth: .infinity)
+                .overlay(alignment: .bottom) { UndoBar() }
             }
         }
     }

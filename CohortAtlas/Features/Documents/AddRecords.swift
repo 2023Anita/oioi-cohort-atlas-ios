@@ -399,7 +399,7 @@ struct InboxSheet: View {
                 Section {
                     ForEach(docs) { d in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(d.fileName).font(Theme.body).lineLimit(2).truncationMode(.middle)
+                            Text(d.fileName).font(Theme.body).foregroundStyle(Theme.textPrimary).lineLimit(2).truncationMode(.middle)
                             HStack(spacing: 6) {
                                 Text(L("docKind.\(d.kind.rawValue)")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                                 Text(LF("documents.pages", d.pageCount)).font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary)

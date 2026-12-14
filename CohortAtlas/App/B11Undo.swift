@@ -151,7 +151,12 @@ struct UndoBar: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("undo.bar")
             .task(id: o.id) {
-                try? await Task.sleep(for: .seconds(o.window.duration))
+                // Time left, not the full window: the bar is drawn by the content area on iPad, which can be rebuilt
+                // (section change) while the window runs.
+                let left: TimeInterval = max(0, o.window.deadline.timeIntervalSinceNow)
+                try? await Task.sleep(for: .seconds(left))
+                // Cancelled = this bar left the screen; the bar that replaces it keeps the window running.
+                if Task.isCancelled { return }
                 withAnimation { model.finishUndoWindow(o.id) }
             }
         }

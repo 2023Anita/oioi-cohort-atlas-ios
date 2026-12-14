@@ -17,6 +17,19 @@ struct ReviewQueueView: View {
         }, set: { (v: String?) in detail = v.map(DetailSelection.document) })
     }
 
+    private func isSelected(_ id: String) -> Bool {
+        if case .document(let d) = detail { return d == id }
+        return false
+    }
+
+    private func toggleFocus() {
+        let on: Bool = !model.reviewFocus
+        withAnimation {
+            model.reviewFocus = on
+            columns = on ? .detailOnly : .all
+        }
+    }
+
     var body: some View {
         let docs: [Document] = model.snapshot?.documents ?? []
         let pendingByDoc = Dictionary(grouping: model.pendingLabs, by: { $0.sourceDocumentId ?? "" })
@@ -59,9 +72,11 @@ struct ReviewQueueView: View {
                 let low: Int = labs.filter { $0.confidence < threshold }.count
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(d.fileName).font(Theme.body).lineLimit(1).truncationMode(.middle)
+                        Text(d.fileName).font(Theme.body).foregroundStyle(Theme.textPrimary).lineLimit(1).truncationMode(.middle)
                         HStack(spacing: 6) {
-                            if let p = d.patientId.flatMap({ model.patient($0) }) { Text(p.studyCode).font(Theme.mono(.caption)).foregroundStyle(Theme.textSecondary) }
+                            if let p = d.patientId.flatMap({ model.patient($0) }) {
+                                Text(p.studyCode).font(Theme.mono(.caption)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                            }
                             Text(LF("review.items", n)).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                         }
                     }
@@ -69,6 +84,9 @@ struct ReviewQueueView: View {
                     if low > 0 { Pill(text: LF("review.lowCount", low), tint: Theme.caution) }
                 }
                 .tag(d.id)
+                // b11 fix: iPad painted the selected row in the dark accent, so the research ID / item count line
+                // could not be read. Own row background: soft accent when selected (same as the 待归档 inbox).
+                .listRowBackground(isSelected(d.id) ? Theme.accentSoft : Theme.surface)
             }
         }
         .listStyle(.insetGrouped)
@@ -76,8 +94,8 @@ struct ReviewQueueView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    withAnimation { columns = columns == .detailOnly ? .all : .detailOnly }
-                } label: { Image(systemName: columns == .detailOnly ? "sidebar.left" : "arrow.up.left.and.arrow.down.right") }
+                    toggleFocus()
+                } label: { Image(systemName: model.reviewFocus ? "sidebar.left" : "arrow.up.left.and.arrow.down.right") }
                 .accessibilityLabel(L("review.focus"))
             }
         }
@@ -406,10 +424,17 @@ struct ReviewWorkspace: View {
                     labValue(l, alignment: .leading)
                 }
             } else {
-                HStack(alignment: .firstTextBaseline) {
-                    labNames(l)
-                    Spacer()
-                    labValue(l, alignment: .trailing)
+                // b11 fix: a narrow column stacks name and value instead of squeezing the name to 2-3 characters a line.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline) {
+                        labNames(l)
+                        Spacer(minLength: 12)
+                        labValue(l, alignment: .trailing)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        labNames(l)
+                        labValue(l, alignment: .leading)
+                    }
                 }
             }
             if l.reviewStatus == .pending {
@@ -448,7 +473,8 @@ struct ReviewWorkspace: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(itemName(l)).font(Theme.body).foregroundStyle(Theme.textPrimary).fixedSize(horizontal: false, vertical: true)
             Text(l.rawName).font(Theme.caption).foregroundStyle(Theme.textTertiary).fixedSize(horizontal: false, vertical: true)
-            Text(timeLine(l)).font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary).fixedSize(horizontal: false, vertical: true)
+            Text(timeLine(l).noMidBreak).font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary).fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(timeLine(l))
         }
     }
 

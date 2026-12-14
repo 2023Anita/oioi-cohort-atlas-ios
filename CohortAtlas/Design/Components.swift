@@ -62,7 +62,22 @@ struct MonoText: View {
     let text: String
     var style: Font.TextStyle = .subheadline
     var weight: Font.Weight = .regular
-    var body: some View { Text(text).font(Theme.mono(style, weight: weight)).foregroundStyle(Theme.textPrimary) }
+    var body: some View {
+        Text(text.noMidBreak).font(Theme.mono(style, weight: weight)).foregroundStyle(Theme.textPrimary)
+            .accessibilityLabel(text)
+    }
+}
+
+extension String {
+    /// b11 fix: research IDs, dates and units ("S01-0001", "2030-03-17 17:46", "U/L") wrap only at spaces, never
+    /// inside the token (narrow iPad column showed "S01-000/1", "2030-03/-17"). Hyphens become non-breaking
+    /// hyphens and a slash is held by word joiners. Display only: the accessibility label keeps the original text.
+    var noMidBreak: String {
+        let nbHyphen: String = "\u{2011}"
+        let joined: String = "\u{2060}/\u{2060}"
+        let step: String = replacingOccurrences(of: "-", with: nbHyphen)
+        return step.replacingOccurrences(of: "/", with: joined)
+    }
 }
 
 /// Key figure tile ("24 patients", "61 % complete").
