@@ -19,7 +19,10 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @State private var detail: DetailSelection?
     @State private var columns: NavigationSplitViewVisibility = .all
-    @State private var showNewProject = false
+    /// b11 fix: window width, and whether the sidebar was folded away by opening a detail (not by the user).
+    @State private var windowWidth: CGFloat = 0
+    @State private var autoCollapsed = false
+    nonisolated static let narrowRegularWidth: CGFloat = 1100
     @State private var showJoin = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -31,6 +34,10 @@ struct RootView: View {
 
     @Environment(\.horizontalSizeClass) private var hSize
 
+    private var showNewProject: Binding<Bool> {
+        Binding(get: { model.showNewProject }, set: { model.showNewProject = $0 })
+    }
+
     var body: some View {
         Group {
             if hSize == .regular {
@@ -38,7 +45,7 @@ struct RootView: View {
                 // area; list sections show their list beside the detail. (A fixed 3-column split squeezed the pages
                 // into the middle column next to an empty "Nothing selected" column.)
                 NavigationSplitView(columnVisibility: $columns) {
-                    Sidebar(showSettings: settingsShown, showNewProject: $showNewProject)
+                    Sidebar(showSettings: settingsShown, showNewProject: showNewProject)
                         .navigationSplitViewColumnWidth(min: 240, ideal: 270, max: 320)
                 } detail: {
                     RegularSectionArea(detail: $detail, columns: $columns)
@@ -46,7 +53,7 @@ struct RootView: View {
                 .navigationSplitViewStyle(.balanced)
             } else {
                 NavigationSplitView(columnVisibility: $columns) {
-                    Sidebar(showSettings: settingsShown, showNewProject: $showNewProject)
+                    Sidebar(showSettings: settingsShown, showNewProject: showNewProject)
                         .navigationSplitViewColumnWidth(min: 240, ideal: 270, max: 320)
                 } content: {
                     SectionContent(detail: $detail, columns: $columns)
@@ -59,15 +66,29 @@ struct RootView: View {
                 .navigationSplitViewStyle(.balanced)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
+        // b11 fix: on a narrow iPad (portrait) sidebar + list + detail left the detail ~180 pt wide (lab names two
+        // characters a line, dates and research IDs broken). Opening a detail folds the sidebar away; it comes
+        // back by itself when the detail closes, and the system sidebar button still shows it any time.
+        .onChange(of: detail) { _, d in foldSidebar(for: d) }
         .onChange(of: model.section) { _, _ in detail = nil }
+        // b11: global search opens an item after its section is shown.
+        .onChange(of: model.pendingDetail) { _, d in
+            if let d { detail = d; model.pendingDetail = nil }
+        }
         .onChange(of: model.selectedProjectId) { _, _ in detail = nil }
-        .sheet(isPresented: $showNewProject) { NewProjectSheet().appLanguage() }
+        .sheet(isPresented: showNewProject) { NewProjectSheet().appLanguage() }
+        .sheet(isPresented: Binding(get: { model.showAddRecords }, set: { model.showAddRecords = $0 })) {
+            AddRecordsSheet().appLanguage()
+        }
         .sheet(isPresented: $showJoin) { JoinSpaceSheet(initialCode: model.pendingInviteCode ?? "").appLanguage() }
         .onChange(of: model.pendingInviteCode) { _, code in if code != nil { showJoin = true } }
         .onChange(of: showJoin) { _, open in if !open { model.pendingInviteCode = nil } }
         .onReceive(NotificationCenter.default.publisher(for: .cohortJoinSpace)) { _ in showJoin = true }
         // Nearby auto-sync runs while the app is in the foreground only.
         .onChange(of: scenePhase) { _, phase in
+            // b11: a delete waiting in its undo window is carried out when the app leaves the foreground.
+            if phase == .background { model.finishUndoWindow() }
             if AppModel.isUITest { return }
             if phase == .active { model.nearby.refresh() } else if phase == .background { model.nearby.stop() }
         }
@@ -77,7 +98,14 @@ struct RootView: View {
         } message: {
             Text(model.errorMessage ?? "")
         }
-        .overlay(alignment: .bottom) { ToastView() }
+        .overlay(alignment: .bottom) {
+            VStack(spacing: 8) {
+                ToastView()
+                // b11 fix: on iPad / Mac the undo bar sits at the bottom of the content area (RegularSectionArea),
+                // so it no longer covers the sidebar's last row (导出).
+                if hSize != .regular { UndoBar() }
+            }
+        }
         .overlay(alignment: .bottomTrailing) {
             // UI tests only (-CA_UITEST), iPhone: back to the sidebar root by clearing the selection, the same as
             // the back button (XCUITest cannot always tell the back button from other bar buttons).
@@ -91,6 +119,22 @@ struct RootView: View {
         .onAppear {
             if AppModel.isUITest { NearbySelfTest.start(model) }
             if !model.hasSeenIntro { model.showIntro = true }
+        }
+    }
+}
+
+extension RootView {
+    fileprivate func foldSidebar(for d: DetailSelection?) {
+        guard hSize == .regular else { return }
+        if d != nil {
+            let narrow: Bool = windowWidth > 0 && windowWidth < Self.narrowRegularWidth
+            if narrow && columns != .detailOnly {
+                withAnimation { columns = .detailOnly }
+                autoCollapsed = true
+            }
+        } else if autoCollapsed {
+            autoCollapsed = false
+            if !model.reviewFocus { withAnimation { columns = .all } }
         }
     }
 }
@@ -110,9 +154,11 @@ struct RegularSectionArea: View {
                     .frame(maxWidth: .infinity)
                     .background(Theme.canvas.ignoresSafeArea())
             }
+            .overlay(alignment: .bottom) { UndoBar() }
         } else {
-            // Review focus mode hides the list too once a document is open.
-            let hideList = section == .review && columns == .detailOnly && detail != nil
+            // Review focus mode hides the list too once a document is open (its own flag: the sidebar alone also
+            // folds away when a detail opens on a narrow iPad).
+            let hideList: Bool = section == .review && model.reviewFocus && detail != nil
             HStack(spacing: 0) {
                 if !hideList {
                     NavigationStack {
@@ -125,6 +171,7 @@ struct RegularSectionArea: View {
                     DetailRouter(selection: detail)
                 }
                 .frame(maxWidth: .infinity)
+                .overlay(alignment: .bottom) { UndoBar() }
             }
         }
     }
@@ -135,31 +182,130 @@ struct Sidebar: View {
     @Binding var showSettings: Bool
     @Binding var showNewProject: Bool
     @State private var pendingDelete: PendingDelete?
+    @State private var settingsFor: ProjectRef?
+    /// b11: global search (research ID, variable, document name) over the selected project.
+    @State private var query = ""
+    @State private var searching = false
+
+    static func searchSymbol(_ kind: SearchHit.Kind) -> String {
+        switch kind {
+        case .patient: return "person"
+        case .variable: return "list.bullet.rectangle"
+        case .document: return "doc.text"
+        }
+    }
 
     var body: some View {
         List(selection: Binding(get: { model.section }, set: { model.section = $0 })) {
+            if model.snapshot != nil && !query.trimmingCharacters(in: .whitespaces).isEmpty {
+                searchResults
+            } else {
+                sidebarSections
+            }
+        }
+        .listStyle(.sidebar)
+        .searchable(text: $query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always), prompt: Text(L("search.prompt")))
+        .confirmDelete($pendingDelete)
+        .sheet(item: $settingsFor) { ref in ProjectSettingsSheet(projectId: ref.id).appLanguage() }
+        .navigationTitle(L("app.name"))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                    .accessibilityLabel(L("settings.title"))
+                    .accessibilityIdentifier("settings.open")
+            }
+        }
+    }
+
+    @ViewBuilder private var searchResults: some View {
+        let s = model.snapshot
+        let hits = GlobalSearch.search(query, patients: s?.patients ?? [],
+                                       fields: (s?.fields ?? []).filter { !model.isPendingDelete($0.id) },
+                                       documents: (s?.documents ?? []).filter { !model.isPendingDelete($0.id) },
+                                       language: AppLanguage.shared.code)
+        if hits.isEmpty {
+            Text(LF("search.none", query)).font(Theme.body).foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("search.none")
+        }
+        ForEach(SearchHit.Kind.allCases, id: \.self) { kind in
+            let rows = hits.filter { $0.kind == kind }
+            if !rows.isEmpty {
+                Section {
+                    ForEach(rows) { h in
+                        Button {
+                            model.jump(to: h)
+                            query = ""
+                            searching = false
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: Self.searchSymbol(kind))
+                                    .foregroundStyle(Theme.accent).accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(h.title).font(kind == .patient ? Theme.mono(.body) : Theme.body)
+                                        .foregroundStyle(Theme.textPrimary).fixedSize(horizontal: false, vertical: true)
+                                    if !h.subtitle.isEmpty {
+                                        Text(h.subtitle).font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("search.hit.\(h.kind.rawValue).\(h.title)")
+                    }
+                } header: {
+                    Overline(text: L("search.kind.\(kind.rawValue)"))
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var sidebarSections: some View {
             Section {
-                ForEach(model.projects) { p in
+                ForEach(model.visibleProjects) { p in
+                    let isSelected = p.id == model.selectedProjectId
                     Button {
                         model.select(p.id)
                     } label: {
                         HStack(spacing: 10) {
-                            Image(systemName: p.isDemo ? "sparkles.rectangle.stack" : "folder")
-                                .foregroundStyle(p.id == model.selectedProjectId ? Theme.accent : Theme.textTertiary)
+                            Image(systemName: p.isDemo ? "sparkles.rectangle.stack" : (isSelected ? "folder.fill" : "folder"))
+                                .foregroundStyle(isSelected ? Theme.accent : Theme.textTertiary)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(p.name).font(Theme.body.weight(p.id == model.selectedProjectId ? .semibold : .regular))
+                                Text(p.name).font(Theme.body.weight(isSelected ? .bold : .regular))
                                     .foregroundStyle(Theme.textPrimary).lineLimit(2)
                                 if p.isDemo { Text(L("projects.demoBadge")).font(Theme.caption).foregroundStyle(Theme.textTertiary) }
                             }
+                            Spacer(minLength: 4)
+                            if isSelected {
+                                Image(systemName: "checkmark")
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(Theme.accent)
+                                    .accessibilityHidden(true)
+                            }
                         }
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    // b9: the selected project reads at a glance — accent tint, checkmark, bold title (light / dark,
+                    // iPhone list and iPad sidebar) — and VoiceOver hears "selected".
+                    .selectedProjectRow(isSelected)
                     .contextMenu {
+                        Button(L("projectSettings.title"), systemImage: "gearshape") { settingsFor = ProjectRef(id: p.id) }
                         Button(L("projects.delete"), systemImage: "trash", role: .destructive) {
+                            let wasSelected = p.id == model.selectedProjectId
                             pendingDelete = PendingDelete(title: LF("confirm.deleteProject.title", p.name),
-                                                          message: L("confirm.deleteProject.message"), button: L("projects.delete")) {
+                                                          message: L("confirm.deleteProject.message"), button: L("projects.delete"),
+                                                          entity: "project", entityId: p.id, label: p.name, auditProjectId: p.id,
+                                                          afterConfirm: {
+                                                              if wasSelected { model.select(model.visibleProjects.first?.id) }
+                                                          }, onUndo: {
+                                                              if wasSelected { model.select(p.id) }
+                                                          }) {
                                 model.perform({ try $0.deleteProject(id: p.id) })
-                                if model.selectedProjectId == p.id { model.select(model.projects.first?.id) }
+                                if model.selectedProjectId == p.id { model.select(model.visibleProjects.first?.id) }
                             }
                         }
                     }
@@ -179,32 +325,38 @@ struct Sidebar: View {
             }
 
             if model.snapshot != nil {
+                // b11: 概览, then the four work-order groups 收集 → 整理 → 分析 → 发布 (every section kept), then 设置.
                 Section {
-                    ForEach(ProjectSection.allCases) { s in
-                        NavigationLink(value: s) {
-                            HStack {
-                                Label(s.title, systemImage: s.symbol).font(Theme.body)
-                                Spacer()
-                                badge(for: s)
-                            }
-                        }
-                        .accessibilityIdentifier("section.\(s.rawValue)")
-                    }
+                    sectionLink(.overview)
                 } header: {
                     Overline(text: model.project?.name ?? "")
                 }
+                ForEach(WorkflowGroup.allCases) { g in
+                    Section {
+                        ForEach(g.sections.compactMap(ProjectSection.init(rawValue:))) { s in sectionLink(s) }
+                    } header: {
+                        Overline(text: L("group.\(g.rawValue)"))
+                            .accessibilityIdentifier("sidebar.group.\(g.rawValue)")
+                    }
+                }
+            }
+            Section {
+                Button { showSettings = true } label: {
+                    Label(L("settings.title"), systemImage: "gearshape").font(Theme.body).foregroundStyle(Theme.textPrimary)
+                }
+                .accessibilityIdentifier("sidebar.settings")
+            }
+    }
+
+    private func sectionLink(_ s: ProjectSection) -> some View {
+        NavigationLink(value: s) {
+            HStack {
+                Label(s.title, systemImage: s.symbol).font(Theme.body)
+                Spacer()
+                badge(for: s)
             }
         }
-        .listStyle(.sidebar)
-        .confirmDelete($pendingDelete)
-        .navigationTitle(L("app.name"))
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { showSettings = true } label: { Image(systemName: "gearshape") }
-                    .accessibilityLabel(L("settings.title"))
-                    .accessibilityIdentifier("settings.open")
-            }
-        }
+        .accessibilityIdentifier("section.\(s.rawValue)")
     }
 
     @ViewBuilder private func badge(for s: ProjectSection) -> some View {
@@ -221,6 +373,34 @@ struct Sidebar: View {
     }
 }
 
+/// A project id as a sheet item (project settings from the project list).
+struct ProjectRef: Identifiable, Hashable { let id: String }
+
+extension View {
+    /// b9: selected project row — soft accent background (Theme.accentSoft adapts to light / dark), .isSelected trait.
+    @ViewBuilder func selectedProjectRow(_ selected: Bool) -> some View {
+        if selected {
+            self.listRowBackground(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Theme.accentSoft)
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.accent.opacity(0.35), lineWidth: 1))
+                    .padding(.horizontal, 4).padding(.vertical, 1)
+            )
+            .accessibilityAddTraits(.isSelected)
+        } else {
+            self
+        }
+    }
+}
+
+/// b10: tip + "?" help for the shown section (none on the empty "no project" page).
+struct GuideIfProject: ViewModifier {
+    let section: ProjectSection?
+    @ViewBuilder func body(content: Content) -> some View {
+        if let section { content.screenGuide(section) } else { content }
+    }
+}
+
 /// Middle column: the page or list of the chosen section.
 struct SectionContent: View {
     @Environment(AppModel.self) private var model
@@ -230,7 +410,8 @@ struct SectionContent: View {
     var body: some View {
         Group {
             if model.snapshot == nil {
-                EmptyStateView(symbol: "folder.badge.plus", title: L("projects.empty.title"), message: L("projects.empty.message"))
+                EmptyStateView(symbol: "folder.badge.plus", title: L("projects.empty.title"), message: L("projects.empty.message"),
+                               actionTitle: L("projects.new"), actionId: "empty.newProject") { model.showNewProject = true }
             } else {
                 switch model.section ?? .overview {
                 case .overview: OverviewView()
@@ -248,6 +429,7 @@ struct SectionContent: View {
                 }
             }
         }
+        .modifier(GuideIfProject(section: model.snapshot == nil ? nil : (model.section ?? .overview)))
         .canvas()
     }
 }

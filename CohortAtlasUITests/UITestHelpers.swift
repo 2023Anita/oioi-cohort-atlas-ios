@@ -60,16 +60,45 @@ extension XCTestCase {
         }
     }
 
+    /// The sidebar's own list. iPhone: the only list on screen. iPad: the leftmost narrow list (app.swipeUp would
+    /// scroll the detail pane in the middle of the screen, never the sidebar; run 49197561314).
+    @MainActor func sidebarList(_ app: XCUIApplication, isPad: Bool) -> XCUIElement {
+        if !isPad { return app.collectionViews.firstMatch }
+        let window = app.windows.firstMatch.frame
+        var best: XCUIElement?
+        for c in app.collectionViews.allElementsBoundByIndex where c.exists && c.frame.width > 0 && c.frame.width < window.width * 0.5 {
+            if best == nil || c.frame.minX < best!.frame.minX { best = c }
+        }
+        return best ?? app.collectionViews.firstMatch
+    }
+
+    /// b11: the grouped sidebar is taller (group headers + pinned search field), so 协作 / 设置 need scrolling on
+    /// iPad too. Scroll the sidebar list itself until the row is on screen.
+    @MainActor func scrollSidebarUntil(_ app: XCUIApplication, _ e: XCUIElement, isPad: Bool, swipes: Int = 10) -> Bool {
+        if e.waitForExistence(timeout: 3) && e.isHittable { return true }
+        let list = sidebarList(app, isPad: isPad)
+        guard list.exists else { return scrollUntil(app, e) }
+        for _ in 0..<swipes {
+            list.swipeUp(velocity: .slow)
+            if e.exists && e.isHittable { return true }
+        }
+        return e.exists && e.isHittable
+    }
+
     @MainActor func openSection(_ app: XCUIApplication, _ id: String, isPad: Bool) {
         let cell = app.descendants(matching: .any)["section.\(id)"]
         if !isPad { toSidebar(app) }
         if isPad && !cell.waitForExistence(timeout: 5) { revealSidebar(app) }
-        // iPhone: the sidebar list is lazy, so the last rows (协作) exist only after scrolling the list itself.
-        let list = app.collectionViews.firstMatch
-        if !isPad && !cell.exists && list.exists {
-            for _ in 0..<8 { list.swipeUp(velocity: .slow); if cell.exists && cell.isHittable { break } }
+        // b11: the sidebar keeps its scroll position. Coming back from a lower section (协作) left 患者 under the
+        // pinned search field: "hittable", but the tap landed on the bar (run 49197561314, B7 sync file). Start from
+        // the top and scroll down to the row, so it always comes into view from below. (iPhone: the list is lazy,
+        // so the last rows exist only after scrolling the list itself.)
+        let list = sidebarList(app, isPad: isPad)
+        if list.exists {
+            for _ in 0..<4 { list.swipeDown(velocity: .fast) }
+            Thread.sleep(forTimeInterval: 0.5)
         }
-        if !scrollUntil(app, cell) {
+        if !scrollSidebarUntil(app, cell, isPad: isPad) {
             // The section list sits below the projects; scroll back up once in case we overshot.
             for _ in 0..<4 { app.swipeDown(velocity: .slow); if cell.exists && cell.isHittable { break } }
         }

@@ -17,6 +17,7 @@ struct DocumentListView: View {
     @State private var pendingAction: PendingAction?
     @State private var datingDocument: Document?
     @State private var pendingDelete: PendingDelete?
+    @State private var showInbox = false
     /// Shared projects: who added each document (department space).
     private var authors: [String: String] {
         _ = model.syncRevision
@@ -26,9 +27,29 @@ struct DocumentListView: View {
     enum PendingAction { case files, scan }
 
     var body: some View {
-        let docs = model.snapshot?.documents ?? []
+        let docs = (model.snapshot?.documents ?? []).filter { !model.isPendingDelete($0.id) }
         List(selection: Binding<String?>(get: { if case .document(let id) = detail { id } else { nil } }, set: { detail = $0.map(DetailSelection.document) })) {
             if model.readOnly { ReadOnlyBanner() }
+            // b10: files waiting for a patient (待归档), assigned in one go.
+            let inbox = docs.filter { $0.patientId == nil }.count
+            if inbox > 0 {
+                Section {
+                    Button { showInbox = true } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "tray.full").foregroundStyle(Theme.caution).frame(width: 24)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(L("inbox.title")).font(Theme.body.weight(.semibold)).foregroundStyle(Theme.textPrimary)
+                                Text(LF("inbox.row", inbox)).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(Theme.textTertiary)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("documents.inbox")
+                }
+            }
             ForEach(docs) { d in
                 HStack(spacing: 12) {
                     Image(systemName: d.kind == .labReport ? "testtube.2" : "doc.text").foregroundStyle(Theme.accent).frame(width: 24)
@@ -55,12 +76,14 @@ struct DocumentListView: View {
                     else { Image(systemName: "checkmark.circle").foregroundStyle(Theme.success) }
                 }
                 .tag(d.id)
+                .selectableRowBackground(detail == DetailSelection.document(d.id))
                 .contextMenu {
                     Button(L("documents.extract"), systemImage: "wand.and.stars") { extract(d) }.editAction()
                     Button(L("documents.setClinicalDate"), systemImage: "calendar") { datingDocument = d }.editAction()
                     Button(L("documents.delete"), systemImage: "trash", role: .destructive) {
                         pendingDelete = PendingDelete(title: LF("confirm.deleteDocument.title", d.fileName),
-                                                      message: L("confirm.deleteDocument.message"), button: L("documents.delete")) {
+                                                      message: L("confirm.deleteDocument.message"), button: L("documents.delete"),
+                                                      entity: "document", entityId: d.id, label: d.fileName) {
                             // b7: delete the row first; the file goes only when the store accepted it (read-only devices keep both).
                             guard (try? model.repository?.access(projectId: d.projectId).readOnly) != true else { return }
                             model.perform({ try $0.deleteDocument(id: d.id) })
@@ -77,6 +100,8 @@ struct DocumentListView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
+                    Button(L("addRecords.title"), systemImage: "plus.circle") { model.addRecordsPatientId = nil; model.showAddRecords = true }
+                    Divider()
                     Button(L("documents.fromFiles"), systemImage: "folder") { pendingAction = .files; choosePatient = true }
                     if DocumentScanner.isSupported {
                         Button(L("documents.scan"), systemImage: "doc.viewfinder") { pendingAction = .scan; choosePatient = true }
@@ -94,7 +119,12 @@ struct DocumentListView: View {
             }
         }
         .overlay {
-            if docs.isEmpty { EmptyStateView(symbol: "doc.text.magnifyingglass", title: L("documents.empty.title"), message: L("documents.empty.message")) }
+            if docs.isEmpty {
+                EmptyStateView(symbol: "doc.text.magnifyingglass", title: L("documents.empty.title"), message: L("documents.empty.message"),
+                               actionTitle: model.readOnly ? nil : L("addRecords.title"), actionId: "empty.addRecords") {
+                    model.addRecordsPatientId = nil; model.showAddRecords = true
+                }
+            }
         }
         .sheet(isPresented: $choosePatient) {
             PatientPicker(selection: $patientForImport) {
@@ -113,6 +143,8 @@ struct DocumentListView: View {
             .appLanguage()
             .presentationDetents([.medium, .large])
         }
+        .recordDrop(model: model)
+        .sheet(isPresented: $showInbox) { InboxSheet().appLanguage() }
         .sheet(item: $datingDocument) { d in
             DocumentDateEditor(document: d).appLanguage().presentationDetents([.medium])
         }
@@ -218,30 +250,7 @@ struct DocumentListView: View {
         extract(pending)
     }
 
-    private func extract(_ docs: [Document]) {
-        guard let s = model.snapshot, !docs.isEmpty else { return }
-        let dictionary = model.labDictionary
-        let useModel = ModelManager.shared.enabled
-        model.busy = L("documents.extracting")
-        Task {
-            var duplicates = 0
-            for d in docs {
-                guard d.patientId != nil else { model.errorMessage = L("documents.needsPatient"); continue }
-                do {
-                    let result = try await ExtractionRunner.run(document: d, project: s, dictionary: dictionary, useModel: useModel)
-                    model.perform({ repo in
-                        let summary = try repo.saveExtraction(result.output, document: d, actor: model.reviewer, run: result.run)
-                        duplicates += summary.duplicatesSkipped
-                        _ = try repo.runDerivations(projectId: s.project.id, actor: "rule")
-                    })
-                } catch {
-                    model.errorMessage = AppErrorText.message(error)
-                }
-            }
-            model.busy = nil
-            model.toast = duplicates > 0 ? LF("documents.extracted.duplicates", duplicates) : L("documents.extracted")
-        }
-    }
+    private func extract(_ docs: [Document]) { DocumentActions.extract(docs, model: model) }
 }
 
 /// Choose which patient a document belongs to (or create a new study code).

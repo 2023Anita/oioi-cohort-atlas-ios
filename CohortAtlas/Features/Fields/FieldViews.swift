@@ -17,7 +17,7 @@ struct FieldCatalogView: View {
 
     var body: some View {
         let stats = Dictionary(uniqueKeysWithValues: model.missingStats.map { ($0.fieldKey, $0) })
-        let all = (model.snapshot?.fields ?? []).filter {
+        let all = (model.snapshot?.fields ?? []).filter { !model.isPendingDelete($0.id) }.filter {
             query.isEmpty || $0.label.localizedCaseInsensitiveContains(query) || $0.key.localizedCaseInsensitiveContains(query)
                 || $0.displayId.localizedCaseInsensitiveContains(query) || $0.labelEn.localizedCaseInsensitiveContains(query)
                 || $0.displayLabel.localizedCaseInsensitiveContains(query)
@@ -65,6 +65,7 @@ struct FieldCatalogView: View {
                             }
                         }
                         .tag(f.key)
+                        .selectableRowBackground(detail == DetailSelection.field(f.key))
                     }
                 }
             }
@@ -78,6 +79,7 @@ struct FieldCatalogView: View {
                             Pill(text: L("field.deprecated"), tint: Theme.caution)
                         }
                         .tag(f.key)
+                        .selectableRowBackground(detail == DetailSelection.field(f.key))
                     }
                 }
             }
@@ -103,7 +105,8 @@ struct FieldCatalogView: View {
         .sheet(item: $newField) { f in FieldEditorView(field: f, isNew: true).appLanguage() }
         .sheet(isPresented: $showTemplates) { TemplateLibraryView().appLanguage() }
         .sheet(isPresented: $showSynonyms) { NavigationStack { SynonymListView() }.appLanguage() }
-        .overlay { if fields.isEmpty && deprecated.isEmpty { EmptyStateView(symbol: "list.bullet.rectangle", title: L("fields.empty.title"), message: L("fields.empty.message")) } }
+        .overlay { if fields.isEmpty && deprecated.isEmpty { EmptyStateView(symbol: "list.bullet.rectangle", title: L("fields.empty.title"), message: L("fields.empty.message"),
+                                                 actionTitle: model.readOnly ? nil : L("workflow.dictionary"), actionId: "empty.importDictionary") { showDictionary = true } } }
     }
 
     private func startNewField() {
@@ -308,7 +311,10 @@ struct FieldDetailView: View {
             }
             .confirmationDialog(L("field.delete"), isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button(L("common.delete"), role: .destructive) {
-                    model.perform({ try $0.deleteField(projectId: f.projectId, key: f.key, actor: model.reviewer) }, toast: L("field.deleted"))
+                    // b11: still asked here; then 10 s to undo before the field is removed (audited both ways).
+                    model.scheduleDelete(PendingDelete(title: L("field.delete"), entity: "field", entityId: f.id, label: f.key) {
+                        model.perform({ try $0.deleteField(projectId: f.projectId, key: f.key, actor: model.reviewer) }, toast: L("field.deleted"))
+                    })
                 }
             } message: {
                 Text(L("field.delete.confirm"))

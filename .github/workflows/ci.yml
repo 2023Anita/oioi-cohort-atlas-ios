@@ -170,21 +170,23 @@ jobs:
           xcrun simctl launch "$U" com.apple.Preferences || true
           sleep 45
           xcrun simctl terminate "$U" com.apple.Preferences || true
-      - name: UI tests (P1UITests + B7UITests)
+      - name: UI tests (P1UITests + B7UITests + B9UITests + B10UITests + B11UITests)
         run: |
           set -o pipefail
           mkdir -p build/logs
           U="${{ steps.sim.outputs.udid }}"
           # The runner sometimes never finishes loading accessibility ("Timed out waiting for AX loaded
-          # notification"): reboot the simulator and try again, at most twice, 30 min per attempt.
+          # notification"): reboot the simulator and try again, at most twice, 40 min per attempt (b11: four more UI tests).
           for attempt in 1 2 3; do
             rm -rf build/ui.xcresult
             ( xcodebuild test -project CohortAtlas.xcodeproj -scheme CohortAtlasDemo -configuration Debug \
                 -destination "id=$U" -derivedDataPath build/DerivedData \
                 -clonedSourcePackagesDirPath build/SourcePackages -resultBundlePath build/ui.xcresult \
                 -only-testing:CohortAtlasUITests/P1UITests -only-testing:CohortAtlasUITests/B7UITests \
+                -only-testing:CohortAtlasUITests/B9UITests -only-testing:CohortAtlasUITests/B10UITests \
+                -only-testing:CohortAtlasUITests/B11UITests \
                 CODE_SIGNING_ALLOWED=NO > build/logs/ui.log 2>&1 ) &
-            pid=$!; ( sleep 1800; pkill -f "xcodebuild test" ) & watchdog=$!
+            pid=$!; ( sleep 2400; pkill -f "xcodebuild test" ) & watchdog=$!
             wait $pid || true
             kill $watchdog 2>/dev/null || true
             grep -E "Test Case|error:|\*\* TEST|XCTAssert|encountered an error" build/logs/ui.log || true
@@ -202,6 +204,12 @@ jobs:
         if: failure()
         run: |
           grep -E "error:|failed|XCTAssert" build/logs/*.log | head -n 80 || true
+      - name: Export UI test screenshots (evidence only)
+        if: always()
+        run: |
+          mkdir -p build/shots
+          [ -d build/ui.xcresult ] && xcrun xcresulttool export attachments --path build/ui.xcresult --output-path build/shots || true
+          ls -la build/shots || true
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
@@ -209,6 +217,7 @@ jobs:
           name: ui-${{ matrix.kind }}
           path: |
             build/logs/
+            build/shots/
             build/ui.xcresult
             build/hosted.xcresult
           if-no-files-found: ignore

@@ -46,6 +46,20 @@ enum DocumentPipeline {
         return try await store(pdfData: pdfData, fileName: url.lastPathComponent, projectId: projectId, patientId: patientId)
     }
 
+    /// b10: a file already read into memory (photo library item, dropped file, Files pick): PDF as is, any image
+    /// (HEIC, JPEG, PNG …) converted to a one-page PDF.
+    static func importData(_ data: Data, fileName: String, projectId: String, patientId: String?) async throws -> ImportedDocument {
+        let pdfData: Data
+        if PDFDocument(data: data) != nil {
+            pdfData = data
+        } else if let image = UIImage(data: data) {
+            pdfData = pdf(from: [image])
+        } else {
+            throw DocumentPipelineError.unreadable
+        }
+        return try await store(pdfData: pdfData, fileName: fileName, projectId: projectId, patientId: patientId)
+    }
+
     /// Pages from the VisionKit document camera.
     static func importScan(_ images: [UIImage], projectId: String, patientId: String?) async throws -> ImportedDocument {
         guard !images.isEmpty else { throw DocumentPipelineError.empty }

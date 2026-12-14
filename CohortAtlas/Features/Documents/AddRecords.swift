@@ -1,0 +1,505 @@
+// OiOi Cohort Atlas · b10 添加病历: one entry (overview, patients, documents) with three sources — photo library
+// (PhotosPicker, multi-select, HEIC converted, no full-library permission), Files (PDF + images, multi-select) and
+// the document camera. Material first, patient after: each file gets a suggested patient from a research ID in
+// its name or text (PatientSuggester); a person confirms each suggestion, everything else waits in 待归档.
+// Duplicates (same SHA-256) are skipped after a prompt; progress per file; optional extraction after import
+// (extraction results still go through human review). iPad: PDFs / images can be dropped onto the patient or
+// document list (onto a patient row = for that patient).
+
+import SwiftUI
+import PhotosUI
+import UniformTypeIdentifiers
+import CohortCore
+import CohortStore
+
+/// A picked or dropped file, read into memory (the original is never kept; DocumentPipeline stores a PDF).
+struct RecordSource: Sendable {
+    var data: Data
+    var fileName: String
+}
+
+/// Dropped files and photo-library items as Transferable: PDF or any image (HEIC included).
+struct DroppedRecord: Transferable, Sendable {
+    let data: Data
+    let name: String
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .pdf) { f in
+            DroppedRecord(data: try Data(contentsOf: f.file), name: f.file.lastPathComponent)
+        }
+        FileRepresentation(importedContentType: .image) { f in
+            DroppedRecord(data: try Data(contentsOf: f.file), name: f.file.lastPathComponent)
+        }
+    }
+}
+
+struct ImportRunItem: Identifiable, Sendable {
+    var id: String            // document id
+    var fileName: String
+    var assignedPatientId: String?
+    var suggestion: PatientSuggester.Suggestion?
+    var acceptSuggestion: Bool
+}
+
+/// State of one 添加病历 batch, shown in the sheet.
+struct ImportRun: Sendable {
+    enum Phase: Sendable { case confirmDuplicates, running, review }
+    var phase: Phase
+    var sources: [RecordSource]
+    var skipped: Int
+    var patientId: String?
+    var autoExtract: Bool
+    var done = 0
+    var failed = 0
+    var items: [ImportRunItem] = []
+    var total: Int { sources.count }
+}
+
+@MainActor
+enum RecordImport {
+    /// Check duplicates, then either ask (duplicates found) or import right away. Opens the sheet to show progress.
+    static func begin(_ sources: [RecordSource], model: AppModel, patientId: String?) {
+        guard let pid = model.project?.id, !sources.isEmpty, !model.readOnly else { return }
+        let existing = (try? model.repository?.documentHashes(projectId: pid)) ?? []
+        let plan = ImportBatch.plan(hashes: sources.map { SHA256.hex($0.data) }, existing: existing)
+        let keep = plan.keep.map { sources[$0] }
+        let auto = UserDefaults.standard.bool(forKey: "ca.autoExtract")
+        model.importRun = ImportRun(phase: plan.skipped > 0 ? .confirmDuplicates : .running, sources: keep, skipped: plan.skipped,
+                                    patientId: patientId, autoExtract: auto)
+        model.showAddRecords = true
+        if plan.skipped == 0 { start(model: model) }
+    }
+
+    static func start(model: AppModel) {
+        guard var run = model.importRun, let s = model.snapshot else { return }
+        run.phase = .running
+        model.importRun = run
+        let candidates = s.patients.map { PatientSuggester.Candidate(id: $0.id, studyCode: $0.studyCode) }
+        let projectId = s.project.id
+        let sources = run.sources, patientId = run.patientId
+        Task { @MainActor in
+            for src in sources {
+                do {
+                    let imported = try await DocumentPipeline.importData(src.data, fileName: src.fileName, projectId: projectId, patientId: patientId)
+                    do {
+                        try model.repository?.addDocument(imported.document, actor: model.reviewer)
+                        var suggestion: PatientSuggester.Suggestion? = nil
+                        if patientId == nil {
+                            suggestion = PatientSuggester.suggest(fileName: src.fileName, text: imported.document.ocrText, patients: candidates)
+                        }
+                        model.importRun?.items.append(ImportRunItem(id: imported.document.id, fileName: src.fileName,
+                                                                    assignedPatientId: patientId, suggestion: suggestion,
+                                                                    acceptSuggestion: suggestion != nil))
+                    } catch RepositoryError.duplicateDocument {
+                        // Same content stored meanwhile (e.g. the same photo twice): drop the copy we just wrote.
+                        if let url = DocumentPipeline.fileURL(imported.document) { try? FileManager.default.removeItem(at: url) }
+                        model.importRun?.skipped += 1
+                    }
+                } catch {
+                    model.importRun?.failed += 1
+                }
+                model.importRun?.done += 1
+            }
+            model.reload(); model.reloadProjects()
+            model.importRun?.phase = .review
+        }
+    }
+
+    /// Apply the suggestions the person kept, extract if asked, close. Unassigned files stay in 待归档.
+    static func finish(model: AppModel) {
+        guard let run = model.importRun else { return }
+        var byPatient: [String: [String]] = [:]
+        for item in run.items where item.assignedPatientId == nil && item.acceptSuggestion {
+            if let s = item.suggestion { byPatient[s.patientId, default: []].append(item.id) }
+        }
+        var assigned = Set(run.items.filter { $0.assignedPatientId != nil }.map(\.id))
+        for (patient, ids) in byPatient {
+            model.perform({ try $0.assignDocuments(ids: ids, patientId: patient, actor: model.reviewer) })
+            assigned.formUnion(ids)
+        }
+        let inbox = run.items.count - assigned.count
+        model.importRun = nil
+        model.showAddRecords = false
+        model.reload()
+        model.toast = LF("addRecords.summary", run.items.count, inbox, run.skipped)
+        if run.autoExtract {
+            let docs = (model.snapshot?.documents ?? []).filter { assigned.contains($0.id) && $0.extractedAt == nil }
+            DocumentActions.extract(docs, model: model)
+        }
+    }
+}
+
+@MainActor
+enum DocumentActions {
+    /// Rule (and on-device model) extraction of documents that belong to a patient. Results wait for review.
+    static func extract(_ docs: [Document], model: AppModel) {
+        guard let s = model.snapshot, !docs.isEmpty else { return }
+        let dictionary = model.labDictionary
+        let useModel = ModelManager.shared.enabled
+        model.busy = L("documents.extracting")
+        Task { @MainActor in
+            var duplicates = 0
+            for d in docs {
+                guard d.patientId != nil else { model.errorMessage = L("documents.needsPatient"); continue }
+                do {
+                    let result = try await ExtractionRunner.run(document: d, project: s, dictionary: dictionary, useModel: useModel)
+                    model.perform({ repo in
+                        let summary = try repo.saveExtraction(result.output, document: d, actor: model.reviewer, run: result.run)
+                        duplicates += summary.duplicatesSkipped
+                        _ = try repo.runDerivations(projectId: s.project.id, actor: "rule")
+                    })
+                } catch {
+                    model.errorMessage = AppErrorText.message(error)
+                }
+            }
+            model.busy = nil
+            model.toast = duplicates > 0 ? LF("documents.extracted.duplicates", duplicates) : L("documents.extracted")
+        }
+    }
+}
+
+// MARK: - Sheet
+
+struct AddRecordsSheet: View {
+    @Environment(AppModel.self) private var model
+    @AppStorage("ca.autoExtract") private var autoExtract = false
+    @State private var photoItems: [PhotosPickerItem] = []
+    @State private var pickingFiles = false
+    @State private var pickingPhotos = false
+    @State private var scanning = false
+    @State private var loading = false
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let run = model.importRun {
+                    switch run.phase {
+                    case .confirmDuplicates: duplicates(run)
+                    case .running: progress(run)
+                    case .review: review(run)
+                    }
+                } else {
+                    choices
+                }
+            }
+            .canvas()
+            .navigationTitle(L("addRecords.title"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if model.importRun == nil || model.importRun?.phase == .confirmDuplicates {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(L("common.cancel")) { model.importRun = nil; model.showAddRecords = false }
+                            .accessibilityIdentifier("addRecords.cancel")
+                    }
+                }
+            }
+        }
+        .interactiveDismissDisabled(model.importRun != nil)
+        .photosPicker(isPresented: $pickingPhotos, selection: $photoItems, matching: .images, preferredItemEncoding: .current)
+        .storyFileImporter(isPresented: $pickingFiles, allowedContentTypes: [.pdf, .image], allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result else { return }
+            let sources: [RecordSource] = urls.compactMap { url in
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                guard let d = try? Data(contentsOf: url) else { return nil }
+                return RecordSource(data: d, fileName: url.lastPathComponent)
+            }
+            RecordImport.begin(sources, model: model, patientId: model.addRecordsPatientId)
+        }
+        .fullScreenCover(isPresented: $scanning) {
+            DocumentScanner(onFinish: { images in
+                scanning = false
+                guard !images.isEmpty else { return }
+                let stamp = DayMath.iso(Date()).replacingOccurrences(of: " ", with: "_").replacingOccurrences(of: ":", with: "")
+                RecordImport.begin([RecordSource(data: DocumentPipeline.pdf(from: images), fileName: "scan_\(stamp).pdf")],
+                                   model: model, patientId: model.addRecordsPatientId)
+            }, onCancel: { scanning = false })
+            .ignoresSafeArea()
+        }
+        .onChange(of: photoItems) { _, items in
+            guard !items.isEmpty else { return }
+            loading = true
+            Task { @MainActor in
+                var sources: [RecordSource] = []
+                let stamp = DayMath.iso(Date(), time: false)
+                for (i, item) in items.enumerated() {
+                    if let r = try? await item.loadTransferable(type: DroppedRecord.self) {
+                        sources.append(RecordSource(data: r.data, fileName: r.name))
+                    } else if let d = try? await item.loadTransferable(type: Data.self) {
+                        sources.append(RecordSource(data: d, fileName: "photo_\(stamp)_\(i + 1).jpg"))
+                    }
+                }
+                photoItems = []
+                loading = false
+                RecordImport.begin(sources, model: model, patientId: model.addRecordsPatientId)
+            }
+        }
+    }
+
+    // MARK: choose a source
+
+    private var choices: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if let p = model.addRecordsPatientId.flatMap({ model.patient($0) }) {
+                    Label(LF("addRecords.forPatient", p.studyCode), systemImage: "person.crop.circle").font(Theme.body)
+                        .foregroundStyle(Theme.textPrimary)
+                } else {
+                    Text(L("addRecords.intro")).font(Theme.body).foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                // The picker runs out of process: no photo-library permission is asked for.
+                Button { pickingPhotos = true } label: {
+                    tile("photo.on.rectangle.angled", L("addRecords.photos"), L("addRecords.photos.detail"))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("addRecords.photos")
+                Button { pickingFiles = true } label: {
+                    tile("folder", L("addRecords.files"), L("addRecords.files.detail"))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("addRecords.files")
+                if DocumentScanner.isSupported {
+                    Button { scanning = true } label: {
+                        tile("doc.viewfinder", L("addRecords.scan"), L("addRecords.scan.detail"))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("addRecords.scan")
+                } else {
+                    tile("doc.viewfinder", L("addRecords.scan"), L("addRecords.scan.unavailable")).opacity(0.5)
+                        .accessibilityIdentifier("addRecords.scan")
+                }
+                Toggle(isOn: $autoExtract) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L("addRecords.autoExtract")).font(Theme.body)
+                        Text(L("addRecords.autoExtract.detail")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .tint(Theme.accent)
+                .accessibilityIdentifier("addRecords.autoExtract")
+                if loading { ProgressView().frame(maxWidth: .infinity) }
+            }
+            .padding(Theme.gutter)
+            .frame(maxWidth: 620)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func tile(_ symbol: String, _ title: String, _ detail: String) -> some View {
+        HStack(alignment: .center, spacing: 16) {
+            Image(systemName: symbol).font(.system(size: 28, weight: .regular)).foregroundStyle(Theme.accent).frame(width: 44)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(Theme.title).foregroundStyle(Theme.textPrimary)
+                Text(detail).font(Theme.caption).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").foregroundStyle(Theme.textTertiary)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading)
+        .card(padding: 0)
+        .contentShape(Rectangle())
+    }
+
+    // MARK: phases
+
+    private func duplicates(_ run: ImportRun) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Label(LF("addRecords.duplicates", run.skipped), systemImage: "doc.on.doc").font(Theme.body).foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            if run.sources.isEmpty {
+                Text(L("addRecords.duplicates.none")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                Button(L("common.done")) { model.importRun = nil; model.showAddRecords = false }.buttonStyle(.primary)
+                    .accessibilityIdentifier("addRecords.done")
+            } else {
+                Button(LF("addRecords.duplicates.continue", run.sources.count)) { RecordImport.start(model: model) }
+                    .buttonStyle(.primary)
+                    .accessibilityIdentifier("addRecords.skipDuplicates")
+            }
+            Spacer()
+        }
+        .padding(Theme.gutter)
+    }
+
+    private func progress(_ run: ImportRun) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(LF("addRecords.progress", min(run.done + 1, max(run.total, 1)), run.total)).font(Theme.headline)
+            ProgressView(value: Double(run.done), total: Double(max(run.total, 1))).tint(Theme.accent)
+            Text(L("documents.reading")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+            Spacer()
+        }
+        .padding(Theme.gutter)
+        .accessibilityIdentifier("addRecords.progress")
+    }
+
+    private func review(_ run: ImportRun) -> some View {
+        List {
+            Section {
+                Text(LF("addRecords.result", run.items.count, run.skipped, run.failed)).font(Theme.body)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !run.items.isEmpty {
+                Section {
+                    ForEach(run.items) { item in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(item.fileName).font(Theme.body).lineLimit(2).truncationMode(.middle)
+                            if let pid = item.assignedPatientId, let p = model.patient(pid) {
+                                Label(p.studyCode, systemImage: "person.fill").font(Theme.caption).foregroundStyle(Theme.success)
+                            } else if let s = item.suggestion {
+                                Toggle(isOn: Binding(get: { model.importRun?.items.first { $0.id == item.id }?.acceptSuggestion ?? false },
+                                                     set: { v in if let i = model.importRun?.items.firstIndex(where: { $0.id == item.id }) { model.importRun?.items[i].acceptSuggestion = v } })) {
+                                    Text(s.source == .fileName ? LF("addRecords.suggest.fileName", s.studyCode) : LF("addRecords.suggest.text", s.studyCode))
+                                        .font(Theme.caption).fixedSize(horizontal: false, vertical: true)
+                                }
+                                .tint(Theme.accent)
+                            } else {
+                                Label(L("addRecords.toInbox"), systemImage: "tray").font(Theme.caption).foregroundStyle(Theme.caution)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                } header: {
+                    Text(L("addRecords.assign.header"))
+                } footer: {
+                    Text(L("addRecords.assign.footer")).font(Theme.caption)
+                }
+            }
+            Section {
+                Button(L("common.done")) { RecordImport.finish(model: model) }
+                    .buttonStyle(.primary)
+                    .accessibilityIdentifier("addRecords.done")
+            }
+        }
+        .listStyle(.insetGrouped)
+    }
+}
+
+// MARK: - 待归档 inbox
+
+struct InboxSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var docs: [Document] = []
+    @State private var selected: Set<String> = []
+    @State private var choosing = false
+    @State private var target: String?
+
+    private var allSelected: Bool { !docs.isEmpty && selected.count == docs.count }
+
+    private var candidates: [PatientSuggester.Candidate] {
+        (model.snapshot?.patients ?? []).map { PatientSuggester.Candidate(id: $0.id, studyCode: $0.studyCode) }
+    }
+    private func suggestion(_ d: Document) -> PatientSuggester.Suggestion? {
+        PatientSuggester.suggest(fileName: d.fileName, text: d.ocrText, patients: candidates)
+    }
+
+    var body: some View {
+        NavigationStack {
+            List(selection: $selected) {
+                Section {
+                    ForEach(docs) { d in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(d.fileName).font(Theme.body).foregroundStyle(Theme.textPrimary).lineLimit(2).truncationMode(.middle)
+                            HStack(spacing: 6) {
+                                Text(L("docKind.\(d.kind.rawValue)")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                                Text(LF("documents.pages", d.pageCount)).font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary)
+                            }
+                            if let s = suggestion(d) {
+                                Label(LF("inbox.suggested", s.studyCode), systemImage: "lightbulb").font(Theme.caption).foregroundStyle(Theme.accent)
+                            }
+                        }
+                        .tag(d.id)
+                        // iPad paints a selected edit-mode row in the dark accent, which hid the kind / pages line and
+                        // the 建议 line (run 49197561314 screenshots). Own row background: soft accent when selected.
+                        .listRowBackground(selected.contains(d.id) ? Theme.accentSoft : Theme.surface)
+                    }
+                } footer: {
+                    Text(L("inbox.footer")).font(Theme.caption)
+                }
+            }
+            .environment(\.editMode, .constant(.active))
+            .listStyle(.insetGrouped)
+            .overlay {
+                if docs.isEmpty {
+                    EmptyStateView(symbol: "tray", title: L("inbox.empty.title"), message: L("inbox.empty.message"))
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if !docs.isEmpty {
+                    VStack(spacing: 8) {
+                        let suggestable = docs.filter { selected.contains($0.id) && suggestion($0) != nil }
+                        if !suggestable.isEmpty {
+                            Button(LF("inbox.applySuggestions", suggestable.count)) { applySuggestions(suggestable) }
+                                .buttonStyle(.secondary)
+                                .accessibilityIdentifier("inbox.applySuggestions")
+                        }
+                        Button(LF("inbox.assign", selected.count)) { choosing = true }
+                            .buttonStyle(.primary)
+                            .disabled(selected.isEmpty || model.readOnly)
+                            .accessibilityIdentifier("inbox.assign")
+                    }
+                    .padding(Theme.gutter)
+                    .barSurface()
+                }
+            }
+            .canvas()
+            .navigationTitle(L("inbox.title"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(allSelected ? L("inbox.selectNone") : L("inbox.selectAll")) {
+                        if selected.count == docs.count { selected = [] } else { selected = Set(docs.map(\.id)) }
+                    }
+                    .accessibilityIdentifier("inbox.selectAll")
+                }
+                ToolbarItem(placement: .confirmationAction) { Button(L("common.done")) { dismiss() }.accessibilityIdentifier("inbox.done") }
+            }
+            .sheet(isPresented: $choosing) {
+                PatientPicker(selection: $target) {
+                    choosing = false
+                    if let t = target { assign(Array(selected), to: t) }
+                }
+                .appLanguage()
+                .presentationDetents([.medium, .large])
+            }
+            .onAppear(perform: load)
+        }
+        // (No container identifier here: it replaced inbox.selectAll / inbox.applySuggestions / inbox.done.)
+    }
+
+    private func load() {
+        guard let pid = model.project?.id else { return }
+        docs = (try? model.repository?.inboxDocuments(projectId: pid)) ?? []
+        selected = selected.intersection(Set(docs.map(\.id)))
+    }
+
+    private func assign(_ ids: [String], to patient: String) {
+        model.perform({ try $0.assignDocuments(ids: ids, patientId: patient, actor: model.reviewer) },
+                      toast: LF("inbox.assigned", ids.count))
+        target = nil
+        load()
+    }
+
+    private func applySuggestions(_ list: [Document]) {
+        var byPatient: [String: [String]] = [:]
+        for d in list { if let s = suggestion(d) { byPatient[s.patientId, default: []].append(d.id) } }
+        for (p, ids) in byPatient {
+            model.perform({ try $0.assignDocuments(ids: ids, patientId: p, actor: model.reviewer) })
+        }
+        model.toast = LF("inbox.assigned", list.count)
+        load()
+    }
+}
+
+// MARK: - iPad drag & drop
+
+extension View {
+    /// Accept PDFs and images dropped from Files / Photos / other apps; `patientId` nil = decide after import.
+    func recordDrop(model: AppModel, patientId: String? = nil) -> some View {
+        dropDestination(for: DroppedRecord.self) { items, _ in
+            guard !items.isEmpty, !model.readOnly else { return false }
+            RecordImport.begin(items.map { RecordSource(data: $0.data, fileName: $0.name) }, model: model, patientId: patientId)
+            return true
+        }
+    }
+}

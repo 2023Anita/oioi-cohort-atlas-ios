@@ -24,7 +24,7 @@ struct CohortSearchView: View {
         List {
             if !saved.isEmpty {
                 Section {
-                    ForEach(saved) { q in
+                    ForEach(saved.filter { !model.isPendingDelete($0.id) }) { q in
                         Button { load(q) } label: {
                             HStack {
                                 Text(q.name).font(Theme.body).foregroundStyle(Theme.textPrimary)
@@ -34,7 +34,7 @@ struct CohortSearchView: View {
                         }
                         .swipeActions {
                             Button(L("common.delete"), role: .destructive) {
-                                pendingDelete = PendingDelete(title: LF("confirm.deleteQuery.title", q.name)) { delete(q) }
+                                pendingDelete = PendingDelete(title: LF("confirm.deleteQuery.title", q.name), entity: "cohortQuery", entityId: q.id, label: q.name) { delete(q) }
                             }.editAction()
                         }
                     }

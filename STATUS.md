@@ -3,6 +3,82 @@
 **b8 = polish + extractor generalisation + guide video (branch polish-b8).** See "b8" below. Internal TestFlight only;
 no App Review, no external testing, no release.
 
+## b11 (2026-12-14, branch b11-flow from b10-onboarding — not merged, not tagged, no TestFlight)
+
+Principle unchanged: nothing reduced (field dictionary, human review, audit trail, version freeze, de-identification);
+guidance and shortcuts only move focus or open pages — nothing is confirmed by itself.
+- **Sidebar in work order**: 概览, then 收集（患者、文档）· 整理（核对、缺失、质控、评测）· 分析（队列检索、变量目录）·
+  发布（版本、导出、协作）, then 设置 (also still the gear button). All 12 sections kept, same identifiers
+  (`section.*`); group headers `sidebar.group.*`. 评测 sits in 整理 (it checks extraction quality); 协作 keeps its name
+  (it holds the department space and the multi-centre tables). Order lives in Core (`WorkflowLayout`, tested).
+- **下一步 board** on the overview (above the 上手清单, which stays): values waiting for review (labs + events + field
+  values + observations), the variable with the most unexplained gaps, last export (and whether data changed since,
+  from the audit trail); each with a button to its page; items that need work come first. The old 最值得补 card is
+  folded into it; the 7-step workflow card stays.
+- **Review**: after 确认 / 不采用 / 修改 / 标记缺失 the focus moves to the next waiting item (`ReviewNavigator`) and
+  scrolls to it; when the document is done a "下一份文档" button offers the next one (not opened by itself).
+  Swipe right = 确认, swipe left = 修改 (labs) or 不采用 (events, observations). iPad hardware keyboard: Return
+  confirms the focused (or first waiting) item, E edits a lab, ↓ moves on. Every decision shows an undo bar for 10 s;
+  撤销 writes the row back exactly as before (pending, no reviewer) — `undoReview`, audited as `update`/`undo`, the
+  decision's own entry stays. 全部确认高置信度 is one undo for the batch.
+- **Deletes**: still confirmed first; then hidden at once and carried out after 10 s (or when the app goes to the
+  background). The confirmation is audited (`delete`, "confirmed; undo window 10 s"), an undo too (`update`/`undo`,
+  "delete undone"). Covers projects, documents, fields, saved cohort queries, export recipes, stored templates,
+  admissions, ward stays, observations, centre tables. Model files in Settings delete at once (not study data).
+- **Global search** in the sidebar: research ID, variable (key, every language label, Field ID), document name;
+  width/case/hyphen-insensitive (`GlobalSearch`); a hit opens its section and the item.
+- **Terminology**: docs/TERMINOLOGY.md (5 languages); `build_strings.py --check` fails when paired keys
+  (`SAME_TERM`) differ. New text wraps (fixedSize / ViewThatFits) instead of truncating at large sizes.
+- Small fix carried in: project-settings template section header reads 起点模板 (`projectSettings.template.header`).
+- Core: `Onboarding/Workflow.swift`, `CohortStore/B11Store.swift` (+ `RepositoryError.reviewItemNotFound`); tests
+  B11WorkflowTests (5), B11UndoStoreTests (4) — Linux `swift test` 192 tests, 0 failures. UI: B11UITests (grouped
+  sidebar, 下一步 board, review + undo, global search; iPhone + iPad), fixture `-CA_UITEST_FIXTURE b11`.
+
+## b10 (2026-12-14, branch b10-onboarding from b9-project-settings — not merged, not tagged, no TestFlight)
+
+Principle: nothing reduced (field dictionary, human review, audit trail, version freeze, de-identification all
+kept); guidance never confirms, edits or assigns data by itself.
+- **Welcome**: three pages — what it is / is not (not a diagnostic tool) → main line 建项目 → 加病历 → 核对 → 导出 →
+  the unchanged notices + acknowledgement + 看演示 / 新建项目. UI tests open on page 3 (as before) unless `-CA_WELCOME`.
+- **New project** as a guided 3-step form (第 1/3 步 name → 第 2/3 步 starting template with a variable preview →
+  第 3/3 步 date shift, recommended default + one line, detail on demand). Steps 2–3 appear once a name is typed; the
+  same screen and identifiers as before, so existing UI tests and the story flow are unchanged.
+- **上手清单** on the overview: 6 steps with progress (project, first patient, first record, one extraction, 10 values
+  reviewed — counted from the audit trail —, one export); each step opens its page; collapsible / hideable;
+  Settings → 使用指南 shows it (and all screen tips) again and replays the welcome.
+- **Tips and help**: one-time tip per main screen (one line + 知道了; off in UI tests unless `-CA_TIPS`) and a "?" help
+  sheet on every section (12 sections × 5 languages).
+- **Empty states** with one primary action (projects → 新建项目, patients → 添加患者, documents → 添加病历, review → 文档,
+  fields → 导入字段字典).
+- **添加病历** (overview button, patients toolbar, patient detail, documents menu + empty state): photo library
+  (PhotosPicker multi-select, HEIC → PDF, no library permission), Files (PDF + images, multi-select), scan
+  (VisionKit). Duplicates (same SHA-256 as a stored record or repeated in the batch) are listed and skipped after a
+  prompt; progress per file; optional 导入后自动抽取 (only records with a patient; results still reviewed).
+- **Material first, patient after**: suggestion from a research ID in the file name (then the de-identified text);
+  each suggestion is a switch the person keeps or turns off; the rest go to **待归档** (inbox in Documents) with
+  select-all, 按建议归属 and 归属到患者…; assignment is audited and never moves a record that already has a patient.
+- **iPad drag & drop**: PDFs / images onto the patient list, a patient row, a patient page or the document list.
+- The older patient-first import ("从“文件”导入" / "扫描" in the documents menu) stays for the story walkthrough.
+- Core: `Onboarding.swift` (OnboardingChecklist, PatientSuggester, ImportBatch), `B10Store` (onboarding counts,
+  inbox, documentHashes, assignDocuments); tests B10OnboardingTests, B10InboxStoreTests; UI test B10UITests.
+- Not in b10: share extension (needs separate approval); b11 (sidebar groups, 下一步 board, review shortcuts, undo,
+  global search).
+
+## b9 (2026-12-14, branch b9-project-settings — not merged, not tagged, no TestFlight)
+
+- **Project settings** for an existing project (long-press a project in the list → 项目设置, or 概览 → 项目设置):
+  title / centre code / ethics / summary; **starting template** — switching only appends the new template's
+  variables the project does not have yet (match by variable name or label, case-insensitive; a colliding Field ID
+  alone is not a match, the new variable is renumbered), with a confirmation that says how many will be added;
+  nothing is deleted, deprecated or redefined and values are untouched; **date shift** — editable while the project
+  has no patients and no documents, then shown locked with a one-line reason. The store enforces the lock on every
+  path (`setDateShiftPolicy`, `updateProject` → `RepositoryError.dateShiftLocked`).
+- **Selected project** in the list: soft accent background (light / dark), checkmark, bold title, filled folder
+  icon; `.isSelected` accessibility trait.
+- Core: `ProjectAdjust` (CohortCore), `B9Store` (rename, append template, lock); tests B9ProjectAdjustTests,
+  B9ProjectSettingsStoreTests; UI test B9UITests (fixture `-CA_UITEST_FIXTURE b9`, screenshots exported in CI).
+- 16 new strings × 5 languages; `project.edit` retired (the sheet is now 项目设置).
+
 ## b8 (2026-12-13) — polish, extractor, guide video
 
 ### Polish

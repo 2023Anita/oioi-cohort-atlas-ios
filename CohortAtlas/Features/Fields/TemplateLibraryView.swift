@@ -30,7 +30,7 @@ struct TemplateLibraryView: View {
                 }
                 Section(L("templates.mine")) {
                     if stored.isEmpty { Text(L("templates.mine.empty")).font(Theme.caption).foregroundStyle(Theme.textSecondary) }
-                    ForEach(stored) { t in row(t) }
+                    ForEach(stored.filter { !model.isPendingDelete($0.id) }) { t in row(t) }
                 }
                 if let url = shareURL {
                     Section {
@@ -98,7 +98,8 @@ struct TemplateLibraryView: View {
                 Button(L("templates.export")) { export(t) }
                 if t.source != .builtIn {
                     Button(L("common.delete"), role: .destructive) {
-                        pendingDelete = PendingDelete(title: LF("confirm.deleteTemplate.title", t.displayName(lang)), message: L("confirm.deleteTemplate.message")) {
+                        pendingDelete = PendingDelete(title: LF("confirm.deleteTemplate.title", t.displayName(lang)), message: L("confirm.deleteTemplate.message"),
+                                                      entityId: t.id) {
                             try? model.repository?.deleteTemplate(id: t.id); reload()
                         }
                     }

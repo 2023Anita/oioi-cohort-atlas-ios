@@ -39,13 +39,15 @@ enum SyncText {
             case .projectNotFound: return L("error.repo.projectNotFound")
             case .duplicateDocument: return L("error.repo.duplicateDocument")
             case .frozenFieldRename: return L("error.repo.frozenFieldRename")
-            case .encounterNotFound, .patientNotFound, .documentNotFound, .fieldNotFound: return L("error.repo.notFound")
+            case .encounterNotFound, .patientNotFound, .documentNotFound, .fieldNotFound, .reviewItemNotFound: return L("error.repo.notFound")
             case .transferEncounterMismatch: return L("error.repo.transferMismatch")
             case .invalidStayTimes: return L("error.repo.invalidStayTimes")
             case .fieldHasData: return L("error.repo.fieldHasData")
             case .invalidFieldKey: return L("error.repo.invalidFieldKey")
             case .duplicateFieldKey: return L("error.repo.duplicateFieldKey")
             case .invalidSynonym: return L("error.repo.invalidSynonym")
+            case .dateShiftLocked: return L("projectSettings.dateShift.locked")
+            case .emptyProjectName: return L("projectSettings.name.empty")
             }
         }
         if let n = e as? NearbySyncError {
@@ -305,7 +307,7 @@ struct SharingView: View {
                 .accessibilityIdentifier("sharing.centerExport")
             if let url = centerURL { ShareLink(item: url) { Label(LF("export.share", url.lastPathComponent), systemImage: "square.and.arrow.up") } }
             Button { importingCenter = true } label: { Label(L("center.import"), systemImage: "tray.and.arrow.down") }
-            ForEach(centers) { c in
+            ForEach(centers.filter { !model.isPendingDelete($0.id) }) { c in
                 NavigationLink {
                     CenterDetailView(importId: c.id)
                 } label: {
@@ -317,7 +319,8 @@ struct SharingView: View {
                     }
                 }
                 .swipeActions { Button(L("common.delete"), role: .destructive) {
-                    pendingDelete = PendingDelete(title: LF("confirm.deleteCenter.title", c.centerCode), message: L("confirm.deleteCenter.message")) {
+                    pendingDelete = PendingDelete(title: LF("confirm.deleteCenter.title", c.centerCode), message: L("confirm.deleteCenter.message"),
+                                                  entity: "centerImport", entityId: c.id, label: c.centerCode) {
                         act { try $0.deleteCenterImport(id: c.id) }
                     }
                 } }

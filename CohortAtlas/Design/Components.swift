@@ -62,7 +62,30 @@ struct MonoText: View {
     let text: String
     var style: Font.TextStyle = .subheadline
     var weight: Font.Weight = .regular
-    var body: some View { Text(text).font(Theme.mono(style, weight: weight)).foregroundStyle(Theme.textPrimary) }
+    var body: some View {
+        Text(text.noMidBreak).font(Theme.mono(style, weight: weight)).foregroundStyle(Theme.textPrimary)
+            .accessibilityLabel(text)
+    }
+}
+
+extension View {
+    /// b11 fix: iPad paints a selected list row in the dark accent, which hid secondary text (research ID, counts,
+    /// completeness). Own row background instead: soft accent when selected, the usual surface otherwise.
+    func selectableRowBackground(_ selected: Bool) -> some View {
+        listRowBackground(selected ? Theme.accentSoft : Theme.surface)
+    }
+}
+
+extension String {
+    /// b11 fix: research IDs, dates and units ("S01-0001", "2030-03-17 17:46", "U/L") wrap only at spaces, never
+    /// inside the token (narrow iPad column showed "S01-000/1", "2030-03/-17"). Hyphens become non-breaking
+    /// hyphens and a slash is held by word joiners. Display only: the accessibility label keeps the original text.
+    var noMidBreak: String {
+        let nbHyphen: String = "\u{2011}"
+        let joined: String = "\u{2060}/\u{2060}"
+        let step: String = replacingOccurrences(of: "-", with: nbHyphen)
+        return step.replacingOccurrences(of: "/", with: joined)
+    }
 }
 
 /// Key figure tile ("24 patients", "61 % complete").
@@ -149,11 +172,22 @@ struct EmptyStateView: View {
     let symbol: String
     let title: String
     let message: String
+    /// b10: the one thing to do next (what appears here, why it is empty, one primary action).
+    var actionTitle: String? = nil
+    var actionId: String? = nil
+    var action: (() -> Void)? = nil
     var body: some View {
         VStack(spacing: 10) {
             Image(systemName: symbol).font(.system(size: 30, weight: .light)).foregroundStyle(Theme.textTertiary)
-            Text(title).font(Theme.headline).foregroundStyle(Theme.textPrimary)
+            Text(title).font(Theme.headline).foregroundStyle(Theme.textPrimary).multilineTextAlignment(.center)
             Text(message).font(Theme.body).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if let actionTitle, let action {
+                Button(actionTitle, action: action)
+                    .buttonStyle(.primary)
+                    .padding(.top, 6)
+                    .accessibilityIdentifier(actionId ?? "empty.action")
+            }
         }
         .frame(maxWidth: 360)
         .padding(32)
@@ -297,24 +331,47 @@ func groupFields(_ fields: [FieldDefinition]) -> [FieldGroup] {
 // MARK: b8 — confirmation before anything that deletes data
 
 /// A pending destructive action: what is deleted (title), what it means (message), and the action itself.
+/// b11: after the yes, the action waits 10 s behind an undo bar (AppModel.scheduleDelete). `entityId` hides the
+/// item meanwhile and, with `entity`, names it in the audit trail; `afterConfirm` runs at once (close a sheet,
+/// change the selection); `onUndo` runs when the person undoes. `undoable: false` runs the action at once (model
+/// files in Settings: not study data, downloaded again on demand).
 struct PendingDelete: Identifiable {
     let id = UUID()
     let title: String
     var message: String? = nil      // nil = L("confirm.delete.message")
     var button: String? = nil       // nil = L("common.delete")
+    var entity: String = ""
+    var entityId: String? = nil
+    var label: String = ""
+    /// Audit project when it is not the selected one.
+    var auditProjectId: String? = nil
+    var undoable = true
+    var afterConfirm: (() -> Void)? = nil
+    var onUndo: (() -> Void)? = nil
     let action: () -> Void
 }
 
-extension View {
-    /// Asks before running a PendingDelete (sheet on iPhone, popover-style dialog on iPad).
-    func confirmDelete(_ pending: Binding<PendingDelete?>) -> some View {
-        confirmationDialog(pending.wrappedValue?.title ?? "", isPresented: Binding(get: { pending.wrappedValue != nil },
-                                                                                  set: { if !$0 { pending.wrappedValue = nil } }),
-                           titleVisibility: .visible, presenting: pending.wrappedValue) { p in
-            Button(p.button ?? L("common.delete"), role: .destructive) { p.action(); pending.wrappedValue = nil }
-            Button(L("common.cancel"), role: .cancel) { pending.wrappedValue = nil }
+/// Asks before running a PendingDelete (sheet on iPhone, popover-style dialog on iPad), then hands it to the undo
+/// window.
+struct ConfirmDeleteModifier: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Binding var pending: PendingDelete?
+    func body(content: Content) -> some View {
+        content.confirmationDialog(pending?.title ?? "", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+                                   titleVisibility: .visible, presenting: pending) { p in
+            Button(p.button ?? L("common.delete"), role: .destructive) {
+                pending = nil
+                if p.undoable { model.scheduleDelete(p) } else { p.action() }
+            }
+            Button(L("common.cancel"), role: .cancel) { pending = nil }
         } message: { p in
             Text(p.message ?? L("confirm.delete.message"))
         }
+    }
+}
+
+extension View {
+    func confirmDelete(_ pending: Binding<PendingDelete?>) -> some View {
+        modifier(ConfirmDeleteModifier(pending: pending))
     }
 }

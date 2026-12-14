@@ -8,53 +8,149 @@ struct FirstRunView: View {
     @Environment(AppModel.self) private var model
     @Environment(AppLanguage.self) private var language
     var onDone: () -> Void
+    /// b10: three welcome pages — what it is (and is not) → the main line → notices, acknowledgement and the
+    /// way in (demo or new project). The third page is the pre-b10 first-run screen, unchanged.
+    @State private var page = 0
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(L("app.name")).font(Theme.largeTitle).foregroundStyle(Theme.textPrimary)
-                        Text(L("intro.tagline")).font(Theme.body).foregroundStyle(Theme.textSecondary)
-                    }
-                    VStack(alignment: .leading, spacing: 14) {
-                        point("doc.viewfinder", L("intro.point.extract"))
-                        point("checkmark.seal", L("intro.point.review"))
-                        point("tablecells", L("intro.point.export"))
-                        point("lock.iphone", L("intro.point.local"))
-                    }
-                    .card()
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        Overline(text: L("intro.important"))
-                        Text(L("notice.research")).font(Theme.body)
-                        Text(L("notice.ethics")).font(Theme.body)
-                        Text(L("notice.physician")).font(Theme.body)
-                        Text(L("notice.backup")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
-                    }
-                    .foregroundStyle(Theme.textPrimary)
-                    .card()
-
-                    Toggle(isOn: Binding(get: { model.introAcknowledged }, set: { model.introAcknowledged = $0 })) {
-                        Text(L("intro.acknowledge")).font(Theme.body)
-                    }
-                    .tint(Theme.accent)
-                    .accessibilityIdentifier("intro.ack")
-
-                    // Side by side when both labels fit, else stacked (accessibility text sizes, German).
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 10) { startButtons }
-                        VStack(alignment: .leading, spacing: 10) { startButtons }
-                    }
-                    .disabled(!model.introAcknowledged)
-
-                    LanguageMenu()
+            VStack(spacing: 0) {
+                TabView(selection: $page) {
+                    pageScroll { whatItIs }.tag(0)
+                    pageScroll { mainLine }.tag(1)
+                    pageScroll { notices }.tag(2)
                 }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                pager
+            }
+            .canvas()
+            .onAppear { page = model.introStartPage }
+        }
+    }
+
+    private func pageScroll<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        ScrollView {
+            content()
                 .padding(Theme.gutter)
                 .frame(maxWidth: 620)
                 .frame(maxWidth: .infinity)
+        }
+    }
+
+    /// Page dots + 上一步 / 下一步 (the last page has its own start buttons).
+    private var pager: some View {
+        HStack(spacing: 12) {
+            if page > 0 {
+                Button(L("welcome.back")) { withAnimation { page -= 1 } }
+                    .buttonStyle(.quiet)
+                    .accessibilityIdentifier("welcome.back")
             }
-            .canvas()
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                ForEach(0..<3, id: \.self) { i in
+                    Circle().fill(i == page ? Theme.accent : Theme.hairline).frame(width: 7, height: 7)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(LF("welcome.pageOf", page + 1, 3))
+            Spacer(minLength: 0)
+            if page < 2 {
+                Button(L("welcome.next")) { withAnimation { page += 1 } }
+                    .buttonStyle(.primary)
+                    .accessibilityIdentifier("welcome.next")
+            }
+        }
+        .padding(.horizontal, Theme.gutter)
+        .padding(.vertical, 12)
+    }
+
+    private var whatItIs: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(L("app.name")).font(Theme.largeTitle).foregroundStyle(Theme.textPrimary)
+                Text(L("intro.tagline")).font(Theme.body).foregroundStyle(Theme.textSecondary)
+            }
+            VStack(alignment: .leading, spacing: 14) {
+                point("doc.viewfinder", L("intro.point.extract"))
+                point("checkmark.seal", L("intro.point.review"))
+                point("tablecells", L("intro.point.export"))
+                point("lock.iphone", L("intro.point.local"))
+            }
+            .card()
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "stethoscope").foregroundStyle(Theme.caution).frame(width: 22)
+                Text(L("welcome.notDiagnosis")).font(Theme.body).foregroundStyle(Theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .card()
+            LanguageMenu()
+        }
+        .accessibilityIdentifier("welcome.page1")
+    }
+
+    private var mainLine: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text(L("welcome.mainLine.title")).font(Theme.title).foregroundStyle(Theme.textPrimary)
+            VStack(alignment: .leading, spacing: 0) {
+                lineStep(1, "folder.badge.plus", L("welcome.step.project"), L("welcome.step.project.detail"), last: false)
+                lineStep(2, "doc.badge.plus", L("welcome.step.records"), L("welcome.step.records.detail"), last: false)
+                lineStep(3, "checkmark.seal", L("welcome.step.review"), L("welcome.step.review.detail"), last: false)
+                lineStep(4, "square.and.arrow.up", L("welcome.step.export"), L("welcome.step.export.detail"), last: true)
+            }
+            .card()
+            Text(L("welcome.mainLine.footer")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityIdentifier("welcome.page2")
+    }
+
+    private func lineStep(_ n: Int, _ symbol: String, _ title: String, _ detail: String, last: Bool) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            VStack(spacing: 0) {
+                ZStack {
+                    Circle().fill(Theme.accentSoft).frame(width: 34, height: 34)
+                    Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.accent)
+                }
+                if !last { Rectangle().fill(Theme.hairline).frame(width: 2).frame(minHeight: 24).frame(maxHeight: .infinity) }
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text("\(n) · \(title)").font(Theme.headline).foregroundStyle(Theme.textPrimary)
+                Text(detail).font(Theme.caption).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.bottom, last ? 0 : 16)
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The pre-b10 first-run screen: notices, "I understand", demo or new project.
+    private var notices: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 10) {
+                Overline(text: L("intro.important"))
+                Text(L("notice.research")).font(Theme.body)
+                Text(L("notice.ethics")).font(Theme.body)
+                Text(L("notice.physician")).font(Theme.body)
+                Text(L("notice.backup")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+            }
+            .foregroundStyle(Theme.textPrimary)
+            .card()
+
+            Toggle(isOn: Binding(get: { model.introAcknowledged }, set: { model.introAcknowledged = $0 })) {
+                Text(L("intro.acknowledge")).font(Theme.body)
+            }
+            .tint(Theme.accent)
+            .accessibilityIdentifier("intro.ack")
+
+            Text(L("welcome.choose")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+            // Side by side when both labels fit, else stacked (accessibility text sizes, German).
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { startButtons }
+                VStack(alignment: .leading, spacing: 10) { startButtons }
+            }
+            .disabled(!model.introAcknowledged)
+
+            LanguageMenu()
         }
     }
 
@@ -66,13 +162,20 @@ struct FirstRunView: View {
         }
         .buttonStyle(.secondary)
         .accessibilityIdentifier("intro.startDemo")
-        Button(L("intro.startEmpty")) { finish() }
+        Button(L("intro.startEmpty")) {
+            finish()
+            // b10: straight into the guided new-project form (not during UI tests: they drive it themselves).
+            if !AppModel.isUITest {
+                Task { @MainActor in try? await Task.sleep(for: .milliseconds(700)); model.showNewProject = true }
+            }
+        }
             .accessibilityIdentifier("intro.startEmpty")
             .buttonStyle(.primary)
     }
 
     private func finish() {
         model.hasSeenIntro = true
+        model.introStartPage = 0
         onDone()
     }
 

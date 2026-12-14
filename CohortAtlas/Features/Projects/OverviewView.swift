@@ -23,16 +23,34 @@ struct OverviewView: View {
                             Text(p.ethicsApprovalRef.isEmpty ? L("project.ethicsMissing") : LF("project.ethicsValue", p.ethicsApprovalRef))
                                 .font(Theme.caption).foregroundStyle(p.ethicsApprovalRef.isEmpty ? Theme.caution : Theme.textSecondary)
                         }
+                        Button { editing = true } label: {
+                            Label(L("projectSettings.title"), systemImage: "gearshape").font(Theme.caption)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("overview.projectSettings")
                     }
                 }
 
                 ReadOnlyBanner()
+                // b10: one entry for adding records (photos, files, scan), and the getting-started checklist.
+                Button {
+                    model.addRecordsPatientId = nil
+                    model.showAddRecords = true
+                } label: {
+                    Label(L("addRecords.title"), systemImage: "plus.circle.fill").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.primary)
+                .editAction()
+                .accessibilityIdentifier("overview.addRecords")
+                // b11: what to do next, each with a button to its page; the 上手清单 stays below it.
+                NextStepBoardView()
+                OnboardingCard()
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Theme.gap)], spacing: Theme.gap) {
                     StatTile(label: L("overview.patients"), value: "\(s?.patients.count ?? 0)")
                     StatTile(label: L("overview.fields"), value: "\(s?.fields.count ?? 0)")
                     StatTile(label: L("overview.completeness"), value: "\(Int((model.completeness * 100).rounded()))%",
                              caption: L("overview.completeness.caption"))
-                    StatTile(label: L("overview.toReview"), value: "\(model.pendingLabs.count + model.pendingEvents.count)",
+                    StatTile(label: L("overview.toReview"), value: "\(model.pendingReviewCount)",
                              tint: model.pendingLabs.isEmpty ? Theme.textPrimary : Theme.caution)
                     StatTile(label: L("overview.documents"), value: "\(s?.documents.count ?? 0)")
                     StatTile(label: L("overview.version"), value: s?.versions.first?.label ?? "—",
@@ -57,16 +75,6 @@ struct OverviewView: View {
                 }
                 .card()
 
-                if let top = model.missingStats.first, top.unexplained > 0 {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Overline(text: L("overview.nextBest"))
-                        Text(LF("overview.nextBest.text", model.field(top.fieldKey)?.displayLabel ?? top.label, top.unexplained, top.fillable))
-                            .font(Theme.body).foregroundStyle(Theme.textPrimary)
-                        Button(L("overview.openMissing")) { model.section = .missing }.buttonStyle(.secondary)
-                    }
-                    .card()
-                }
-
                 ResearchNotice(compact: true)
             }
             .padding(Theme.gutter)
@@ -78,7 +86,7 @@ struct OverviewView: View {
                     Button(L("workflow.dictionary"), systemImage: "list.bullet.rectangle") { showDictionary = true }.editAction()
                     Button(L("workflow.importTable"), systemImage: "tablecells") { showImport = true }.editAction()
                     Button(L("transferImport.title"), systemImage: "bed.double") { showTransfers = true }.editAction()
-                    Button(L("project.edit"), systemImage: "pencil") { editing = true }.editAction()
+                    Button(L("projectSettings.title"), systemImage: "gearshape") { editing = true }
                 } label: { Image(systemName: "ellipsis.circle") }
                 .accessibilityLabel(L("overview.actions"))
                 .accessibilityIdentifier("overview.menu")
@@ -87,7 +95,7 @@ struct OverviewView: View {
         .sheet(isPresented: $showImport) { TableImportView().appLanguage() }
         .sheet(isPresented: $showDictionary) { DictionaryImportView().appLanguage() }
         .sheet(isPresented: $showTransfers) { TransferImportView().appLanguage() }
-        .sheet(isPresented: $editing) { if let p = s?.project { EditProjectSheet(project: p).appLanguage() } }
+        .sheet(isPresented: $editing) { if let p = s?.project { ProjectSettingsSheet(projectId: p.id).appLanguage() } }
     }
 
     private func step(_ n: Int, _ title: String, done: Bool, action: @escaping () -> Void) -> some View {
@@ -106,34 +114,5 @@ struct OverviewView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-}
-
-struct EditProjectSheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State var project: Project
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                TextField(L("project.name"), text: $project.name)
-                TextField(L("project.centerCode"), text: $project.centerCode).textInputAutocapitalization(.characters)
-                TextField(L("project.ethicsRef"), text: $project.ethicsApprovalRef)
-                TextField(L("project.summary"), text: $project.summary, axis: .vertical).lineLimit(2...5)
-            }
-            .canvas()
-            .navigationTitle(L("project.edit"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L("common.cancel")) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(L("common.save")) {
-                        model.perform({ try $0.updateProject(project, actor: model.reviewer) })
-                        dismiss()
-                    }
-                }
-            }
-        }
     }
 }

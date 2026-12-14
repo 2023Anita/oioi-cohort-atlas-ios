@@ -16,6 +16,10 @@ HANT = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "
 PH = re.compile(r"%(?:\d+\$)?(?:lld|ld|d|@|f|\.\df)")
 LF_CALL = re.compile(r'\bLF\(\s*"([a-zA-Z0-9_.]+)"')
 SRC = os.path.join(APP, "CohortAtlas")
+# b11: pairs of keys that name the same thing and must read the same in all five languages.
+SAME_TERM = [("section.patients", "search.kind.patient"), ("section.documents", "search.kind.document"),
+             ("section.review", "next.review.title"), ("section.missing", "next.missing.title"),
+             ("section.export", "next.export.title")]
 
 
 def placeholders(s):
@@ -57,6 +61,14 @@ def main():
             problems.append(f"{k}: has placeholders but is read with L(), use LF()")
         if not ref and k in lf_keys:
             problems.append(f"{k}: read with LF() but has no placeholders")
+    # b11 terminology: the same thing has the same word in every language (docs/TERMINOLOGY.md).
+    for a, b in SAME_TERM:
+        if a in table and b in table:
+            for lang, x, y in zip(LANGS, table[a], table[b]):
+                if x != y:
+                    problems.append(f"terminology: {a}[{lang}] '{x}' != {b}[{lang}] '{y}'")
+        else:
+            problems.append(f"terminology: missing {a} or {b}")
     unused = sorted(set(table) - used)
     if unused:
         print(f"(note: {len(unused)} table keys not referenced: {unused[:8]})")

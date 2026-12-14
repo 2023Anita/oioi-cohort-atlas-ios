@@ -8,6 +8,11 @@ SRC = os.path.join(ROOT, "CohortAtlas")
 PAT = re.compile(r'\bLF?\(\s*"([a-zA-Z0-9_.]+)"')
 
 ENUMS = {
+    "group": ["collect", "organize", "analyze", "publish"],
+    "search.kind": ["patient", "variable", "document"],
+    "checklist.step": ["project", "patient", "document", "extraction", "review", "export"],
+    "tip": ["overview", "patients", "fields", "missing", "documents", "review", "qc", "cohort", "versions", "export", "evaluation", "sharing"],
+    "help": ["overview", "patients", "fields", "missing", "documents", "review", "qc", "cohort", "versions", "export", "evaluation", "sharing"],
     "section": ["overview", "patients", "fields", "missing", "documents", "review", "qc", "cohort", "versions", "export", "evaluation", "sharing"],
     "missing": ["ND", "NR", "NA", "UV"],
     "sex": ["male", "female", "other", "unknown"],
