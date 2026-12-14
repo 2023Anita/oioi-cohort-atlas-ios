@@ -235,9 +235,28 @@ public struct SyncRecord: Codable, Sendable, Hashable {
 
 /// A source PDF inside a package (deduplicated by SHA-256).
 public struct SyncFile: Codable, Sendable, Hashable {
+    /// SHA-256 of the original PDF (the document's `sha256`, the key every device dedups on).
     public var sha256: String
+    /// The bytes sent: the original (b6–b12 packages), or since b13 a redacted copy.
     public var data: Data
-    public init(sha256: String, data: Data) { self.sha256 = sha256; self.data = data }
+    /// b13 (P0-4): `data` is a redacted copy (identifier lines covered in black, re-rendered, no text layer).
+    public var redacted: Bool?
+    /// b13: SHA-256 of `data` when it is a redacted copy.
+    public var contentSHA256: String?
+    /// b13: the original, sealed to one device (ephemeral X25519 → HKDF → ChaChaPoly, `SyncCrypto.wrap`) — the space
+    /// owner, who is the default identity admin. No other device can open it.
+    public var sealedOriginal: Data?
+    public var sealedFor: String?
+
+    public init(sha256: String, data: Data, redacted: Bool? = nil, contentSHA256: String? = nil, sealedOriginal: Data? = nil, sealedFor: String? = nil) {
+        self.sha256 = sha256; self.data = data; self.redacted = redacted; self.contentSHA256 = contentSHA256
+        self.sealedOriginal = sealedOriginal; self.sealedFor = sealedFor
+    }
+
+    public var isRedacted: Bool { redacted == true }
+
+    /// Context bound into the sealed original (space + file), so it cannot be moved to another file or space.
+    public static func originalContext(spaceId: String, sha256: String) -> String { "oioi-ca/original/v1|\(spaceId)|\(sha256)" }
 }
 
 /// Decrypted body of a package.

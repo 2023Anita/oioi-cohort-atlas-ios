@@ -134,13 +134,64 @@ public protocol SyncFileStore: Sendable {
     func exists(storedPath: String) -> Bool
     /// Store a received PDF; returns its stored path. Content-addressed, so the same file is written once.
     func write(_ data: Data, sha256: String) throws -> String
+    /// b13 (P0-4): store a received redacted copy (kept apart from originals: `Files/sync-<sha>.redacted.pdf`).
+    func writeRedacted(_ data: Data, sha256: String) throws -> String
+    /// b13: whether packages carry redacted copies (the app) or the originals (b6–b12 behaviour; core tests only).
+    var redactsOutgoing: Bool { get }
+    /// b13: a redacted copy of the original stored at `storedPath` (cached), or nil when none can be made — the file is
+    /// then withheld from the package rather than sent unredacted.
+    func redactedCopy(storedPath: String, sha256: String) -> Data?
+}
+
+extension SyncFileStore {
+    /// The file at `storedPath` is itself a redacted copy received from another member (it is relayed as it is).
+    public func isRedactedCopy(storedPath: String) -> Bool { storedPath.hasSuffix(DirectoryFileStore.redactedSuffix) }
 }
 
 public struct DirectoryFileStore: SyncFileStore {
     public let root: URL
-    public init(root: URL) { self.root = root }
+    /// b13: makes a redacted copy of an original PDF (the app renders pages and covers identifier lines). nil = send
+    /// originals (core tests written before b13).
+    public let redactor: (@Sendable (Data) -> Data?)?
+    public static let redactedSuffix = ".redacted.pdf"
+    /// Cached redacted copies of this device's originals: Files/RedactedCache/<sha prefix>.pdf.
+    public static let redactedCacheFolder = "Files/RedactedCache"
+
+    public init(root: URL, redactor: (@Sendable (Data) -> Data?)? = nil) { self.root = root; self.redactor = redactor }
+    public var redactsOutgoing: Bool { redactor != nil }
     public func read(storedPath: String) -> Data? { storedPath.isEmpty ? nil : try? Data(contentsOf: root.appendingPathComponent(storedPath)) }
     public func exists(storedPath: String) -> Bool { !storedPath.isEmpty && FileManager.default.fileExists(atPath: root.appendingPathComponent(storedPath).path) }
+
+    public func redactedCopy(storedPath: String, sha256: String) -> Data? {
+        guard let redactor else { return nil }
+        if isRedactedCopy(storedPath: storedPath) { return read(storedPath: storedPath) }
+        let cache = root.appendingPathComponent(Self.redactedCacheFolder).appendingPathComponent("\(sha256.prefix(32)).pdf")
+        if let d = try? Data(contentsOf: cache) { return d }
+        guard let original = read(storedPath: storedPath), let r = redactor(original) else { return nil }
+        try? FileManager.default.createDirectory(at: cache.deletingLastPathComponent(), withIntermediateDirectories: true)
+        Self.writeProtected(r, to: cache)
+        return r
+    }
+
+    public func writeRedacted(_ data: Data, sha256: String) throws -> String {
+        let rel = "Files/sync-\(sha256.prefix(32))" + Self.redactedSuffix
+        let url = root.appendingPathComponent(rel)
+        if !FileManager.default.fileExists(atPath: url.path) {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            Self.writeProtected(data, to: url)
+        }
+        return rel
+    }
+
+    static func writeProtected(_ data: Data, to url: URL) {
+        #if os(iOS)
+        try? data.write(to: url, options: [.atomic, .completeFileProtection])
+        #else
+        try? data.write(to: url, options: .atomic)
+        #endif
+        StorageLocation.protect(url)
+    }
+
     public func write(_ data: Data, sha256: String) throws -> String {
         let rel = "Files/sync-\(sha256.prefix(32)).pdf"
         let url = root.appendingPathComponent(rel)
@@ -366,6 +417,15 @@ public struct SyncPackageOut: Sendable {
     public var records: Int
     public var files: Int
     public var throughSeq: Int
+    /// b13: how many of `files` are redacted copies, and how many PDFs were withheld (no redacted copy possible).
+    public var redactedFiles: Int = 0
+    public var filesWithheld: Int = 0
+}
+
+/// b13: a PDF received in a package, after its checks.
+struct ReceivedFile {
+    var data: Data
+    var redacted: Bool
 }
 
 extension CohortRepository {
@@ -683,6 +743,7 @@ extension CohortRepository {
             var records: [SyncRecord] = []
             var fileList: [SyncFile] = []
             var fileSeen = Set<String>()
+            var withheld = 0
             var through = since
             if role.canWrite {
                 let rows = try SyncStateRow.filter(Column("spaceId") == spaceId && Column("seq") > since).order(Column("seq")).fetchAll(db)
@@ -703,7 +764,12 @@ extension CohortRepository {
                     if st.entity == "document", !st.deleted, !st.fileSHA.isEmpty, st.fileOrigin != "dup", sendFile, !fileSeen.contains(st.fileSHA),
                        let d = try Document.fetchOne(db, key: st.recordId), let data = files.read(storedPath: d.storedPath) {
                         fileSeen.insert(st.fileSHA)
-                        fileList.append(SyncFile(sha256: st.fileSHA, data: data))
+                        if let f = try outgoingFile(sha: st.fileSHA, storedPath: d.storedPath, original: data, files: files, spaceId: spaceId,
+                                                    owner: i.members.first { $0.deviceId == i.genesis.ownerDeviceId }, me: me) {
+                            fileList.append(f)
+                        } else {
+                            withheld += 1
+                        }
                     }
                 }
                 through = max(through, try Int.fetchOne(db, sql: "SELECT MAX(seq) FROM syncState WHERE spaceId = ?", arguments: [spaceId]) ?? 0)
@@ -724,10 +790,33 @@ extension CohortRepository {
                                   lastReceivedAt: peerState?.lastReceivedAt, rosterHash: rh).save(db)
             }
             var s = SyncImportSummary(); s.packageId = header.packageId; s.inserted = records.count; s.files = fileList.count
+            s.redactedFiles = fileList.filter(\.isRedacted).count; s.filesWithheld = withheld
             try log(db, spaceId: spaceId, kind: "export", packageId: header.packageId, peer: peer, summary: s,
-                    note: full ? "full" : "since \(since)")
-            return SyncPackageOut(data: sealed.data, packageId: header.packageId, records: records.count, files: fileList.count, throughSeq: through)
+                    note: (full ? "full" : "since \(since)") + (files.redactsOutgoing ? " · redacted PDFs \(s.redactedFiles), withheld \(withheld)" : ""))
+            return SyncPackageOut(data: sealed.data, packageId: header.packageId, records: records.count, files: fileList.count, throughSeq: through,
+                                  redactedFiles: s.redactedFiles, filesWithheld: withheld)
         }
+    }
+
+    /// b13 (P0-4): what a package carries for one PDF. Members only ever receive a redacted copy (identifier lines covered,
+    /// re-rendered without a text layer); the original stays on the uploading device and is sealed to the space owner (the
+    /// default identity admin, who needs it to link records). A redacted copy received from someone else is relayed as is.
+    /// nil = no redacted copy could be made: the file is withheld rather than sent unredacted.
+    func outgoingFile(sha: String, storedPath: String, original: Data, files: SyncFileStore, spaceId: String, owner: MemberRecord?,
+                      me: DeviceIdentity) throws -> SyncFile? {
+        guard files.redactsOutgoing else { return SyncFile(sha256: sha, data: original) }
+        if files.isRedactedCopy(storedPath: storedPath) {
+            return SyncFile(sha256: sha, data: original, redacted: true, contentSHA256: SyncCrypto.sha256Hex(original))
+        }
+        guard let red = files.redactedCopy(storedPath: storedPath, sha256: sha) else { return nil }
+        var f = SyncFile(sha256: sha, data: red, redacted: true, contentSHA256: SyncCrypto.sha256Hex(red))
+        if let owner, owner.deviceId != me.deviceId, owner.revokedAt == nil, !owner.agreementKey.isEmpty,
+           SyncCrypto.sha256Hex(original) == sha {
+            f.sealedOriginal = try SyncCrypto.wrap(original, toAgreementKey: owner.agreementKey,
+                                                   context: SyncFile.originalContext(spaceId: spaceId, sha256: sha))
+            f.sealedFor = owner.deviceId
+        }
+        return f
     }
 
     /// A peer confirmed it stored a package up to `throughSeq` (nearby exchange).
@@ -808,8 +897,23 @@ extension CohortRepository {
                 summary.rejected = payload.records.count
             } else {
                 try scan(db, space: space, me: me, now: now)
-                let fileData = Dictionary(payload.files.filter { SyncCrypto.sha256Hex($0.data) == $0.sha256 }.map { ($0.sha256, $0.data) },
-                                          uniquingKeysWith: { a, _ in a })
+                // b13: a redacted copy is checked against its own hash; the original sealed to this device (owner) is opened
+                // and checked against the document hash, and then kept instead of the copy.
+                var fileData: [String: ReceivedFile] = [:]
+                for f in payload.files where fileData[f.sha256] == nil {
+                    if f.isRedacted {
+                        if f.sealedFor == me.deviceId, let sealedOriginal = f.sealedOriginal,
+                           let original = try? SyncCrypto.unwrap(sealedOriginal, agreementKey: me.agreementKey,
+                                                                 context: SyncFile.originalContext(spaceId: space.id, sha256: f.sha256)),
+                           SyncCrypto.sha256Hex(original) == f.sha256 {
+                            fileData[f.sha256] = ReceivedFile(data: original, redacted: false); summary.originalsReceived += 1
+                        } else if let c = f.contentSHA256, SyncCrypto.sha256Hex(f.data) == c {
+                            fileData[f.sha256] = ReceivedFile(data: f.data, redacted: true)
+                        }
+                    } else if SyncCrypto.sha256Hex(f.data) == f.sha256 {
+                        fileData[f.sha256] = ReceivedFile(data: f.data, redacted: false)
+                    }
+                }
                 var affectedPatients = Set<String>()
                 let ordered = payload.records.filter { $0.projectId == space.projectId }.sorted { a, b in
                     let oa = syncEntityOrder[a.entity] ?? 99, ob = syncEntityOrder[b.entity] ?? 99
@@ -837,7 +941,7 @@ extension CohortRepository {
     }
 
     private func apply(_ r: SyncRecord, db: Database, space: SyncSpace, from: String, packageId: String, files: SyncFileStore,
-                       fileData: [String: Data], summary: inout SyncImportSummary, affected: inout Set<String>, now: Date) throws {
+                       fileData: [String: ReceivedFile], summary: inout SyncImportSummary, affected: inout Set<String>, now: Date) throws {
         guard let def = syncEntities.first(where: { $0.name == r.entity }) else { summary.rejected += 1; return }
         if !r.deleted, SyncCrypto.sha256Hex(r.payload) != r.hash { summary.rejected += 1; return }
         let st = try SyncStateRow.fetchOne(db, key: ["spaceId": space.id, "entity": r.entity, "key": r.key])
@@ -910,8 +1014,10 @@ extension CohortRepository {
                         // Same PDF already on this device (any document)? Reuse it; else store the received copy.
                         if let other = try Document.filter(Column("sha256") == sha).fetchAll(db).first(where: { files.exists(storedPath: $0.storedPath) }) {
                             obj["storedPath"] = other.storedPath; summary.filesDeduplicated += 1
-                        } else if let data = fileData[sha] {
-                            obj["storedPath"] = try files.write(data, sha256: sha); summary.files += 1
+                        } else if let f = fileData[sha] {
+                            obj["storedPath"] = f.redacted ? try files.writeRedacted(f.data, sha256: sha) : try files.write(f.data, sha256: sha)
+                            summary.files += 1
+                            if f.redacted { summary.redactedFiles += 1 }
                         }
                     }
                     fileSHA = sha

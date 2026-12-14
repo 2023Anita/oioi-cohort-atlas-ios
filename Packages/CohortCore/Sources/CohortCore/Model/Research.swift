@@ -435,6 +435,10 @@ public struct DatasetMetadata: Codable, Sendable, Hashable {
     public var factCounts: [String: Int]
     /// Number of derived values whose rule version is older than the current rule (stale until re-derived).
     public var staleDerivedValues: Int
+    /// b13 (P0-5): values still waiting for review when the release was frozen (nil on releases before b13).
+    public var pendingReviewValues: Int?
+    /// b13 (P0-5): QC issues open when the release was frozen (nil on releases before b13).
+    public var openQCIssues: Int?
 
     public init(appVersion: String, dictionaryVersion: String, schemaVersion: String, rules: [RuleStamp], modelVersions: [String],
                 factCounts: [String: Int], staleDerivedValues: Int = 0) {

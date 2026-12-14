@@ -138,10 +138,6 @@ public final class CohortRepository: Sendable {
         }
     }
 
-    public func deleteProject(id: String) throws {
-        _ = try writer.write { try Project.deleteOne($0, key: id) }
-    }
-
     public func snapshot(projectId: String) throws -> ProjectSnapshot {
         try writer.read { db in
             guard let p = try Project.fetchOne(db, key: projectId) else { throw RepositoryError.projectNotFound }
@@ -788,12 +784,18 @@ public final class CohortRepository: Sendable {
 
     // MARK: versions, recipes, audit
 
-    public func freeze(projectId: String, major: Bool, note: String, actor: String, appVersion: String = "") throws -> DatasetVersion {
+    /// b13 (P0-5): the release records how many values were still waiting for review and how many QC issues were open
+    /// (`openQCIssues` from the app's QC run), and the person confirmed freezing with those numbers on screen.
+    public func freeze(projectId: String, major: Bool, note: String, actor: String, appVersion: String = "",
+                       openQCIssues: Int? = nil) throws -> DatasetVersion {
         let s = try snapshot(projectId: projectId)
         let prev = s.versions.first
+        var meta = metadata(s, appVersion: appVersion)
+        meta.pendingReviewValues = Self.pendingReviewCount(s.values, fieldKeys: Set(s.fields.filter { !$0.isDeprecated }.map(\.key)))
+        meta.openQCIssues = openQCIssues
         let v = Versioning.freeze(projectId: projectId, label: Versioning.nextLabel(after: prev?.label, major: major), previous: prev,
                                   fields: s.fields, patients: s.patients, values: s.values, actor: actor, note: note,
-                                  metadata: metadata(s, appVersion: appVersion))
+                                  metadata: meta)
         try writer.write { db in
             try v.insert(db)
             try AuditEntry(projectId: projectId, actor: actor, action: .freeze, entity: "datasetVersion", entityId: v.id,

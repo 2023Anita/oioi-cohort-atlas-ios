@@ -330,11 +330,13 @@ public final class AppDatabase: Sendable {
         m.registerMigration("v7_sync") { db in try Self.migrateV7(db) }
         // v8 · b7: device binding of spaces (read-only lock, Field ID blocks), saved cohort queries, centre mappings.
         m.registerMigration("v8_b7") { db in try Self.migrateV8(db) }
+        // v9 · b13: deletion tombstones (outside any project: who deleted which project when, counts, archived audit).
+        m.registerMigration("v9_b13") { db in try Self.migrateV9(db) }
         return m
     }
 
     /// Name of the newest migration (recorded in frozen releases).
-    public static let schemaVersion = "v8_b7"
+    public static let schemaVersion = "v9_b13"
 
     static func migrateV6(_ db: Database) throws {
         try db.alter(table: "fieldDefinition") { t in

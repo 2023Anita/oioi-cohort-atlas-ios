@@ -184,6 +184,17 @@ public struct IdentityVault: Codable, Sendable, Hashable {
     /// Documents already looked at (document id → outcome code), so a synced record is read only once.
     public var processed: [String: String]
     public var recoveryCodeCreatedAt: Date?
+    /// b13 (P0-4): document id → the file's original name ("张三_入院记录.pdf"). The research database stores only
+    /// 文档类型_日期_序号; the original name lives here, on identity-admin devices, and nowhere else.
+    public var originalFileNames: [String: String]?
+
+    public mutating func rememberOriginalName(documentId: String, name: String) {
+        var m = originalFileNames ?? [:]
+        m[documentId] = name
+        originalFileNames = m
+    }
+
+    public func originalName(documentId: String) -> String? { originalFileNames?[documentId] }
 
     public init(projectId: String, owner: IdentityAdmin, settings: LinkageSettings = LinkageSettings(), createdAt: Date = Date()) {
         version = Self.currentVersion; self.projectId = projectId; self.createdAt = createdAt; self.settings = settings

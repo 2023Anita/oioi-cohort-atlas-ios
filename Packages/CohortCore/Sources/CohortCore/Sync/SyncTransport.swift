@@ -43,8 +43,33 @@ public struct SyncImportSummary: Codable, Sendable, Hashable {
     public var membersChanged = 0
     public var alreadyImported = false
     public var projectId: String?
+    /// b13 (P0-4): redacted PDF copies sent / received, originals received sealed to this device (owner), PDFs withheld
+    /// because no redacted copy could be made.
+    public var redactedFiles = 0
+    public var originalsReceived = 0
+    public var filesWithheld = 0
     public init() {}
     public var changed: Int { inserted + updated + deleted }
+
+    enum CodingKeys: String, CodingKey {
+        case packageId, authorDeviceId, authorName, inserted, updated, deleted, duplicates, stale, conflicts, rejected, files
+        case filesDeduplicated, duplicateDocuments, membersChanged, alreadyImported, projectId, redactedFiles, originalsReceived, filesWithheld
+    }
+
+    /// Tolerant decoding: sync-log rows written before b13 lack the newer counters.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func i(_ k: CodingKeys) throws -> Int { try c.decodeIfPresent(Int.self, forKey: k) ?? 0 }
+        packageId = try c.decodeIfPresent(String.self, forKey: .packageId) ?? ""
+        authorDeviceId = try c.decodeIfPresent(String.self, forKey: .authorDeviceId) ?? ""
+        authorName = try c.decodeIfPresent(String.self, forKey: .authorName) ?? ""
+        inserted = try i(.inserted); updated = try i(.updated); deleted = try i(.deleted); duplicates = try i(.duplicates)
+        stale = try i(.stale); conflicts = try i(.conflicts); rejected = try i(.rejected); files = try i(.files)
+        filesDeduplicated = try i(.filesDeduplicated); duplicateDocuments = try i(.duplicateDocuments); membersChanged = try i(.membersChanged)
+        alreadyImported = try c.decodeIfPresent(Bool.self, forKey: .alreadyImported) ?? false
+        projectId = try c.decodeIfPresent(String.self, forKey: .projectId)
+        redactedFiles = try i(.redactedFiles); originalsReceived = try i(.originalsReceived); filesWithheld = try i(.filesWithheld)
+    }
 }
 
 public struct HandshakeContext: Sendable {

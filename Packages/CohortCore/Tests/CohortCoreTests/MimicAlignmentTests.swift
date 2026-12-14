@@ -442,7 +442,7 @@ final class MimicAlignmentTests: XCTestCase {
         let times = CSV.parse(String(decoding: try XCTUnwrap(long.first { $0.name == "value_times.csv" }).data, as: UTF8.self)
             .replacingOccurrences(of: "\u{FEFF}", with: ""))
         XCTAssertEqual(times[0], ["study_code", "field_key", "instance", "array_index", "origin", "fact_time", "time_basis", "time_precision",
-                                  "rule_key", "rule_version", "source_fact_id"])
+                                  "rule_key", "rule_version", "source_fact_id", "review_status"])
 
         // Admission rows: disposition, death and follow-up columns.
         let enc = StayExport.table(fields: [], patients: demo.patients, values: demo.values, shape: .widePerEncounter, missingStyle: .code,

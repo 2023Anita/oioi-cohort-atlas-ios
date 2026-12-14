@@ -46,6 +46,7 @@ public struct ExportRecipe: Codable, Sendable, Hashable, Identifiable {
     public var formats: [ExportFormat]
     public var missingStyle: MissingStyle
     /// Include only values that were reviewed (accepted / edited / imported / derived from reviewed facts).
+    /// b13 (P0-5): on by default — values waiting for review stay out unless the person turns this off.
     public var reviewedOnly: Bool
     /// Add a second header row with the field labels (CSV / XLSX only; never for REDCap).
     public var labelRow: Bool
@@ -55,7 +56,7 @@ public struct ExportRecipe: Codable, Sendable, Hashable, Identifiable {
     public var predictionCutoff: PredictionCutoff?
 
     public init(id: String = NewID.make(), projectId: String, name: String, fields: [RecipeField], shape: ExportShape = .widePerPatient,
-                formats: [ExportFormat] = [.csv], missingStyle: MissingStyle = .code, reviewedOnly: Bool = false,
+                formats: [ExportFormat] = [.csv], missingStyle: MissingStyle = .code, reviewedOnly: Bool = true,
                 labelRow: Bool = false, createdAt: Date = Date(), predictionCutoff: PredictionCutoff? = nil) {
         self.id = id; self.projectId = projectId; self.name = name; self.fields = fields; self.shape = shape
         self.formats = formats; self.missingStyle = missingStyle; self.reviewedOnly = reviewedOnly; self.labelRow = labelRow
@@ -101,12 +102,14 @@ public struct ExportInput: Sendable {
     public var context: DerivationContext?
     /// Project derivation rules; recipe time rules override them per field.
     public var rules: [DerivationRule]
+    /// b13 (P0-5): QC issues open at export time (the app's QC run), written into README and export_summary.json.
+    public var openQCIssues: Int?
     public init(project: Project, fields: [FieldDefinition], patients: [Patient], values: [FieldValue],
                 version: DatasetVersion?, generatedAt: Date = Date(), appVersion: String = "",
-                context: DerivationContext? = nil, rules: [DerivationRule] = []) {
+                context: DerivationContext? = nil, rules: [DerivationRule] = [], openQCIssues: Int? = nil) {
         self.project = project; self.fields = fields; self.patients = patients; self.values = values
         self.version = version; self.generatedAt = generatedAt; self.appVersion = appVersion
-        self.context = context; self.rules = rules
+        self.context = context; self.rules = rules; self.openQCIssues = openQCIssues
     }
 }
 
@@ -116,6 +119,8 @@ public enum Exporter {
     public static func bundle(_ recipe: ExportRecipe, _ input: ExportInput) -> [ExportFile] {
         let fields = recipe.fields.compactMap { rf in input.fields.first { $0.key == rf.fieldKey } }
         var values = input.values.filter { v in fields.contains { $0.key == v.fieldKey } }
+        let review = ExportReviewSummary(recipe: recipe, selectedValues: values, openQCIssues: input.openQCIssues,
+                                         frozen: input.version?.metadata)
         if recipe.reviewedOnly { values = values.filter { $0.reviewStatus == .accepted || $0.reviewStatus == .edited } }
         let versionId = input.version?.versionId ?? "draft-" + String(Versioning.contentHash(patients: input.patients, values: values).prefix(8))
         let base = safeFileName(input.project.name.isEmpty ? "cohort" : input.project.name) + "_" + versionId
@@ -157,7 +162,8 @@ public enum Exporter {
                                                                             + missingTable(fields: fields, patients: input.patients, values: values).rows, bom: true)))
         files.append(ExportFile(name: "read_data.R", text: Scripts.r(dataFile: base + ".csv", shape: recipe.shape, fields: fields, missingStyle: recipe.missingStyle, labelRow: recipe.labelRow)))
         files.append(ExportFile(name: "read_data.py", text: Scripts.python(dataFile: base + ".csv", shape: recipe.shape, fields: fields, missingStyle: recipe.missingStyle, labelRow: recipe.labelRow)))
-        files.append(ExportFile(name: "README.md", text: readme(recipe, input, versionId: versionId, fileBase: base)))
+        files.append(ExportFile(name: "README.md", text: readme(recipe, input, versionId: versionId, fileBase: base, review: review)))
+        files.append(ExportFile(name: "export_summary.json", data: review.json(versionId: versionId, generatedAt: input.generatedAt)))
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
         enc.dateEncodingStrategy = .iso8601
@@ -224,11 +230,11 @@ public enum Exporter {
             guard let c = code[v.patientId] else { return nil }
             var row = [c, v.fieldKey, String(v.instance), String(v.arrayIndex), v.origin.rawValue, timeText(v)]
             row += [v.timeBasis?.rawValue ?? "", v.timePrecision?.rawValue ?? "", v.derivedByRuleKey ?? ""]
-            row += [v.derivedByRuleVersion.map(String.init) ?? "", v.sourceFactId ?? ""]
+            row += [v.derivedByRuleVersion.map(String.init) ?? "", v.sourceFactId ?? "", v.reviewStatus.rawValue]
             return row
         }.sorted { $0.lexicographicallyPrecedes($1) }
         return Table(name: "value_times", header: ["study_code", "field_key", "instance", "array_index", "origin", "fact_time", "time_basis",
-                                                   "time_precision", "rule_key", "rule_version", "source_fact_id"], rows: rows)
+                                                   "time_precision", "rule_key", "rule_version", "source_fact_id", "review_status"], rows: rows)
     }
 
     public static func dataTable(fields: [FieldDefinition], patients: [Patient], values: [FieldValue], shape: ExportShape,
@@ -343,7 +349,8 @@ public enum Exporter {
         return Table(name: "missing", header: rows[0], rows: Array(rows.dropFirst()))
     }
 
-    static func readme(_ recipe: ExportRecipe, _ input: ExportInput, versionId: String, fileBase: String) -> String {
+    static func readme(_ recipe: ExportRecipe, _ input: ExportInput, versionId: String, fileBase: String,
+                       review: ExportReviewSummary? = nil) -> String {
         let shape: String = switch recipe.shape {
         case .widePerPatient: "wide, one row per patient"
         case .widePerInstance: "wide, one row per patient × instance"
@@ -380,12 +387,14 @@ public enum Exporter {
         - Generated: \(DayMath.iso(input.generatedAt)) UTC · OiOi Cohort Atlas \(input.appVersion)
         - Recipe: \(recipe.name) · \(shape) · \(recipe.fields.count) fields · \(input.patients.count) patients
         - Ethics approval (as entered by the project owner): \(input.project.ethicsApprovalRef.isEmpty ? "not entered" : input.project.ethicsApprovalRef)
+        \(review?.readmeLines ?? "")
 
         ## Files
 
         - `\(fileBase).csv` / `.xlsx` — data (UTF-8 with BOM)
         - `codebook.csv`, `codebook.md` — field definitions, units and coding tables; `codebook_columns.csv` — every other column
-        - `value_times.csv` — per value: fact time, which time it is (sample / report / …), its precision, rule key and version
+        - `value_times.csv` — per value: fact time, which time it is (sample / report / …), its precision, rule key and version, review status
+        - `export_summary.json` — review state of this export (reviewed-only, values waiting for review, open QC issues)
         - `missing_report.csv` — per-field missing rates and missing-code counts
         - `read_data.R`, `read_data.py` — readers that apply missing codes and value labels
         - `recipe.json` — the export recipe (import it in the app to reproduce this file)
@@ -479,5 +488,57 @@ public enum TemplateRefill {
             }
         }
         return out
+    }
+}
+
+// MARK: - b13 (P0-5) review state of an export
+
+/// How reviewed an export is: values in the chosen fields still waiting for review (left out when reviewed-only), open QC
+/// issues, and — for an export of a frozen release — the counts recorded when it was frozen.
+public struct ExportReviewSummary: Sendable, Hashable {
+    public var reviewedOnly: Bool
+    /// Values (present or coded) in the chosen fields with review status pending.
+    public var pendingInSelection: Int
+    public var openQCIssues: Int?
+    public var frozenPending: Int?
+    public var frozenOpenQC: Int?
+    public var isFrozenRelease: Bool
+
+    public init(recipe: ExportRecipe, selectedValues: [FieldValue], openQCIssues: Int?, frozen: DatasetMetadata?) {
+        reviewedOnly = recipe.reviewedOnly
+        pendingInSelection = selectedValues.filter { $0.reviewStatus == .pending && ($0.isPresent || $0.missing != nil) }.count
+        self.openQCIssues = openQCIssues
+        isFrozenRelease = frozen != nil
+        frozenPending = frozen?.pendingReviewValues
+        frozenOpenQC = frozen?.openQCIssues
+    }
+
+    var readmeLines: String {
+        var out: [String] = []
+        if isFrozenRelease {
+            out.append("- Review state: values come from the frozen release" + (frozenPending.map { p in
+                p > 0 ? "; ⚠︎ \(p) of them were still waiting for review when it was frozen" : "; every value was reviewed when it was frozen"
+            } ?? " (frozen before review counts were recorded)") + (frozenOpenQC.map { "; \($0) QC issues were open at freeze" } ?? "") + ".")
+        } else if reviewedOnly {
+            out.append("- Review state: reviewed values only (accepted or edited by a person; imported and hand-entered values count as reviewed)."
+                       + (pendingInSelection > 0 ? " \(pendingInSelection) values waiting for review were left out." : " No value was waiting for review."))
+        } else {
+            out.append(pendingInSelection > 0
+                ? "- Review state: ⚠︎ includes \(pendingInSelection) values NOT yet reviewed by a person (review_status = pending in value_times.csv and the long table). Do not describe this dataset as fully reviewed."
+                : "- Review state: every exported value was reviewed.")
+        }
+        if let q = openQCIssues { out.append("- Open QC issues at export: \(q)" + (q > 0 ? " (see the app's QC page)." : ".")) }
+        return out.joined(separator: "\n")
+    }
+
+    func json(versionId: String, generatedAt: Date) -> Data {
+        var o: [String: Any] = ["dataset_version": versionId, "generated_utc": DayMath.iso(generatedAt), "reviewed_only": reviewedOnly,
+                                "pending_review_in_selection": pendingInSelection,
+                                "pending_review_exported": (reviewedOnly || isFrozenRelease) ? 0 : pendingInSelection,
+                                "frozen_release": isFrozenRelease]
+        if let q = openQCIssues { o["open_qc_issues"] = q }
+        if let p = frozenPending { o["frozen_pending_review_values"] = p }
+        if let q = frozenOpenQC { o["frozen_open_qc_issues"] = q }
+        return (try? JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys])) ?? Data("{}".utf8)
     }
 }

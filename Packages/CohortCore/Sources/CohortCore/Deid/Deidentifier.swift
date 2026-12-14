@@ -66,22 +66,72 @@ public enum Deidentifier {
 
     public static let redaction = "[已去标识]"
 
+    enum ScrubLabelKind { case name, number, address }
+
+    /// Labels whose value is removed (longer labels first, so "患者姓名" wins over "姓名").
+    static let scrubLabels: [(String, ScrubLabelKind)] = {
+        let names = ["病人姓名", "患者姓名", "姓名", "名字", "Name", "Patient"]
+        let numbers = ["住院号", "住院號", "病案号", "病历号", "病歷號", "门诊号", "門診號", "床号", "床號", "公民身份号码", "身份证号码",
+                       "身份证号", "身份證號", "身份证", "证件号码", "證件號碼", "出生日期", "患者ID", "登记号", "联系电话", "电话", "電話",
+                       "手机", "手機", "MRN", "ID No"]
+        let addresses = ["地址", "住址"]
+        return names.map { ($0, ScrubLabelKind.name) } + numbers.map { ($0, .number) } + addresses.map { ($0, .address) }
+    }()
+
+    /// Words that begin the next label on the same line: a name never runs into them, and a label followed by one
+    /// of them (a table header such as "姓名 性别 年龄") is not a value.
+    static let stopLabels: String = {
+        let sp = #"[ \x{3000}]*"#
+        let spaced = ["性别", "性別", "年龄", "年齡", "姓名"].map { $0.map(String.init).joined(separator: sp) }
+        let plain = ["科室", "科别", "科別", "病床", "职务", "住址", "地址", "电话", "電話", "手机", "手機", "联系", "聯繫", "主诉", "主訴",
+                     "诊断", "診斷", "床号", "床號", "住院", "病案", "门诊", "門診", "身份", "出生", "民族", "婚姻", "职业", "職業", "籍贯",
+                     "入院", "出院", "病区", "病區", "标本", "標本", "日期", "编号", "編號", "样本", "樣本", "送检", "送檢", "检验", "檢驗",
+                     "医生", "醫生", "签名", "簽名", "年", "岁", "歲"]
+        return (spaced + plain).joined(separator: "|")
+    }()
+
+    /// A personal name: up to 10 Han characters with single spaces or a middle dot between them ("张 三",
+    /// "阿卜杜·热合曼"), never running into the next label.
+    static let hanName: String = #"\p{Han}(?:(?:[ \x{3000}]|[·•．])?(?!"# + stopLabels + #")\p{Han}){0,9}"#
+
+    /// A label as a pattern: Chinese labels tolerate spaces between their characters ("姓 名"); others are literal.
+    static func labelPattern(_ l: String) -> String {
+        guard l.unicodeScalars.contains(where: { !$0.isASCII }) else { return NSRegularExpression.escapedPattern(for: l) }
+        return l.map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: #"[ \x{3000}]*"#)
+    }
+
     /// Scrub identifiers from free text. Returns the text and how many replacements were made.
+    ///  b13 (P0-4): labels may be written with spaces between their characters ("姓 名：张三"), may stand without a
+    ///  colon in table layouts ("姓名 张三", "住院号 | 123456"), and a name may contain spaces or a middle dot
+    ///  ("张 三"). A label followed by another label ("姓名 性别 年龄", a table header) is left alone.
     public static func scrub(_ text: String) -> (text: String, replacements: Int) {
         var out = text
         var n = 0
-        // 1) Labelled values: "姓名：张三" / "住院号: 123456" (value up to the next whitespace run).
-        let labels = ["姓名", "病人姓名", "患者姓名", "名字", "住院号", "住院號", "病案号", "病历号", "病歷號", "门诊号", "門診號",
-                      "床号", "床號", "公民身份号码", "身份证号码", "身份证号", "身份證號", "身份证", "证件号码", "證件號碼", "出生日期", "患者ID", "登记号", "电话", "電話", "手机", "手機", "联系电话", "地址", "住址",
-                      "Name", "MRN", "Patient", "ID No"]
-        for l in labels {
-            let pattern = NSRegularExpression.escapedPattern(for: l) + #"\s*[:：]\s*[^\s:：]+"#
-            guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { continue }
+        func replace(_ pattern: String, template: String) {
+            guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return }
             let ns = out as NSString
             let matches = re.matches(in: out, range: NSRange(location: 0, length: ns.length))
+            guard !matches.isEmpty else { return }
             n += matches.count
-            out = re.stringByReplacingMatches(in: out, range: NSRange(location: 0, length: ns.length),
-                                              withTemplate: NSRegularExpression.escapedTemplate(for: l) + "：" + redaction)
+            out = re.stringByReplacingMatches(in: out, range: NSRange(location: 0, length: ns.length), withTemplate: template)
+        }
+        // 1) Labelled values.
+        for (l, kind) in scrubLabels {
+            let lp = labelPattern(l)
+            let template = NSRegularExpression.escapedTemplate(for: l) + "：" + redaction
+            // With a colon: a (possibly spaced) Han name for name labels, else the next token.
+            let colonValue = kind == .name ? "(?:" + hanName + #"|[^\s:：]+)"# : #"[^\s:：]+"#
+            replace(lp + #"\s*[:：]\s*"# + colonValue, template: template)
+            // Without a colon (table layout): Chinese labels only, at the start of the text or after a separator,
+            // and only when a value follows (not another label, not a word).
+            guard l.unicodeScalars.contains(where: { !$0.isASCII }) else { continue }
+            let bareValue: String
+            switch kind {
+            case .name: bareValue = "(?!" + stopLabels + ")" + hanName
+            case .number: bareValue = #"(?=[0-9A-Za-z\-/.年月日]*\d)[0-9A-Za-z][0-9A-Za-z\-/.年月日]*"#
+            case .address: bareValue = "(?!" + stopLabels + #")\p{Han}[^\s|｜]*"#
+            }
+            replace(#"(?:^|(?<=[\s|｜]))"# + lp + #"[ \t\x{3000}]*(?:[|｜][ \t\x{3000}]*|[ \t\x{3000}])"# + bareValue, template: template)
         }
         // 1b) b12: a name written with a space ("姓名：[已去标识] 沐辰" from "姓名：王 沐辰") — Han characters right after a
         //     redacted name, up to the next label.

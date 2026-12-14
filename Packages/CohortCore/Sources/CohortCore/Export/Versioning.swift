@@ -92,6 +92,11 @@ public enum Versioning {
         if !m.modelVersions.isEmpty { md += "- Extraction engines: " + m.modelVersions.joined(separator: ", ") + "\n" }
         md += "- Fact rows: " + m.factCounts.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ") + "\n"
         if m.staleDerivedValues > 0 { md += "- ⚠︎ \(m.staleDerivedValues) derived values were made by an older rule version.\n" }
+        if let p = m.pendingReviewValues {
+            md += p > 0 ? "- ⚠︎ \(p) values were still waiting for review (not checked by a person) when this release was frozen.\n"
+                        : "- Every value was reviewed when this release was frozen.\n"
+        }
+        if let q = m.openQCIssues { md += "- Open QC issues at freeze: \(q)\n" }
         return md
     }
 
