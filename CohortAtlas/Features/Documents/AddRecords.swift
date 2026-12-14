@@ -409,6 +409,9 @@ struct InboxSheet: View {
                             }
                         }
                         .tag(d.id)
+                        // iPad paints a selected edit-mode row in the dark accent, which hid the kind / pages line and
+                        // the 建议 line (run 49197561314 screenshots). Own row background: soft accent when selected.
+                        .listRowBackground(selected.contains(d.id) ? Theme.accentSoft : Theme.surface)
                     }
                 } footer: {
                     Text(L("inbox.footer")).font(Theme.caption)
