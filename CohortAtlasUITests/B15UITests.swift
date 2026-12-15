@@ -30,7 +30,9 @@ final class B15UITests: XCTestCase {
     @MainActor private func hittable(_ app: XCUIApplication, _ id: String, timeout: TimeInterval = 8) -> XCUIElement? {
         let deadline = Date().addingTimeInterval(timeout)
         repeat {
-            for e in app.descendants(matching: .any).matching(identifier: id).allElementsBoundByIndex where e.exists && e.isHittable { return e }
+            // Buttons only (all three callers look for one): a query over every descendant made the runner snapshot
+            // the whole tree and time out with "main thread busy for 30 s" on the Intel iPhone simulator (CI 49447051793).
+            for e in app.buttons.matching(identifier: id).allElementsBoundByIndex where e.exists && e.isHittable { return e }
             Thread.sleep(forTimeInterval: 0.3)
         } while Date() < deadline
         return nil
@@ -113,8 +115,8 @@ final class B15UITests: XCTestCase {
         XCTAssertTrue(byId(app, "fix.evidence.highlight").exists, "original text with the LDH line highlighted")
         add(screenshot(app, "b15_card_light_\(device)"))
         field.tap()
-        field.typeText("486")
-        if let save = hittable(app, "fix.save", timeout: 3) { save.tap() } else { field.typeText("\n") }
+        // Return saves (onSubmit = 保存并下一条) — no query for the button while the keyboard is up.
+        field.typeText("486\n")
 
         // 已保存 · 撤销, then the value goes back.
         guard let undo = hittable(app, "undo.button") else { return XCTFail("已保存 · 撤销 bar after the save") }
