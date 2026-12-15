@@ -48,7 +48,9 @@ struct InboxView: View {
                     .padding(.vertical, 8)
                     .padding(.horizontal, Theme.gutter)
                     .frame(maxWidth: .infinity)
-                    .background(Theme.canvas)
+                    // The band also reaches up under the navigation bar, so rows scrolled past the segments do not
+                    // show through the bar's edge blur.
+                    .background(alignment: .bottom) { Theme.canvas.frame(height: 400).allowsHitTesting(false) }
                     .padding(.horizontal, -Theme.gutter)
               }
             }

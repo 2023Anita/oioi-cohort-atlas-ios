@@ -130,7 +130,7 @@ struct RootView: View {
             // on the 分析 tab and its label showed in screenshots). Not in the status bar: the system takes taps there.
             if (AppModel.isUITest || StoryMode.isOn) && hSize != .regular {
                 Button { model.section = nil; detail = nil } label: {
-                    Color.primary.opacity(0.02).frame(width: 28, height: 28)
+                    Color.black.opacity(0.001).frame(width: 28, height: 28)   // invisible, still hit-testable
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("UI test: sidebar")
