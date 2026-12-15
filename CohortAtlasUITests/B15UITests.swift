@@ -51,6 +51,22 @@ final class B15UITests: XCTestCase {
         XCTAssertTrue(byId(app, "fix.patient").label.contains("DEMO-007"))
     }
 
+    /// After 撤销 on the last item of a group: back to the top of 缺失, the group is there again (it may still be
+    /// expanded from before, so tap it only when the chip is not showing), then the chip opens the card.
+    @MainActor private func reopenLDHCard(_ app: XCUIApplication) {
+        for _ in 0..<4 { app.swipeDown(velocity: .fast) }
+        Thread.sleep(forTimeInterval: 0.5)
+        let chip = byId(app, "inbox.chip.DEMO-007")
+        if !(chip.exists && chip.isHittable) {
+            let group = byId(app, "inbox.group.pf_ldh")
+            XCTAssertTrue(scrollUntil(app, group, swipes: 12), "胸水 LDH back under 缺失 after 撤销")
+            if !chip.waitForExistence(timeout: 2) { group.tap() }
+            XCTAssertTrue(scrollUntil(app, chip, swipes: 4), "DEMO-007 lacks 胸水 LDH again after 撤销")
+        }
+        chip.tap()
+        XCTAssertTrue(byId(app, "fix.position").waitForExistence(timeout: 10), "修正卡 reopened")
+    }
+
     @MainActor
     func testTodayAndInboxShowOneNumber() {
         let app = start("today")
@@ -104,7 +120,9 @@ final class B15UITests: XCTestCase {
         guard let undo = hittable(app, "undo.button") else { return XCTFail("已保存 · 撤销 bar after the save") }
         add(screenshot(app, "b15_card_saved_light_\(device)"))
         undo.tap()
-        XCTAssertTrue(byId(app, "fix.patient").waitForExistence(timeout: 5))
+        // The 胸水 LDH group holds one patient (第 1 / 1 条), so the card closed after the save (nothing left to
+        // fix there). 撤销 puts the gap back: DEMO-007 is in the queue again and its card opens empty (CI 49432179694).
+        if !byId(app, "fix.patient").waitForExistence(timeout: 3) { reopenLDHCard(app) }
         let back = NSPredicate(format: "label CONTAINS %@", "DEMO-007")
         expectation(for: back, evaluatedWith: byId(app, "fix.patient"))
         waitForExpectations(timeout: 8)
