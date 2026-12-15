@@ -161,7 +161,7 @@ PRIVACY: Data Not Collected. Privacy policy: https://2023anita.github.io/oioi-co
 Contact: Lixin Yin, MD (anesthesiologist, developer), ylx3020129@gmail.com, +86 17766380822."""
 
 META = {
- "version": "1.0.0", "build": "10", "copyright": "2026 Lixin Yin", "releaseType": "AFTER_APPROVAL",
+ "version": "1.0.0", "build": "12", "copyright": "2026 Lixin Yin", "releaseType": "AFTER_APPROVAL",
  "primaryCategory": "PRODUCTIVITY", "secondaryCategory": "MEDICAL",
  "privacyPolicyUrl": "https://2023anita.github.io/oioi-cohort-atlas-ios/privacy.html",
  "supportUrl": "https://2023anita.github.io/oioi-cohort-atlas-ios/support.html",
