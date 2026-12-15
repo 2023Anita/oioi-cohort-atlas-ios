@@ -363,7 +363,7 @@ struct Sidebar: View {
                     // b15: 今天 and 待处理 first, then 概览 (WorkflowLayout.top).
                     ForEach(WorkflowLayout.top.compactMap(ProjectSection.init(rawValue:))) { s in sectionLink(s) }
                 } header: {
-                    Overline(text: model.project?.name ?? "")
+                    Overline(text: model.project?.name ?? "", uppercase: false)
                 }
                 ForEach(WorkflowGroup.allCases) { g in
                     Section {

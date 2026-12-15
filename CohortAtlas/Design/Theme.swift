@@ -130,6 +130,14 @@ extension View {
         }
     }
 
+    /// b15 polish: on iOS 26 a hard top scroll edge (opaque, no soft blur) so scrolled text does not ghost under the bar.
+    @ViewBuilder func hardTopScrollEdge() -> some View {
+        if #available(iOS 26.0, *) {
+            self.scrollEdgeEffectStyle(.hard, for: .top)
+        } else {
+            self
+        }
+    }
 
     /// Card: opaque surface, hairline border, no shadow.
     func card(padding: CGFloat = 16) -> some View {

@@ -52,8 +52,10 @@ extension ButtonStyle where Self == QuietButtonStyle {
 /// Small uppercase-ish section label.
 struct Overline: View {
     let text: String
+    /// b15 polish: false for user content (a project name read 演示 · 胸腔积液 WANG 评分 in the sidebar).
+    var uppercase: Bool = true
     var body: some View {
-        Text(text).font(Theme.overline).foregroundStyle(Theme.textTertiary).textCase(.uppercase).tracking(0.6)
+        Text(text).font(Theme.overline).foregroundStyle(Theme.textTertiary).textCase(uppercase ? .uppercase : nil).tracking(0.6)
     }
 }
 

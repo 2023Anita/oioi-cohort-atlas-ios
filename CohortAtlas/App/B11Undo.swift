@@ -12,6 +12,9 @@ struct UndoOffer: Identifiable {
     let id = UUID()
     let message: String
     let window: UndoWindow
+    /// b15 polish: the 修正卡's short (~5 s) bar shows only 已保存 · 撤销 — a seconds count read wrong in UI-test
+    /// screenshots (the tests lengthen the window to 45 s) and is noise for a 5-second window.
+    var showsCountdown: Bool = true
     /// Puts things back (review: restore the row; delete: cancel and un-hide).
     let undo: @MainActor () -> Void
     /// Runs when the window closes without an undo (delete: carry it out). nil for review decisions.
@@ -43,7 +46,8 @@ extension AppModel {
     func offerUndo(_ message: String, seconds: TimeInterval? = nil, undo: @escaping @MainActor () -> Void,
                    commit: (@MainActor () -> Void)? = nil) {
         finishUndoWindow()
-        undoOffer = UndoOffer(message: message, window: UndoWindow(duration: AppModel.undoSeconds(default: seconds)), undo: undo, commit: commit)
+        undoOffer = UndoOffer(message: message, window: UndoWindow(duration: AppModel.undoSeconds(default: seconds)),
+                              showsCountdown: seconds == nil, undo: undo, commit: commit)
     }
 
     /// 10 seconds. UI tests only (-CA_UITEST plus -CA_UNDO_SECONDS n) may lengthen it: on the CI iPad simulator the
@@ -141,9 +145,11 @@ struct UndoBar: View {
                     Text(o.message).font(Theme.body).foregroundStyle(Theme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
-                    Text(LF("undo.secondsLeft", o.window.secondsLeft(at: ctx.date)))
-                        .font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary)
-                        .accessibilityIdentifier("undo.countdown")
+                    if o.showsCountdown {
+                        Text(LF("undo.secondsLeft", o.window.secondsLeft(at: ctx.date)))
+                            .font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary)
+                            .accessibilityIdentifier("undo.countdown")
+                    }
                     Button(L("undo.action")) { withAnimation { model.performUndo() } }
                         .font(Theme.body.weight(.semibold))
                         .accessibilityIdentifier("undo.button")

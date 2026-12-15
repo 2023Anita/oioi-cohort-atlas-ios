@@ -68,22 +68,25 @@ struct AppTabBar: View {
                     VStack(spacing: 2) {
                         Image(systemName: t.symbol).font(.system(size: 20, weight: on ? .semibold : .regular))
                             .frame(height: 24)
+                            // b15 polish: the badge sits on the icon's top-right corner instead of covering the tray.
+                            .overlay(alignment: .topLeading) {
+                                if t == .inbox && total > 0 {
+                                    Text(total > 999 ? "999+" : "\(total)")
+                                        .font(.system(size: 11, weight: .bold)).monospacedDigit()
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 5).frame(minWidth: 19, minHeight: 19)
+                                        .background(Theme.badge, in: Capsule())
+                                        .fixedSize()
+                                        .alignmentGuide(.leading) { _ in -15 }
+                                        .alignmentGuide(.top) { d in d.height * 0.6 }
+                                        .accessibilityIdentifier("tab.inbox.badge")
+                                }
+                            }
                         Text(t.title).font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .foregroundStyle(on ? Theme.accent : Theme.textPrimary)
                     .frame(maxWidth: .infinity, minHeight: 52)
                     .background(on ? Theme.accentSoft : Color.clear, in: Capsule())
-                    .overlay(alignment: .top) {
-                        if t == .inbox && total > 0 {
-                            Text(total > 999 ? "999+" : "\(total)")
-                                .font(.system(size: 11, weight: .bold)).monospacedDigit()
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 5).frame(minWidth: 19, minHeight: 19)
-                                .background(Theme.badge, in: Capsule())
-                                .offset(x: 16, y: 1)
-                                .accessibilityIdentifier("tab.inbox.badge")
-                        }
-                    }
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)

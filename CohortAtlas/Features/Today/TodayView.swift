@@ -260,6 +260,8 @@ struct TodayView: View {
         Button(action: action) {
             VStack(spacing: 6) {
                 Image(systemName: symbol).font(.system(size: 20, weight: .regular)).foregroundStyle(Theme.accent)
+                    // b15 polish: one icon box for all four, so the labels sit on one line (symbols differ in height).
+                    .frame(height: 26)
                 Text(title).font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.textPrimary)
                     .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
             }

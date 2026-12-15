@@ -62,6 +62,11 @@ struct InboxView: View {
         .scrollContentBackground(.hidden)
         .background(Theme.canvas.ignoresSafeArea())
         .navigationTitle(L("section.inbox"))
+        // b15 polish: an opaque canvas bar — scrolled rows (缺失 · 按变量 N) ghosted through the bar's glass edge blur
+        // behind the inline title, and showed above the 修正卡 sheet in the status bar.
+        .toolbarBackground(Theme.canvas, for: .navigationBar)
+        .toolbarBackgroundVisibility(.visible, for: .navigationBar)
+        .hardTopScrollEdge()
         .sheet(item: $card) { r in
             FixCardView(request: r)
                 .onAppear { model.inboxCardShown = true }
