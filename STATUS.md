@@ -1,4 +1,12 @@
-# STATUS — OiOi Cohort Atlas v1 (P0 + P1 + P2 + P3) · 2026-12-14
+# STATUS — OiOi Cohort Atlas v1 (P0 + P1 + P2 + P3) · 2026-12-15
+
+**TestFlight 1.0.0 (11) = build 10 + Settings privacy/support links on GitHub Pages** (branch b14-links, fast-forwarded
+into main d32b0af, tag ios-v1.0.0-b11). Internal TestFlight only; App Review submission is paused until the user finishes testing.
+Links: https://2023anita.github.io/oioi-cohort-atlas-ios/privacy.html and /support.html. P1UITests on iPad now skips
+only the 变量目录操作 menu block (intermittent menu idle timeout on CI; the same steps run on iPhone).
+
+**TestFlight 1.0.0 (10) = b12 identity linkage + b13 P0 + 好奇星 icon** (main ccbf913, tag ios-v1.0.0-b10, main CI
+49361467790 green on attempt 2). Internal TestFlight only.
 
 **TestFlight 1.0.0 (9) = b9 + b10 + b11 + iPad portrait fixes** (branch b11-flow merged into main, tag
 ios-v1.0.0-b9). Internal TestFlight only; no App Review, no external testing, no release. See "b9 / b10 / b11 on
