@@ -30,7 +30,13 @@ struct QCView: View {
                 if !group.isEmpty {
                     Section(LF("qc.kind.\(kind.rawValue)", group.count)) {
                         ForEach(group.prefix(300)) { issue in
-                            Button { detail = .patient(issue.patientId) } label: { row(issue) }.buttonStyle(.plain)
+                            Button {
+                                // b15: the patient page scrolls to the variable and offers 回到队列.
+                                let i = issues.firstIndex(of: issue) ?? 0
+                                model.patientFocus = PatientFocus.inList(patientId: issue.patientId, fieldKey: issue.fieldKey, origin: .qc,
+                                                                         index: i, count: issues.count)
+                                detail = .patient(issue.patientId)
+                            } label: { row(issue) }.buttonStyle(.plain)
                         }
                     }
                 }

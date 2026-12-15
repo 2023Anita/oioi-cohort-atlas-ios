@@ -7,6 +7,34 @@ main" and the b11, b10, b9 sections below.
 **b8 = polish + extractor generalisation + guide video (branch polish-b8).** See "b8" below. Internal TestFlight only;
 no App Review, no external testing, no release.
 
+## b15 — v5 step 1 (2026-12-15, branch b15-v5s1 from main d32b0af — not merged, not tagged, no TestFlight)
+
+Approved prototype: project work/v5-proto (user 2026-12-15 08:02). Synthetic data only.
+- **Look** (`Design/Theme.swift`, AccentColor): warm grey #F3F1EE / graphite #121315 canvas, opaque cards, deep teal
+  #1F6F8B (text #6CC0DB in dark; filled buttons keep #1F6F8B under white), red / amber / green / purple (AI suggestion)
+  for state only, tabular figures; WCAG AA checked for every text colour on canvas / card / well in both modes. Glass only on
+  the tab bar, banners, floating buttons and sheets (`glassEffect` on iOS 26, `.ultraThinMaterial` on iOS 18–25).
+- **今天** (`Features/Today`): one 待处理 total + 待核对 / 缺失 / 冲突, 先处理, completeness ring, 继续上次 (last patient +
+  variable, this device), 项目动态 from the department space's sync log (hidden without a space), four shortcuts
+  (导入文档 · 扫描病历 · 队列检索 · 导出). The app opens on 今天 (UI tests keep 概览 unless -CA_SECTION).
+- **Navigation**: iPhone bottom tabs 今天 · 待处理 · 患者 · 收集 (→ 文档) · 分析 (→ 队列检索) over the existing split view;
+  every section stays in the full list (今天's project menu → 全部功能, or back). iPad: 今天 and 待处理 at the top of the
+  sidebar. The badge is the 待处理 total; the separate review / QC sidebar counts were removed.
+- **待处理** (`Features/Inbox`, `CohortCore/Quality/WorkQueue.swift`): review queue + missing dashboard + QC in one list,
+  one number. QC's unreviewedLowConfidence is never counted again; a finding about a waiting item folds into it; gaps
+  are per patient × non-optional variable (coded ND/NR/NA/UV are answers), grouped by variable with 缺 N 人 · M 份文档可补
+  and 逐个补录; 冲突 = sync conflicts (both values, both members — `CohortStore/B15Store.swift`) + QC contradictions.
+- **修正卡**: 第 n / N 条 with 上一条 / 下一条, patient + definition + unit, original-text snippet with the line
+  highlighted, input, 未查 ND / 未记录 NR / 不适用 NA / 无法核实 UV, purple suggestion when an extracted candidate exists,
+  保存并下一条 / 打开原文 / 去患者页; after a save a ~5 s 已保存 · 撤销 bar restores the value exactly
+  (`undoValueEdit`, audited). ND reads 未查 in Chinese everywhere (5 languages updated).
+- **Deep link**: 待处理 / QC / 缺失 → the patient page scrolls to the variable, highlights it, glass banner
+  来自待处理 · 第 n / N 条 · 回到队列 (回到队列 reopens the card).
+- Tests: core B15WorkQueueTests (counting once, buckets, order, focus / anchor, evidence snippet, session stepping),
+  store B15StoreTests (undo of a filled gap / an edited extracted value, sync conflict → two values + members, activity),
+  hosted B15FlowTests, UI B15UITests (today = inbox = badge, card save + 撤销, deep link + 回到队列, dark screenshots).
+- Not in this step: 评测 → 设置 · 高级 (still under 整理), 重新抽取 button, 统计出图 shortcut (step 4; 导出 for now).
+
 ## b13 (2026-12-14, branch b13-p0 from b12-linkage 79c6058 — not merged, not tagged, no TestFlight)
 
 The six P0 items of the project's polish-audit-b13.md, approved by the user 2026-12-14 19:24. Synthetic data only.

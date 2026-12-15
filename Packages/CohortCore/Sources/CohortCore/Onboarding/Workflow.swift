@@ -23,8 +23,8 @@ public enum WorkflowGroup: String, CaseIterable, Sendable, Hashable, Identifiabl
 }
 
 public enum WorkflowLayout {
-    /// Shown above the groups.
-    public static let top = ["overview"]
+    /// Shown above the groups. b15: 今天 and 待处理 (the merged review / missing / conflict queue) come first.
+    public static let top = ["today", "inbox", "overview"]
     /// Every section id in sidebar order.
     public static var allSections: [String] { top + WorkflowGroup.allCases.flatMap(\.sections) }
     /// Group of a section (nil for 概览).

@@ -7,7 +7,7 @@ import XCTest
 final class B11WorkflowTests: XCTestCase {
     /// Every app section exactly once (none removed), in work order 收集 → 整理 → 分析 → 发布.
     func testGroupsCoverEverySectionOnce() {
-        let app = ["overview", "patients", "fields", "missing", "documents", "review", "qc", "cohort", "versions", "export", "evaluation", "sharing"]
+        let app = ["today", "inbox", "overview", "patients", "fields", "missing", "documents", "review", "qc", "cohort", "versions", "export", "evaluation", "sharing"]
         let all = WorkflowLayout.allSections
         XCTAssertEqual(all.count, Set(all).count, "no section twice")
         XCTAssertEqual(Set(all), Set(app), "no section missing or invented")
@@ -17,6 +17,7 @@ final class B11WorkflowTests: XCTestCase {
         XCTAssertEqual(WorkflowGroup.analyze.sections, ["cohort", "fields"])
         XCTAssertEqual(WorkflowGroup.publish.sections, ["versions", "export", "sharing"])
         XCTAssertNil(WorkflowLayout.group(of: "overview"))
+        XCTAssertEqual(WorkflowLayout.top, ["today", "inbox", "overview"], "b15: 今天 + 待处理 above the groups")
         XCTAssertEqual(WorkflowLayout.group(of: "qc"), .organize)
     }
 

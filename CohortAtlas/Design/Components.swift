@@ -16,7 +16,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .padding(.horizontal, 16)
             .frame(minHeight: Theme.buttonHeight)
             .foregroundStyle(prominent ? Color.white : Theme.accent)
-            .background(prominent ? Theme.accent : Theme.accentSoft,
+            .background(prominent ? Theme.accentFill : Theme.accentSoft,
                         in: RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous))
             .opacity(configuration.isPressed ? 0.8 : 1)
             .contentShape(Rectangle())

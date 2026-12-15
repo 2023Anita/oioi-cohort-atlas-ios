@@ -55,6 +55,7 @@ extension AppModel {
         if name == "b11" { installB11Fixture(); return }
         if name == "b12" { installB12Fixture(); return }
         if name == "b13" { installB13Fixture(); return }
+        if name == "b15" { installB15Fixture(); return }
         guard let repo = repository, let owner = try? Self.makeSyntheticOwner(name: name) else { return }
         do {
             let inv = try owner.repo.makeInvite(spaceId: owner.space.id, role: name == "viewer" ? .viewer : .editor, validDays: 1, maxUses: 1, me: owner.me)

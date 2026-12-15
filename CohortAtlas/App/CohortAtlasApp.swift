@@ -48,6 +48,8 @@ struct CohortAtlasApp: App {
                 .onChange(of: scenePhase) { _, phase in lock.phaseChanged(phase) }
                 .tint(Theme.accent)
                 .dynamicTypeSize(.xSmall ... .xxLarge)  // restrained type, still accessible
+                // b15: UI tests only (-CA_UITEST -CA_SCHEME dark|light) — screenshots of both appearances.
+                .preferredColorScheme(AppModel.uiTestScheme)
         }
         // The model download runs in a background URLSession: iOS relaunches the app to hand over the file.
         .backgroundTask(.urlSession(BackgroundModelDownload.identifier)) {

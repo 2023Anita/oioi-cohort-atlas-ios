@@ -3,6 +3,7 @@
 // (patients, fields, documents, review queue …) → detail. iPhone collapses the same structure into a stack.
 
 import SwiftUI
+import UIKit
 import CohortCore
 
 extension Notification.Name {
@@ -24,6 +25,8 @@ struct RootView: View {
     @State private var autoCollapsed = false
     nonisolated static let narrowRegularWidth: CGFloat = 1100
     @State private var showJoin = false
+    /// b15: the tab bar steps aside while the keyboard is up.
+    @State private var keyboardUp = false
     @Environment(\.scenePhase) private var scenePhase
 
     /// Kept in the model and presented from CohortAtlasApp, outside the `.id(language.code)` rebuild, so a
@@ -64,6 +67,17 @@ struct RootView: View {
                     }
                 }
                 .navigationSplitViewStyle(.balanced)
+                // b15: iPhone bottom tabs (今天 · 待处理 · 患者 · 收集 · 分析); the toast and the undo bar sit above them.
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    VStack(spacing: 8) {
+                        ToastView()
+                        UndoBar()
+                        if model.snapshot != nil && !keyboardUp {
+                            AppTabBar { t in selectTab(t) }
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                        }
+                    }
+                }
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
@@ -99,12 +113,15 @@ struct RootView: View {
             Text(model.errorMessage ?? "")
         }
         .overlay(alignment: .bottom) {
-            VStack(spacing: 8) {
-                ToastView()
-                // b11 fix: on iPad / Mac the undo bar sits at the bottom of the content area (RegularSectionArea),
-                // so it no longer covers the sidebar's last row (导出).
-                if hSize != .regular { UndoBar() }
-            }
+            // b11 fix: on iPad / Mac the undo bar sits at the bottom of the content area (RegularSectionArea), so it
+            // no longer covers the sidebar's last row (导出). b15: on iPhone toast + undo bar sit above the tab bar.
+            if hSize == .regular { ToastView() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            withAnimation(.easeOut(duration: 0.2)) { keyboardUp = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            withAnimation(.easeOut(duration: 0.2)) { keyboardUp = false }
         }
         .overlay(alignment: .bottomTrailing) {
             // UI tests only (-CA_UITEST), iPhone: back to the sidebar root by clearing the selection, the same as
@@ -124,6 +141,15 @@ struct RootView: View {
 }
 
 extension RootView {
+    /// b15: a tab opens its section; tapping the current tab again goes back to its list (closes the detail).
+    fileprivate func selectTab(_ t: AppTab) {
+        if model.section == t.section {
+            detail = nil
+        } else {
+            model.section = t.section
+        }
+    }
+
     fileprivate func foldSidebar(for d: DetailSelection?) {
         guard hSize == .regular else { return }
         if d != nil {
@@ -328,7 +354,8 @@ struct Sidebar: View {
             if model.snapshot != nil {
                 // b11: 概览, then the four work-order groups 收集 → 整理 → 分析 → 发布 (every section kept), then 设置.
                 Section {
-                    sectionLink(.overview)
+                    // b15: 今天 and 待处理 first, then 概览 (WorkflowLayout.top).
+                    ForEach(WorkflowLayout.top.compactMap(ProjectSection.init(rawValue:))) { s in sectionLink(s) }
                 } header: {
                     Overline(text: model.project?.name ?? "")
                 }
@@ -360,14 +387,18 @@ struct Sidebar: View {
         .accessibilityIdentifier("section.\(s.rawValue)")
     }
 
+    /// b15: one number — the 待处理 total (review + missing + conflicts, counted once). The separate review / QC counts
+    /// that disagreed with it are gone.
     @ViewBuilder private func badge(for s: ProjectSection) -> some View {
         switch s {
-        case .review:
-            let n = model.pendingLabs.count + model.pendingEvents.count
-            if n > 0 { Text("\(n)").font(Theme.mono(.caption)).foregroundStyle(Theme.caution) }
-        case .qc:
-            let n = model.qcIssues.filter { $0.severity == .error }.count
-            if n > 0 { Text("\(n)").font(Theme.mono(.caption)).foregroundStyle(Theme.critical) }
+        case .inbox:
+            let n = model.workQueue.total
+            if n > 0 {
+                Text("\(n)").font(.system(.caption, weight: .bold)).monospacedDigit().foregroundStyle(.white)
+                    .padding(.horizontal, 6).padding(.vertical, 1)
+                    .background(Theme.badge, in: Capsule())
+                    .accessibilityIdentifier("sidebar.inbox.badge")
+            }
         default:
             EmptyView()
         }
@@ -415,6 +446,8 @@ struct SectionContent: View {
                                actionTitle: L("projects.new"), actionId: "empty.newProject") { model.showNewProject = true }
             } else {
                 switch model.section ?? .overview {
+                case .today: TodayView()
+                case .inbox: InboxView()
                 case .overview: OverviewView()
                 case .patients: PatientListView(detail: $detail)
                 case .fields: FieldCatalogView(detail: $detail)

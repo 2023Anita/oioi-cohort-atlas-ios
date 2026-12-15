@@ -39,17 +39,21 @@ extension AppModel {
     func isPendingDelete(_ id: String?) -> Bool { id.map { pendingDeleteIds.contains($0) } ?? false }
 
     /// Show an undo bar. A delete still waiting from an earlier offer is carried out first (one bar at a time).
-    func offerUndo(_ message: String, undo: @escaping @MainActor () -> Void, commit: (@MainActor () -> Void)? = nil) {
+    /// b15: `seconds` shortens the window (the 修正卡's 已保存 · 撤销 bar runs ~5 s); UI tests may still lengthen it.
+    func offerUndo(_ message: String, seconds: TimeInterval? = nil, undo: @escaping @MainActor () -> Void,
+                   commit: (@MainActor () -> Void)? = nil) {
         finishUndoWindow()
-        undoOffer = UndoOffer(message: message, window: UndoWindow(duration: AppModel.undoSeconds), undo: undo, commit: commit)
+        undoOffer = UndoOffer(message: message, window: UndoWindow(duration: AppModel.undoSeconds(default: seconds)), undo: undo, commit: commit)
     }
 
     /// 10 seconds. UI tests only (-CA_UITEST plus -CA_UNDO_SECONDS n) may lengthen it: on the CI iPad simulator the
     /// checks and the screenshot between 确认 and 撤销 took longer than 10 s and the bar had closed (run 49197561314).
-    nonisolated static var undoSeconds: TimeInterval {
+    nonisolated static var undoSeconds: TimeInterval { undoSeconds(default: nil) }
+
+    nonisolated static func undoSeconds(default d: TimeInterval?) -> TimeInterval {
         let args = ProcessInfo.processInfo.arguments
         guard isUITest, let i = args.firstIndex(of: "-CA_UNDO_SECONDS"), i + 1 < args.count,
-              let n = Double(args[i + 1]), n > 0 else { return UndoWindow.seconds }
+              let n = Double(args[i + 1]), n > 0 else { return d ?? UndoWindow.seconds }
         return n
     }
 
@@ -94,16 +98,18 @@ extension AppModel {
     /// A review decision with undo: `previous` holds the rows as they were before (one, or several for 全部确认高置信度).
     /// Returns whether the decision was stored.
     @discardableResult
-    func decide(_ previous: [ReviewUndo], message: String, _ action: (CohortRepository) throws -> Void) -> Bool {
+    func decide(_ previous: [ReviewUndo], message: String, seconds: TimeInterval? = nil,
+                onUndo: (@MainActor () -> Void)? = nil, _ action: (CohortRepository) throws -> Void) -> Bool {
         let before = errorMessage
         perform(action)
         guard errorMessage == before, let pid = project?.id, !previous.isEmpty else { return false }
-        offerUndo(message, undo: { [weak self] in
+        offerUndo(message, seconds: seconds, undo: { [weak self] in
             guard let self else { return }
             self.perform({ repo in
                 for p in previous { try repo.undoReview(p, projectId: pid, actor: self.reviewer) }
                 try repo.runDerivations(projectId: pid, actor: "rule")
             }, toast: L("undo.restored"))
+            onUndo?()
         })
         return true
     }

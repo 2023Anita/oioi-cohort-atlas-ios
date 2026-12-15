@@ -9,7 +9,7 @@ import Foundation
 /// The four standard reasons a value is absent. Exported as the code (ND/NR/NA/UV) or numeric (−91…−94),
 /// never as an empty cell, so analysts can tell "not done" from "not written down".
 public enum MissingCode: String, Codable, Sendable, CaseIterable {
-    /// 未做 — the test / assessment was not performed.
+    /// 未查 (b15: was 未做) — the test / assessment was not performed.
     case notDone = "ND"
     /// 未记录 — probably done but not found in the record.
     case notRecorded = "NR"
@@ -22,7 +22,7 @@ public enum MissingCode: String, Codable, Sendable, CaseIterable {
         switch self { case .notDone: -91; case .notRecorded: -92; case .notApplicable: -93; case .unverifiable: -94 }
     }
     public var labelZh: String {
-        switch self { case .notDone: "未做"; case .notRecorded: "未记录"; case .notApplicable: "不适用"; case .unverifiable: "无法核实" }
+        switch self { case .notDone: "未查"; case .notRecorded: "未记录"; case .notApplicable: "不适用"; case .unverifiable: "无法核实" }
     }
     public var labelEn: String {
         switch self { case .notDone: "Not done"; case .notRecorded: "Not recorded"; case .notApplicable: "Not applicable"; case .unverifiable: "Unverifiable" }

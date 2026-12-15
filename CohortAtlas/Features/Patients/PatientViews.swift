@@ -79,10 +79,15 @@ struct PatientDetailView: View {
     @Environment(AppModel.self) private var model
     let patientId: String
     @State private var editingField: FieldDefinition?
+    /// b15: one pulse of the focused row's highlight after the scroll.
+    @State private var pulse = false
 
     var body: some View {
         if let p = model.patient(patientId), let s = model.snapshot {
             let values = model.values(patientId: p.id)
+            // b15: opened from 待处理 / QC / 缺失 → scroll to the variable, highlight it, banner back to the queue.
+            let focus: PatientFocus? = model.patientFocus?.patientId == p.id ? model.patientFocus : nil
+            ScrollViewReader { proxy in
             List {
                 Section {
                     ReadOnlyBanner()
@@ -103,9 +108,13 @@ struct PatientDetailView: View {
                     let group = g.name, fields = g.fields
                     Section(group.isEmpty ? L("fields.ungrouped") : group) {
                         ForEach(fields) { f in
+                            let focused = focus?.fieldKey == f.key
                             Button { editingField = f } label: { valueRow(f, values.filter { $0.fieldKey == f.key }) }
                                 .buttonStyle(.plain)
                                 .editAction()
+                                .id(PatientFocus.anchor(fieldKey: f.key))
+                                .listRowBackground(focused ? FocusedRowBackground(pulse: pulse) : nil)
+                                .accessibilityIdentifier(focused ? "patient.focus.row" : PatientFocus.anchor(fieldKey: f.key))
                         }
                     }
                 }
@@ -115,6 +124,12 @@ struct PatientDetailView: View {
             }
             .listStyle(.insetGrouped)
             .canvas()
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if let focus, focus.origin != .resume { FocusBanner(focus: focus) }
+            }
+            .onAppear { scrollToFocus(focus, proxy) }
+            .onChange(of: model.patientFocus) { _, f in scrollToFocus(f?.patientId == p.id ? f : nil, proxy) }
+            }
             .navigationTitle(p.studyCode)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -129,11 +144,27 @@ struct PatientDetailView: View {
                     .appLanguage()
                     .presentationDetents([.medium, .large])
             }
+            .onDisappear {
+                // Leaving the patient ends the focus (the banner and the highlight belong to this visit).
+                if model.patientFocus?.patientId == p.id { model.patientFocus = nil }
+            }
         } else {
             EmptyStateView(symbol: "person", title: L("detail.empty.title"), message: "")
         }
     }
 
+    /// Scroll the focused variable into the middle, then pulse its highlight once.
+    private func scrollToFocus(_ focus: PatientFocus?, _ proxy: ScrollViewProxy) {
+        guard let anchor = focus?.anchor else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            withAnimation(.easeInOut(duration: 0.35)) { proxy.scrollTo(anchor, anchor: .center) }
+            try? await Task.sleep(for: .milliseconds(400))
+            withAnimation(.easeInOut(duration: 0.6)) { pulse = true }
+            try? await Task.sleep(for: .milliseconds(900))
+            withAnimation(.easeInOut(duration: 0.6)) { pulse = false }
+        }
+    }
 
     @ViewBuilder private func valueRow(_ f: FieldDefinition, _ vs: [FieldValue]) -> some View {
         let v = vs.first { $0.instance == 0 && $0.arrayIndex == 0 } ?? vs.first
@@ -169,6 +200,49 @@ struct PatientDetailView: View {
 
 extension Theme {
     static let caption2Font = Font.system(.caption2)
+}
+
+/// b15: the focused variable's row — soft accent with an accent edge (stronger while it pulses).
+struct FocusedRowBackground: View {
+    var pulse: Bool
+    var body: some View {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(Theme.accentSoft.opacity(pulse ? 1 : 0.8))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.accent, lineWidth: pulse ? 2.5 : 1.5))
+            .background(Theme.surface)
+    }
+}
+
+/// b15: 来自待处理 · 第 n / N 条 · 回到队列 — a glass capsule over the top of the patient page.
+struct FocusBanner: View {
+    @Environment(AppModel.self) private var model
+    let focus: PatientFocus
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: focus.origin == .inbox ? "tray" : (focus.origin == .qc ? "exclamationmark.shield" : "chart.bar.xaxis"))
+                .foregroundStyle(Theme.accent)
+            Text(text).font(.system(.subheadline, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.textPrimary)
+                .lineLimit(2).minimumScaleFactor(0.85)
+            Spacer(minLength: 4)
+            Button { model.returnToQueue(from: focus) } label: {
+                Text(L("focus.back")).font(.system(.subheadline, weight: .semibold)).foregroundStyle(.white)
+                    .padding(.horizontal, 12).frame(minHeight: 34)
+                    .background(Theme.accentFill, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("patient.focus.back")
+        }
+        .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 6)
+        .glassSurface(cornerRadius: 24)
+        .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("patient.focus.banner")
+    }
+
+    private var text: String {
+        let from = L("focus.from.\(focus.origin.rawValue)")
+        return focus.total > 0 ? LF("focus.position", from, focus.n, focus.total) : from
+    }
 }
 
 /// Edit one value: typed value (by field type) or one of the four missing codes.

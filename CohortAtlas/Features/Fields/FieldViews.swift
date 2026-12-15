@@ -222,7 +222,15 @@ struct FieldDetailView: View {
                         if !st.patientsLacking.isEmpty {
                             DisclosureGroup(LF("field.lacking", st.patientsLacking.count)) {
                                 ForEach(st.patientsLacking.prefix(200), id: \.self) { pid in
-                                    if let p = model.patient(pid) { NavigationLink(value: DetailSelection.patient(pid)) { MonoText(text: p.studyCode) } }
+                                    if let p = model.patient(pid) {
+                                        NavigationLink(value: DetailSelection.patient(pid)) { MonoText(text: p.studyCode) }
+                                            // b15: the patient page scrolls to this variable and offers 回到队列.
+                                            .simultaneousGesture(TapGesture().onEnded {
+                                                let i = st.patientsLacking.firstIndex(of: pid) ?? 0
+                                                model.patientFocus = PatientFocus.inList(patientId: pid, fieldKey: f.key, origin: .missing,
+                                                                                         index: i, count: st.patientsLacking.count)
+                                            })
+                                    }
                                 }
                             }
                         }

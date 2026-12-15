@@ -170,7 +170,7 @@ jobs:
           xcrun simctl launch "$U" com.apple.Preferences || true
           sleep 45
           xcrun simctl terminate "$U" com.apple.Preferences || true
-      - name: UI tests (P1UITests + B7UITests + B9UITests + B10UITests + B11UITests + B12UITests + B13UITests)
+      - name: UI tests (P1UITests + B7UITests + B9UITests + B10UITests + B11UITests + B12UITests + B13UITests + B15UITests)
         run: |
           set -o pipefail
           mkdir -p build/logs
@@ -185,9 +185,10 @@ jobs:
                 -only-testing:CohortAtlasUITests/P1UITests -only-testing:CohortAtlasUITests/B7UITests \
                 -only-testing:CohortAtlasUITests/B9UITests -only-testing:CohortAtlasUITests/B10UITests \
                 -only-testing:CohortAtlasUITests/B11UITests -only-testing:CohortAtlasUITests/B12UITests \
-                -only-testing:CohortAtlasUITests/B13UITests \
+                -only-testing:CohortAtlasUITests/B13UITests -only-testing:CohortAtlasUITests/B15UITests \
                 CODE_SIGNING_ALLOWED=NO > build/logs/ui.log 2>&1 ) &
-            pid=$!; ( sleep 3600; pkill -f "xcodebuild test" ) & watchdog=$!
+            # b15: two more tests (today / inbox / 修正卡 / deep link); the iPad suite already took 3400 s of 3600.
+            pid=$!; ( sleep 4500; pkill -f "xcodebuild test" ) & watchdog=$!
             wait $pid || true
             kill $watchdog 2>/dev/null || true
             grep -E "Test Case|error:|\*\* TEST|XCTAssert|encountered an error" build/logs/ui.log || true

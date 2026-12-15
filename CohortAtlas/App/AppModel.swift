@@ -9,12 +9,19 @@ import CohortCore
 import CohortStore
 
 enum ProjectSection: String, CaseIterable, Identifiable, Hashable {
+    /// b15: 今天 (home) and 待处理 (review + missing + conflicts in one queue) come first.
+    case today, inbox
     case overview, patients, fields, missing, documents, review, qc, cohort, versions, export, evaluation, sharing
     var id: String { rawValue }
     /// Sections that are one page (no list → detail).
-    var isPage: Bool { self == .overview || self == .versions || self == .export || self == .evaluation || self == .sharing || self == .cohort }
+    var isPage: Bool {
+        self == .today || self == .inbox || self == .overview || self == .versions || self == .export || self == .evaluation
+            || self == .sharing || self == .cohort
+    }
     var symbol: String {
         switch self {
+        case .today: "sun.max"
+        case .inbox: "tray"
         case .overview: "square.grid.2x2"
         case .patients: "person.2"
         case .fields: "list.bullet.rectangle"
@@ -46,9 +53,21 @@ final class AppModel {
 
     var projects: [Project] = []
     var selectedProjectId: String?
-    var section: ProjectSection? = .overview
+    /// b15: the app opens on 今天. UI tests keep 概览 (the flows written before b15 start there) unless launched with
+    /// -CA_SECTION <section>.
+    var section: ProjectSection? = AppModel.isUITest ? .overview : .today
     var snapshot: ProjectSnapshot?
     var qcIssues: [QCIssue] = []
+    /// b15: the one 待处理 queue (review + missing + conflicts, counted once) and 项目动态 for the 今天 page.
+    var workQueue: WorkQueue = .empty
+    var activity: [ProjectActivity] = []
+    /// b15: the patient page scrolls to this variable and shows 来自待处理 · 第 n / N 条 · 回到队列.
+    var patientFocus: PatientFocus?
+    /// b15: ask the 待处理 page to open the 修正卡 at this item (今天 → 开始处理 / 先处理 / 回到队列).
+    var inboxOpenItem: String?
+    var inboxBucket: WorkBucket?
+    /// b15: bumped when the 继续上次 place changes.
+    var lastWorkRevision = 0
     /// b7: what this device may do in the selected project (viewer / removed member = read-only).
     var access: ProjectAccess = .local
     var readOnly: Bool { access.readOnly }
@@ -149,6 +168,7 @@ final class AppModel {
             if Self.launchValue("-CA_B13_SCREEN") == "startup" {
                 startupError = "SQLiteError(26): file is not a database — UI test (synthetic)"
             }
+            if let s = Self.launchValue("-CA_SECTION").flatMap(ProjectSection.init(rawValue:)) { section = s }
             return
         }
         openDatabase()
@@ -283,7 +303,9 @@ final class AppModel {
     }
 
     func reload() {
-        guard let repo = repository, let id = selectedProjectId else { snapshot = nil; access = .local; return }
+        guard let repo = repository, let id = selectedProjectId else {
+            snapshot = nil; access = .local; workQueue = .empty; activity = []; return
+        }
         do {
             let s = try repo.snapshot(projectId: id)
             snapshot = s
@@ -299,6 +321,11 @@ final class AppModel {
             qcIssues = QCEngine.run(fields: s.fields, values: s.values, labs: s.labs, config: s.settings.qc, dictionary: labDictionary,
                                     events: s.events, documents: s.documents, encounters: s.encounters, transfers: s.transfers,
                                     observations: s.observations, patients: s.patients)
+            // b15: one queue, recomputed with every reload (a save, an import, a sync), so 今天 / 待处理 / the badge agree.
+            let conflicts = (try? repo.workConflicts(projectId: id)) ?? []
+            workQueue = WorkQueue.build(fields: s.fields, patients: s.patients, values: s.values, labs: s.labs, events: s.events,
+                                        observations: s.observations, qc: qcIssues, missing: missingStats, conflicts: conflicts)
+            activity = (try? repo.projectActivity(projectId: id)) ?? []
         } catch {
             snapshot = nil
             errorMessage = AppErrorText.message(error)
