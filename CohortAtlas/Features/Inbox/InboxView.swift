@@ -181,10 +181,10 @@ struct InboxView: View {
 
     private func missingGroup(_ g: WorkMissingGroup, _ q: WorkQueue) -> some View {
         let f = model.field(g.fieldKey)
-        let open = expanded.contains(g.fieldKey)
+        let isOpen = expanded.contains(g.fieldKey)
         let items = q.missing.filter { $0.fieldKey == g.fieldKey }
         return VStack(alignment: .leading, spacing: 10) {
-            Button { withAnimation(.snappy) { if open { expanded.remove(g.fieldKey) } else { expanded.insert(g.fieldKey) } } } label: {
+            Button { withAnimation(.snappy) { if isOpen { expanded.remove(g.fieldKey) } else { expanded.insert(g.fieldKey) } } } label: {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -202,13 +202,13 @@ struct InboxView: View {
                         .font(Theme.caption.monospacedDigit())
                     }
                     Spacer(minLength: 6)
-                    Image(systemName: open ? "chevron.up" : "chevron.down").font(.caption).foregroundStyle(Theme.textTertiary)
+                    Image(systemName: isOpen ? "chevron.up" : "chevron.down").font(.caption).foregroundStyle(Theme.textTertiary)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("inbox.group.\(g.fieldKey)")
-            if open {
+            if isOpen {
                 FlowLayout(spacing: 8) {
                     ForEach(items) { item in
                         let code = item.patientId.flatMap { model.patient($0)?.studyCode } ?? "—"
