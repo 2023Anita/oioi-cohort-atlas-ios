@@ -38,9 +38,10 @@ struct FixCardView: View {
                         if let e = model.evidence(for: item) { evidenceCard(e) }
                         content(item)
                     }
-                    .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 16)
+                    .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 24)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                .scrollBounceBehavior(.basedOnSize)
                 actions(item)
             } else {
                 Spacer()
@@ -199,6 +200,9 @@ struct FixCardView: View {
 
     @ViewBuilder private func valueInput(_ f: FieldDefinition, _ item: WorkItem) -> some View {
         VStack(alignment: .leading, spacing: 10) {
+            // b15 fix: the suggestion comes first (right under the original text it was read from), so it is on the
+            // first screen and never hidden behind the buttons at the bottom (iPad sheet, small iPhones).
+            if let s = model.suggestion(for: item) { suggestionCard(s, f) }
             if let table = f.codingTable, !table.codes.isEmpty {
                 FlowLayout(spacing: 8) {
                     ForEach(table.codes, id: \.code) { c in
@@ -255,7 +259,6 @@ struct FixCardView: View {
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
-            if let s = model.suggestion(for: item) { suggestionCard(s, f) }
         }
     }
 

@@ -238,29 +238,40 @@ public struct WorkQueue: Sendable, Hashable {
                                           patientId: head.patientId, fieldKey: head.fieldKey, findings: issues, severity: head.severity))
         }
 
-        // Sync conflicts first among conflicts, newest first.
-        var details: [String: WorkConflict] = [:]
-        let sync = conflicts.sorted { $0.detectedAt > $1.detectedAt }.map { c -> WorkItem in
-            details[c.id] = c
-            return WorkItem(id: "sync:" + c.id, bucket: .conflict, subject: .syncConflict(c.id), patientId: c.patientId,
-                            fieldKey: c.fieldKey, severity: .error)
+        // Sync conflicts first among conflicts, newest first (same moment: by study code, variable, id).
+        // b15 fix: every order below ends in study code → variable number → item id, so 先处理 and the 冲突 list are
+        // the same on every reload (QC findings arrive in no fixed order).
+        func code(_ pid: String?) -> String { studyOrder[pid ?? ""] ?? "" }
+        func fieldNo(_ k: String?) -> Int { k.flatMap { fieldByKey[$0]?.fieldNumber } ?? Int.max }
+        func stable(_ x: WorkItem, _ y: WorkItem) -> Bool {
+            let cx = code(x.patientId), cy = code(y.patientId)
+            if cx != cy { return cx.compare(cy, options: [.numeric]) == .orderedAscending }
+            let fx = fieldNo(x.fieldKey), fy = fieldNo(y.fieldKey)
+            if fx != fy { return fx < fy }
+            return x.id < y.id
         }
+        var details: [String: WorkConflict] = [:]
+        let sync = conflicts.map { c -> (WorkConflict, WorkItem) in
+            details[c.id] = c
+            return (c, WorkItem(id: "sync:" + c.id, bucket: .conflict, subject: .syncConflict(c.id), patientId: c.patientId,
+                                fieldKey: c.fieldKey, severity: .error))
+        }.sorted { a, b in
+            if a.0.detectedAt != b.0.detectedAt { return a.0.detectedAt > b.0.detectedAt }
+            return stable(a.1, b.1)
+        }.map(\.1)
 
-        // Order: review by severity (errors first), then lowest confidence, then study code.
+        // Order: review by severity (errors first), then lowest confidence, then study code, variable, id.
         func rank(_ s: QCSeverity?) -> Int { switch s { case .error?: 0; case .warning?: 1; case .info?: 2; case nil: 3 } }
-        let reviewSorted = (review + qcReview).enumerated().sorted { a, b in
-            let x = a.element, y = b.element
+        let reviewSorted = (review + qcReview).sorted { x, y in
             if rank(x.severity) != rank(y.severity) { return rank(x.severity) < rank(y.severity) }
             let cx = x.confidence ?? 1, cy = y.confidence ?? 1
             if cx != cy { return cx < cy }
-            let px = studyOrder[x.patientId ?? ""] ?? "", py = studyOrder[y.patientId ?? ""] ?? ""
-            if px != py { return px < py }
-            return a.offset < b.offset
-        }.map(\.element)
-        let qcConflicts = conflictItems.enumerated().sorted { a, b in
-            if rank(a.element.severity) != rank(b.element.severity) { return rank(a.element.severity) < rank(b.element.severity) }
-            return a.offset < b.offset
-        }.map(\.element)
+            return stable(x, y)
+        }
+        let qcConflicts = conflictItems.sorted { x, y in
+            if rank(x.severity) != rank(y.severity) { return rank(x.severity) < rank(y.severity) }
+            return stable(x, y)
+        }
         return WorkQueue(review: reviewSorted, missing: missingItems, conflicts: sync + qcConflicts,
                          missingGroups: groups, conflictDetails: details)
     }

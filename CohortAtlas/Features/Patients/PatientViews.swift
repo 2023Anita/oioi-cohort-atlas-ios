@@ -10,6 +10,9 @@ struct PatientListView: View {
     @Binding var detail: DetailSelection?
     @State private var query = ""
     @State private var adding = false
+    @Environment(\.horizontalSizeClass) private var hSize
+
+    private var isPatientOpen: Bool { if case .patient? = detail { return true } else { return false } }
 
     var body: some View {
         let s = model.snapshot
@@ -47,10 +50,14 @@ struct PatientListView: View {
                 Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel(L("patients.add"))
                     .accessibilityIdentifier("patients.add").editAction()
             }
-            ToolbarItem(placement: .primaryAction) {
-                Button { model.addRecordsPatientId = nil; model.showAddRecords = true } label: { Image(systemName: "doc.badge.plus") }
-                    .accessibilityLabel(L("addRecords.title"))
-                    .accessibilityIdentifier("patients.addRecords").editAction()
+            // b15 fix: on iPad the list and the open patient share the top bar, and both showed a 添加病历 icon. With a
+            // patient open only the patient's own one stays (it adds to that patient); with none open, this one.
+            if !(hSize == .regular && isPatientOpen) {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { model.addRecordsPatientId = nil; model.showAddRecords = true } label: { Image(systemName: "doc.badge.plus") }
+                        .accessibilityLabel(L("addRecords.title"))
+                        .accessibilityIdentifier("patients.addRecords").editAction()
+                }
             }
         }
         .overlay {
@@ -125,7 +132,12 @@ struct PatientDetailView: View {
             .listStyle(.insetGrouped)
             .canvas()
             .safeAreaInset(edge: .top, spacing: 0) {
-                if let focus, focus.origin != .resume { FocusBanner(focus: focus) }
+                // b15 fix: the banner sits on a canvas band reaching up under the bar, so no half-cut row shows above it.
+                if let focus, focus.origin != .resume {
+                    FocusBanner(focus: focus)
+                        .frame(maxWidth: .infinity)
+                        .background(Theme.canvas.ignoresSafeArea(edges: .top))
+                }
             }
             .onAppear { scrollToFocus(focus, proxy) }
             .onChange(of: model.patientFocus) { _, f in scrollToFocus(f?.patientId == p.id ? f : nil, proxy) }
@@ -158,7 +170,9 @@ struct PatientDetailView: View {
         guard let anchor = focus?.anchor else { return }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(350))
-            withAnimation(.easeInOut(duration: 0.35)) { proxy.scrollTo(anchor, anchor: .center) }
+            // b15 fix: a little above the middle of the area under the banner (the inset already leaves the banner out),
+            // so the row never lands against the banner's edge.
+            withAnimation(.easeInOut(duration: 0.35)) { proxy.scrollTo(anchor, anchor: UnitPoint(x: 0.5, y: 0.4)) }
             try? await Task.sleep(for: .milliseconds(400))
             withAnimation(.easeInOut(duration: 0.6)) { pulse = true }
             try? await Task.sleep(for: .milliseconds(900))
@@ -206,9 +220,11 @@ extension Theme {
 struct FocusedRowBackground: View {
     var pulse: Bool
     var body: some View {
+        // b15 fix: inset from the row's edges so the outline is never clipped by the grouped card's corners.
         RoundedRectangle(cornerRadius: 10, style: .continuous)
             .fill(Theme.accentSoft.opacity(pulse ? 1 : 0.8))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.accent, lineWidth: pulse ? 2.5 : 1.5))
+            .padding(.horizontal, 6).padding(.vertical, 3)
             .background(Theme.surface)
     }
 }

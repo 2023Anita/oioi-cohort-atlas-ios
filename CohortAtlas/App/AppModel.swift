@@ -65,6 +65,8 @@ final class AppModel {
     var patientFocus: PatientFocus?
     /// b15: ask the 待处理 page to open the 修正卡 at this item (今天 → 开始处理 / 先处理 / 回到队列).
     var inboxOpenItem: String?
+    /// b15 fix: the 修正卡 sheet is on screen (the open request above is kept until it has stayed up).
+    var inboxCardShown = false
     var inboxBucket: WorkBucket?
     /// b15: bumped when the 继续上次 place changes.
     var lastWorkRevision = 0

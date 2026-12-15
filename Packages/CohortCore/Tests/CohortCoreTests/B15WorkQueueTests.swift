@@ -89,6 +89,28 @@ final class B15WorkQueueTests: XCTestCase {
         XCTAssertEqual(q.items(nil).last?.bucket, .review)
     }
 
+    /// b15 fix: same severity → study code, variable, id — the order does not depend on the order QC reports in.
+    func testOrderIsStableWhateverTheQCOrder() {
+        let f = fixture()
+        let stats = MissingAnalysis.analyze(fields: f.fields, patients: f.patients, values: f.values)
+        let pts = f.patients
+        let issues = [
+            QCIssue(kind: .duplicateConflict, severity: .error, patientId: pts[3].id, factId: "a1", detail: "x"),
+            QCIssue(kind: .duplicateConflict, severity: .error, patientId: pts[3].id, factId: "a2", detail: "x"),
+            QCIssue(kind: .duplicateConflict, severity: .error, patientId: pts[0].id, factId: "b1", detail: "y"),
+            QCIssue(kind: .duplicateConflict, severity: .error, patientId: pts[0].id, factId: "b2", detail: "y"),
+            QCIssue(kind: .temporal, severity: .warning, patientId: pts[2].id, detail: "t"),
+            QCIssue(kind: .temporal, severity: .warning, patientId: pts[1].id, detail: "t"),
+        ]
+        func build(_ qc: [QCIssue]) -> [String] {
+            WorkQueue.build(fields: f.fields, patients: pts, values: [], labs: [], events: [], observations: [], qc: qc,
+                            missing: stats).conflicts.map { $0.patientId ?? "" }
+        }
+        let a = build(issues), b = build(issues.reversed())
+        XCTAssertEqual(a, b, "same list whatever the QC order")
+        XCTAssertEqual(a, [pts[0].id, pts[3].id, pts[1].id, pts[2].id], "errors first, then by study code")
+    }
+
     func testHiddenItemsLeaveTheCount() {
         let f = fixture()
         let stats = MissingAnalysis.analyze(fields: f.fields, patients: f.patients, values: f.values)

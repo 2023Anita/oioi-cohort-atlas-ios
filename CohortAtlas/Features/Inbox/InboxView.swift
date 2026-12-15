@@ -21,18 +21,17 @@ struct InboxView: View {
     @State private var bucket: WorkBucket?
     @State private var card: FixCardRequest?
     @State private var expanded: Set<String> = []
+    /// b15 fix: the newest open request (an older retry loop stops when a newer one starts).
+    @State private var openToken = 0
 
     var body: some View {
         let q = model.workQueue
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline) {
-                    ReadOnlyBanner()
-                    Spacer()
-                    Text(LF("inbox.total", q.total)).font(Theme.body).monospacedDigit().foregroundStyle(Theme.textSecondary)
-                        .accessibilityIdentifier("inbox.total")
-                }
-                segments(q)
+            // b15 fix: the header's 共 N 条 repeated 全部 N — the segments carry the one number. They stay pinned on an
+            // opaque canvas band while the list scrolls, so no see-through copy slides under the status bar.
+            LazyVStack(alignment: .leading, spacing: 12, pinnedViews: [.sectionHeaders]) {
+              Section {
+                ReadOnlyBanner()
                 if q.total == 0 {
                     EmptyStateView(symbol: "checkmark.seal", title: L("work.empty.title"), message: L("work.empty.message"))
                         .frame(maxWidth: .infinity)
@@ -44,6 +43,14 @@ struct InboxView: View {
                 if bucket == nil || bucket == .conflict, !q.conflicts.isEmpty { conflictSection(q) }
                 if bucket == nil || bucket == .missing, !q.missingGroups.isEmpty { missingSection(q) }
                 if bucket == nil || bucket == .review, !q.review.isEmpty { reviewSection(q) }
+              } header: {
+                segments(q)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, Theme.gutter)
+                    .frame(maxWidth: .infinity)
+                    .background(Theme.canvas)
+                    .padding(.horizontal, -Theme.gutter)
+              }
             }
             .padding(.horizontal, Theme.gutter)
             .padding(.bottom, 24)
@@ -55,8 +62,12 @@ struct InboxView: View {
         .navigationTitle(L("section.inbox"))
         .sheet(item: $card) { r in
             FixCardView(request: r)
+                .onAppear { model.inboxCardShown = true }
+                .onDisappear { model.inboxCardShown = false }
                 .appLanguage()
                 .presentationDetents([.large])
+                // b15 fix: on iPad the card is page-sized (the form sheet cut the suggestion under the buttons).
+                .presentationSizing(.page)
                 .presentationDragIndicator(.visible)
                 .glassSheetBackground()
         }
@@ -66,15 +77,38 @@ struct InboxView: View {
     }
 
     /// 今天 → 开始处理 / 先处理, or 回到队列 from the patient page.
+    ///
+    /// b15 fix (CI 49447051793, iPad): coming back from the patient page the split view unfolds the sidebar and
+    /// rebuilds this page, so a card set on the first instance never showed (or was taken down with it). The request
+    /// now stays in the model until the card has been on screen for two checks in a row, and is offered again until
+    /// then (each new instance of the page picks it up too; only the newest loop of an instance acts).
     private func openRequested() {
         guard let id = model.inboxOpenItem else { return }
-        model.inboxOpenItem = nil
-        let q = model.workQueue
-        let list = q.items(bucket).contains { $0.id == id } ? q.items(bucket) : q.items(nil)
-        guard list.contains(where: { $0.id == id }) else { return }
+        openToken += 1
+        let token = openToken
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(250))
-            card = FixCardRequest(items: list, start: id, context: context(for: bucket), bucket: list.count == q.total ? nil : bucket)
+            var seen = false
+            for attempt in 0..<10 {
+                try? await Task.sleep(for: .milliseconds(attempt == 0 ? 300 : 700))
+                guard token == openToken, model.inboxOpenItem == id else { return }
+                if model.inboxCardShown {
+                    if seen { model.inboxOpenItem = nil; return }
+                    seen = true
+                    continue
+                }
+                seen = false
+                let q = model.workQueue
+                let list = q.items(bucket).contains { $0.id == id } ? q.items(bucket) : q.items(nil)
+                guard list.contains(where: { $0.id == id }) else { model.inboxOpenItem = nil; return }
+                if card != nil {
+                    // Set before but not on screen (the page was being rebuilt): clear it so the next value presents.
+                    card = nil
+                    try? await Task.sleep(for: .milliseconds(250))
+                    guard token == openToken, model.inboxOpenItem == id, !model.inboxCardShown else { continue }
+                }
+                card = FixCardRequest(items: list, start: id, context: context(for: bucket), bucket: list.count == q.total ? nil : bucket)
+            }
+            if token == openToken, model.inboxOpenItem == id { model.inboxOpenItem = nil }
         }
     }
 

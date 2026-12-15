@@ -123,13 +123,19 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             withAnimation(.easeOut(duration: 0.2)) { keyboardUp = false }
         }
-        .overlay(alignment: .bottomTrailing) {
+        .overlay(alignment: .top) {
             // UI tests only (-CA_UITEST), iPhone: back to the sidebar root by clearing the selection, the same as
             // the back button (XCUITest cannot always tell the back button from other bar buttons).
+            // b15 fix: in the middle of the navigation bar, left of the title, with no text (at the bottom right it sat
+            // on the 分析 tab and its label showed in screenshots). Not in the status bar: the system takes taps there.
             if (AppModel.isUITest || StoryMode.isOn) && hSize != .regular {
-                Button("UI test: sidebar") { model.section = nil; detail = nil }
-                    .font(.system(size: 8)).frame(width: 28, height: 28).opacity(0.05)
-                    .accessibilityIdentifier("uitest.sidebar")
+                Button { model.section = nil; detail = nil } label: {
+                    Color.primary.opacity(0.02).frame(width: 28, height: 28)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("UI test: sidebar")
+                .accessibilityIdentifier("uitest.sidebar")
+                .padding(.top, 8).offset(x: -80)
             }
         }
         .overlay { if let busy = model.busy { BusyOverlay(text: busy) } }
