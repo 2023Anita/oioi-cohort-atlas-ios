@@ -9,7 +9,7 @@ PAT = re.compile(r'\bLF?\(\s*"([a-zA-Z0-9_.]+)"')
 
 ENUMS = {
     "group": ["collect", "organize", "analyze", "publish"],
-    "identity.basis": ["nationalId", "medicalRecordNumber", "admissionNumber", "nameSexBirth"],
+    "identity.basis": ["nationalId", "medicalRecordNumber", "admissionNumber", "nameSexBirth", "sameSourceFile"],
     "search.kind": ["patient", "variable", "document"],
     "checklist.step": ["project", "patient", "document", "extraction", "review", "export"],
     "tip": ["today", "inbox", "overview", "patients", "fields", "missing", "documents", "review", "qc", "cohort", "versions", "export", "evaluation", "sharing"],
@@ -27,7 +27,10 @@ ENUMS = {
     "selection": ["nearest", "first", "last", "max", "min", "mean", "all"],
     "censored": ["keep", "limit", "halfLimit"],
     "event": ["diagnosis", "medication", "procedure", "pathology", "followUp", "allergy"],
-    "docKind": ["labReport", "admissionNote", "progressNote", "dischargeSummary", "operativeNote", "pathologyReport", "imagingReport", "other"],
+    "docKind": ["labReport", "admissionNote", "progressNote", "dischargeSummary", "operativeNote", "pathologyReport", "imagingReport", "other", "inpatientRecord"],
+    "archive.skip": ["macMetadata", "hidden", "unsupportedType", "tooLarge", "unsafePath", "nestedTooDeep", "encrypted", "compressionBomb", "unreadable", "empty", "duplicate", "inProject"],
+    "split.doubt": ["headerlessPageAtCut", "admissionNumberOnly", "singlePageSegment", "differentPerson", "outOfOrder"],
+    "studyType": ["retrospectiveCohort", "prospectiveCohort", "caseControl", "crossSectional", "randomizedTrial", "registry"],
     "specimen": ["serum", "plasma", "wholeBlood", "pleuralFluid", "ascites", "csf", "urine", "tissue", "bodyTemperature", "other", "unknown"],
     "identifier": ["name", "nationalId", "phone", "medicalRecordNumber", "address", "other"],
     "qc.severity": ["error", "warning", "info"],

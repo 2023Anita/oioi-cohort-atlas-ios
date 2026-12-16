@@ -66,7 +66,7 @@ public struct RuleEngine: ExtractionEngine {
 
         let now = Date()
         let engineVersion = "\(engineId)-\(version)"
-        if kind == .labReport || kind == .other {
+        if kind == .labReport || kind == .other || kind == .inpatientRecord {
             // One parsed report per page header: a PDF with several reports gets one specimen (and its own times)
             // per report, and each report's specimen maps only its own rows.
             for report in parser.parseReports(pages: input.pages) {
@@ -117,7 +117,15 @@ public struct RuleEngine: ExtractionEngine {
     }
 
     public static func detectKind(_ text: String) -> DocumentKind {
+        // b16: the heading wins over words in the body (a discharge summary quotes 参考范围 from its lab table; a
+        // 59-page chart was named 化验单). Page breaks are not known here: the first lines are the title region.
+        let lines = text.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        if let title = DocumentKindDetector.titleKind(Array(lines.prefix(AdmissionSplitter.headerLines))) {
+            let k = DocumentKindDetector.kind(titles: [title], fallbackText: "")
+            if k != .other { return k }
+        }
         let t = text
+        if ["病案首页", "病案首頁"].contains(where: t.contains) { return .inpatientRecord }
         if ["检验报告", "檢驗報告", "检验项目", "参考范围", "參考範圍", "Reference range", "LABORATORY"].contains(where: t.contains) { return .labReport }
         if ["出院小结", "出院記錄", "出院记录", "Discharge summary"].contains(where: t.contains) { return .dischargeSummary }
         if ["入院记录", "入院記錄", "Admission note"].contains(where: t.contains) { return .admissionNote }

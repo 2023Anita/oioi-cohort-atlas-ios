@@ -155,6 +155,8 @@ struct AppRootSwitch: View {
         Group {
             if AppModel.isUITest, let screen = AppModel.launchValue("-CA_B12_SCREEN") {
                 B12ScreenHost(screen: screen)
+            } else if AppModel.isUITest, let screen = AppModel.launchValue("-CA_B16_SCREEN") {
+                B16ScreenHost(screen: screen)
             } else if AppModel.isUITest, let screen = AppModel.launchValue("-CA_B13_SCREEN") {
                 B13ScreenHost(screen: screen)
             } else if model.startupError != nil {

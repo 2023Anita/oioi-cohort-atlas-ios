@@ -1773,3 +1773,9 @@ INFO_PLIST = {
 ZH_HANT_OVERRIDES = {
     "app.name": "隊列圖譜",
 }
+
+# b16 (压缩包导入 / 长 PDF 切分 / 用病历新建患者 / 大模型设计模板): five-language rows, zh-Hant via B16_HANT.
+from strings_b16 import B16 as _B16
+for _k, _v in _B16.items():
+    T[_k] = tuple(_v[:4])
+B16_HANT = {_k: _v[4] for _k, _v in _B16.items()}

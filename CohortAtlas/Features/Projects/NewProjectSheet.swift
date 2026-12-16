@@ -16,6 +16,8 @@ struct NewProjectSheet: View {
     @State private var libraryId: String?
     @State private var stored: [ProjectTemplate] = []
     @State private var shiftPolicy: DateShiftPolicy = .applyOnImport
+    /// b16: 让本机大模型设计 (the designer creates the project on 确定).
+    @State private var showDesigner = false
 
     enum Template: String, CaseIterable, Identifiable {
         case empty, wang, supplement
@@ -52,6 +54,15 @@ struct NewProjectSheet: View {
                         }
                         .pickerStyle(.inline)
                         .labelsHidden()
+                        // b16: describe the study in one sentence; the on-device model drafts the field dictionary.
+                        Button { showDesigner = true } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Label(L("designer.entry.new"), systemImage: "sparkles").font(Theme.body)
+                                Text(L("designer.entry.new.detail")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .accessibilityIdentifier("newProject.designer")
                         let preview = previewLabels
                         if !preview.isEmpty {
                             DisclosureGroup(LF("newProject.preview", preview.count)) {
@@ -91,6 +102,10 @@ struct NewProjectSheet: View {
             .onAppear { stored = (try? model.repository?.storedTemplates()) ?? [] }
             .navigationTitle(L("projects.new"))
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $showDesigner) {
+                TemplateDesignerView(mode: .newProject(name: name, center: center, ethics: ethics, policy: shiftPolicy)) { dismiss() }
+                    .appLanguage()
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L("common.cancel")) { dismiss() }.accessibilityIdentifier("newProject.cancel") }
                 ToolbarItem(placement: .confirmationAction) {

@@ -15,7 +15,11 @@ public enum LinkageAuditNote {
     /// Audit notes carry the basis only, never a value (审计只记方式).
     /// An admission-number hit says so in its own words (user decision 2026-12-14): "通过住院号指纹自动归档".
     public static func auto(_ b: LinkBasis) -> String {
-        b == .admissionNumber ? "\(autoPrefix) (\(b.rawValue)) · 通过住院号指纹自动归档" : "\(autoPrefix) (\(b.rawValue)) · 通过身份指纹自动归档"
+        switch b {
+        case .admissionNumber: return "\(autoPrefix) (\(b.rawValue)) · 通过住院号指纹自动归档"
+        case .sameSourceFile: return "\(autoPrefix) (\(b.rawValue)) · 同一份 PDF 切分的住院段，随已归档的段归档"
+        default: return "\(autoPrefix) (\(b.rawValue)) · 通过身份指纹自动归档"
+        }
     }
     public static let autoPrefix = "identity-link auto"
     /// The basis written into an automatic link's note (nil for any other note).
@@ -140,6 +144,92 @@ public struct IdentityLinker: Sendable {
                                birthYear: birthYear ?? probe?.derivedBirthYear)
         _ = try confirm(documentId: documentId, patientId: p.id, actor: actor, now: now)
         return p
+    }
+
+    /// b16 用这份病历新建患者: what a person confirmed on the sheet (name, sex, birth date read from the record and
+    /// checked or corrected by them). Memory only: only fingerprints (name; name + sex + birth date) are kept.
+    public struct ConfirmedIdentity: Sendable {
+        public var name: String?
+        public var sex: Sex
+        /// yyyy-MM-dd or yyyyMMdd.
+        public var birthDate: String?
+        public init(name: String?, sex: Sex, birthDate: String?) { self.name = name; self.sex = sex; self.birthDate = birthDate }
+    }
+
+    /// b16: new patient from an inbox record after a person confirmed its name / sex / birth date. The record's
+    /// ID / admission-number fingerprints are registered as read; the name fingerprints come from what the person
+    /// confirmed. Then every other waiting record is decided again (the other admissions of the same PDF, a later
+    /// admission with a new 住院号 found by the ID) — returns the patient and the records filed with it.
+    @discardableResult
+    public func createPatient(forDocument documentId: String, confirmed c: ConfirmedIdentity, actor: String,
+                              now: Date = Date()) throws -> (patient: Patient, alsoFiled: [String]) {
+        var v = try vault()
+        var probe = v.pending[documentId]?.probe ?? IdentityProbe()
+        let fp = try fingerprinter()
+        if let n = c.name, let f = fp.name(n) { probe.name = f }
+        let sexCode: String? = c.sex == .male ? "M" : c.sex == .female ? "F" : nil
+        if let n = c.name, let s = sexCode, let b = c.birthDate, let a = fp.auxiliary(name: n, sex: s, birthDate: b) { probe.auxiliary = a }
+        if let id = probe.nationalId, v.patients.values.contains(where: { $0.nationalId == id }) {
+            let code = v.patients.values.first { $0.nationalId == id }?.studyCode ?? ""
+            throw TypedIdError.nationalIdTaken(studyCode: code)
+        }
+        let decision = v.pending[documentId]?.decision ?? LinkDecision(kind: .inbox, basis: nil, candidates: [], contradiction: false)
+        v.pending[documentId] = PendingLink(documentId: documentId, probe: probe, decision: decision, at: now)
+        try vaults.save(v)
+        let birthYear = c.birthDate.flatMap { IdentityNormalize.birthDate($0) }.flatMap { Int($0.prefix(4)) } ?? probe.derivedBirthYear
+        let p = try newPatient(actor: actor, note: LinkageAuditNote.newPatient, sex: c.sex, birthYear: birthYear)
+        _ = try confirm(documentId: documentId, patientId: p.id, actor: actor, now: now)
+        let also = try relinkPending(actor: actor, now: now)
+        return (p, also)
+    }
+
+    /// b16: decide every waiting record again (after a new patient or new fingerprints): automatic links are made,
+    /// the rest keep their suggestion / inbox state. Segments of one bound PDF follow a sibling that has a patient
+    /// when nothing on them contradicts it. Returns the documents linked now.
+    @discardableResult
+    public func relinkPending(actor: String, now: Date = Date()) throws -> [String] {
+        var linked: [String] = []
+        let inbox = Set(try repository.inboxDocuments(projectId: projectId).map(\.id))
+        let pending = try vault().pending.filter { inbox.contains($0.key) }.sorted { $0.key < $1.key }
+        for (docId, p) in pending {
+            if try link(documentId: docId, probe: p.probe, actor: actor, now: now).linked { linked.append(docId); continue }
+            if try linkToSibling(documentId: docId, probe: p.probe, actor: actor, now: now) { linked.append(docId) }
+        }
+        return linked
+    }
+
+    /// A segment with no fingerprint of its own that matches nobody else follows the patient of a sibling segment.
+    func linkToSibling(documentId: String, probe: IdentityProbe, actor: String, now: Date) throws -> Bool {
+        var v = try vault()
+        let siblings = v.splitSiblings(of: documentId)
+        guard !siblings.isEmpty else { return false }
+        let owners = try repository.writer.read { db in
+            Set(try siblings.compactMap { try Document.fetchOne(db, key: $0)?.patientId })
+        }
+        guard owners.count == 1, let pid = owners.first, let row = v.patients[pid],
+              let patient = try repository.writer.read({ try Patient.fetchOne($0, key: pid) }) else { return false }
+        // Nothing on this segment may point elsewhere.
+        if let n = probe.nationalId, let rn = row.nationalId, n != rn { return false }
+        if let n = probe.nationalId, v.patients.values.contains(where: { $0.patientId != pid && $0.nationalId == n }) { return false }
+        if let a = probe.auxiliary, !row.auxiliary.isEmpty, !row.auxiliary.contains(a) { return false }
+        if let adm = probe.admissionNumber,
+           v.patients.values.contains(where: { $0.patientId != pid && $0.admissions.contains { $0.fingerprint == adm } }) { return false }
+        if let n = probe.name, let names = row.names, !names.isEmpty, !names.contains(n) { return false }
+        let stay = try stayHint(probe, patient: patient, vault: v)
+        let encounterId: String? = { if case .existing(let e, _) = stay { return e }; return nil }()
+        try assign(documentId: documentId, patient: patient, encounterId: encounterId, actor: actor, note: LinkageAuditNote.auto(.sameSourceFile))
+        v.register(probe, patientId: pid, studyCode: patient.studyCode, encounterId: encounterId, at: now)
+        let decision = LinkDecision(kind: .automatic, basis: .sameSourceFile, candidates: [pid], contradiction: false)
+        if case .createNew = stay { v.pending[documentId] = PendingLink(documentId: documentId, probe: probe, decision: decision, at: now) }
+        else { v.pending[documentId] = nil }
+        v.processed[documentId] = "auto"
+        try vaults.save(v)
+        return true
+    }
+
+    /// b16: remember that these documents were cut from one PDF.
+    public func rememberSplitGroup(_ groupId: String, documentIds: [String]) throws {
+        try vaults.update(projectId: projectId) { $0.rememberSplitGroup(groupId, documentIds: documentIds) }
     }
 
     /// New patient typed by a person, with an optional ID (only its fingerprint is kept). Throws when the ID

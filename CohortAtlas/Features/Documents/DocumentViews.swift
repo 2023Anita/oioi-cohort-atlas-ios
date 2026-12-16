@@ -60,6 +60,10 @@ struct DocumentListView: View {
                             Text(LF("documents.pages", d.pageCount)).font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary)
                             if let p = d.patientId.flatMap({ model.patient($0) }) { Text(p.studyCode).font(Theme.mono(.caption)).foregroundStyle(Theme.textSecondary) }
                         }
+                        if let o = try? model.repository?.origin(documentId: d.id) {
+                            Label(LF("split.segment.caption", o.segmentIndex + 1, o.segmentCount, o.firstPage, o.lastPage, o.sourcePageCount),
+                                  systemImage: "scissors").font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                        }
                         if let who = authors[d.id] {
                             Label(LF("documents.from", who), systemImage: "person.2").font(Theme.caption).foregroundStyle(Theme.accent)
                         }

@@ -12,6 +12,8 @@ struct FieldEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @State var field: FieldDefinition
     let isNew: Bool
+    /// b16: editing a field of a draft template (designer): the edited field goes back to the draft, nothing is stored.
+    var draftSave: ((FieldDefinition) -> Void)? = nil
 
     @State private var codes: [EditableCode] = []
     @State private var minText = ""
@@ -116,7 +118,7 @@ struct FieldEditorView: View {
                 } footer: {
                     Text(L("field.editor.itemFooter")).font(Theme.caption)
                 }
-                if !isNew {
+                if !isNew && draftSave == nil {
                     Section {
                         TextField(L("field.editor.note"), text: $note)
                     } footer: {
@@ -134,7 +136,7 @@ struct FieldEditorView: View {
                 ToolbarItem(placement: .cancellationAction) { Button(L("common.cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L("common.save")) { save() }
-                        .disabled(field.key.trimmingCharacters(in: .whitespaces).isEmpty || field.label.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .disabled((draftSave == nil && field.key.trimmingCharacters(in: .whitespaces).isEmpty) || field.label.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
             .onAppear(perform: load)
@@ -153,7 +155,7 @@ struct FieldEditorView: View {
         labelJa = field.labels["ja"] ?? ""
         labelDe = field.labels["de"] ?? ""
         labelHant = field.labels["zh-Hant"] ?? ""
-        if !isNew { keyLocked = (try? model.repository?.fieldHasData(projectId: field.projectId, key: field.key)) ?? true }
+        if !isNew && draftSave == nil { keyLocked = (try? model.repository?.fieldHasData(projectId: field.projectId, key: field.key)) ?? true }
     }
 
     private func save() {
@@ -176,6 +178,11 @@ struct FieldEditorView: View {
         if Set(cleaned.map(\.code)).count != cleaned.count { error = L("field.editor.duplicateCode"); return }
         f.codingTable = cleaned.isEmpty ? nil : CodingTable(id: f.codingTable?.id ?? NewID.make(), name: f.key,
                                                             codes: cleaned.map { var c = $0; if c.label.isEmpty { c.label = c.code }; return c })
+        if let draftSave {
+            draftSave(f)
+            dismiss()
+            return
+        }
         guard let repo = model.repository else { return }
         do {
             _ = try repo.saveField(f, actor: model.reviewer, note: note.trimmingCharacters(in: .whitespaces))

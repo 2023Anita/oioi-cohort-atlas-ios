@@ -6,7 +6,7 @@
                                           #     match, L() keys carry no placeholders, catalogs are in sync"""
 import json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from strings_table import T, INFO_PLIST
+from strings_table import T, INFO_PLIST, B16_HANT
 from extract_keys import collect
 
 LANGS = ["zh-Hans", "en", "ja", "de", "zh-Hant"]
@@ -27,7 +27,7 @@ def placeholders(s):
 
 
 def rows():
-    return {k: list(v) + [HANT.get(k, "")] for k, v in T.items()}
+    return {k: list(v) + [B16_HANT.get(k) or HANT.get(k, "")] for k, v in T.items()}
 
 
 def unit(v):

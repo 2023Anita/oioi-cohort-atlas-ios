@@ -121,12 +121,16 @@ enum DocumentPipeline {
                 source = .ocr
             }
             raw.append(contentsOf: lines.map(\.text))
-            lines = lines.map { l in
-                let (t, n) = Deidentifier.scrub(l.text)
+            pages.append(PageText(page: i + 1, lines: lines, source: source))
+        }
+        // b16: labelled identifiers, then every other occurrence of this record's own name / ID / 住院号.
+        let known = IdentityExtractor.knownValues(lines: raw)
+        pages = pages.map { p in
+            PageText(page: p.page, lines: p.lines.map { l in
+                let (t, n) = Deidentifier.scrub(l.text, known: known)
                 redactions += n
                 return TextLine(text: t, page: l.page, box: l.box, confidence: l.confidence)
-            }
-            pages.append(PageText(page: i + 1, lines: lines, source: source))
+            }, source: p.source)
         }
         return (pages, redactions, raw)
     }

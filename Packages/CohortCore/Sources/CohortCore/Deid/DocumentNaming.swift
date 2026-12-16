@@ -9,15 +9,15 @@ public enum DocumentNaming {
     /// File-name-safe kind labels (no spaces, no slashes) per app language.
     static let labels: [String: [DocumentKind: String]] = [
         "zh-Hans": [.labReport: "化验单", .admissionNote: "入院记录", .progressNote: "病程记录", .dischargeSummary: "出院小结",
-                    .operativeNote: "手术操作记录", .pathologyReport: "病理报告", .imagingReport: "影像报告", .other: "其他文档"],
+                    .operativeNote: "手术操作记录", .pathologyReport: "病理报告", .imagingReport: "影像报告", .other: "其他文档", .inpatientRecord: "住院病历"],
         "zh-Hant": [.labReport: "化驗單", .admissionNote: "入院記錄", .progressNote: "病程記錄", .dischargeSummary: "出院小結",
-                    .operativeNote: "手術操作記錄", .pathologyReport: "病理報告", .imagingReport: "影像報告", .other: "其他文件"],
+                    .operativeNote: "手術操作記錄", .pathologyReport: "病理報告", .imagingReport: "影像報告", .other: "其他文件", .inpatientRecord: "住院病歷"],
         "en": [.labReport: "LabReport", .admissionNote: "AdmissionNote", .progressNote: "ProgressNote", .dischargeSummary: "DischargeSummary",
-               .operativeNote: "OperativeNote", .pathologyReport: "PathologyReport", .imagingReport: "ImagingReport", .other: "Document"],
+               .operativeNote: "OperativeNote", .pathologyReport: "PathologyReport", .imagingReport: "ImagingReport", .other: "Document", .inpatientRecord: "InpatientRecord"],
         "ja": [.labReport: "検査報告", .admissionNote: "入院記録", .progressNote: "経過記録", .dischargeSummary: "退院サマリー",
-               .operativeNote: "手術処置記録", .pathologyReport: "病理報告", .imagingReport: "画像報告", .other: "その他文書"],
+               .operativeNote: "手術処置記録", .pathologyReport: "病理報告", .imagingReport: "画像報告", .other: "その他文書", .inpatientRecord: "入院診療録"],
         "de": [.labReport: "Laborbefund", .admissionNote: "Aufnahmebefund", .progressNote: "Verlaufsnotiz", .dischargeSummary: "Entlassbrief",
-               .operativeNote: "OP-Bericht", .pathologyReport: "Pathologiebefund", .imagingReport: "Bildgebungsbefund", .other: "Dokument"],
+               .operativeNote: "OP-Bericht", .pathologyReport: "Pathologiebefund", .imagingReport: "Bildgebungsbefund", .other: "Dokument", .inpatientRecord: "Krankenakte"],
     ]
 
     public static func kindLabel(_ kind: DocumentKind, language: String) -> String {

@@ -144,6 +144,8 @@ struct ReviewWorkspace: View {
             let focusEvent = events.first { if case .event(let id) = focused { $0.id == id } else { false } }
             let focusPage = focusLab?.sourcePage ?? focusEvent?.sourcePage ?? 1
             let focusBox = focusLab?.sourceBox ?? focusEvent?.sourceBox
+            // b16: a segment cut from a bound PDF shows where the page sits in the original file.
+            let origin = try? model.repository?.origin(documentId: doc.id)
             // Side by side only when the column is wide enough for a readable page next to the 400 pt list
             // (iPad landscape with all three columns leaves ~550 pt: the page shrank to a thumbnail).
             GeometryReader { geo in
@@ -151,6 +153,7 @@ struct ReviewWorkspace: View {
                     HStack(spacing: 0) {
                         PDFPageView(url: url, page: focusPage, highlight: focusBox)
                             .frame(maxWidth: .infinity)
+                            .overlay(alignment: .topLeading) { OriginalPageBadge(origin: origin, page: focusPage) }
                         Divider()
                         facts(doc: doc, specimens: specimens, labs: labs, observations: observations, events: events, values: values).frame(width: 400)
                     }
@@ -159,6 +162,7 @@ struct ReviewWorkspace: View {
                         .sheet(isPresented: $showOriginal) {
                             PDFPageView(url: url, page: focusPage, highlight: focusBox)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .overlay(alignment: .topLeading) { OriginalPageBadge(origin: origin, page: focusPage) }
                                 .ignoresSafeArea(edges: .bottom)
                                 .presentationDetents([.large, .medium])
                                 .presentationDragIndicator(.visible)
