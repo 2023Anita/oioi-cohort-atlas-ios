@@ -171,4 +171,4 @@ jobs:
           name: ${{ inputs.only || 'DemoWalkthroughUITests' }}-${{ inputs.lang || 'zh-Hans' }}-${{ inputs.appearance || 'light' }}-${{ inputs.content_size || 'large' }}-${{ matrix.kind }}
           path: demo_out/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 3
