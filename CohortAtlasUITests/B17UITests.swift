@@ -55,7 +55,8 @@ final class B17UITests: XCTestCase {
         add(screenshot(app, "b17_03_detail_quick_then_full_\(device)"))
 
         // Keep working: close the detail, open another section; the bar stays and extraction continues.
-        byId(app, "extract.detail.done").tap()
+        // The toolbar button is listed twice in the accessibility tree (bar + sheet): take the first.
+        app.buttons.matching(identifier: "extract.detail.done").firstMatch.tap()
         XCTAssertTrue(bar.waitForExistence(timeout: 10))
         if isPad {
             openSection(app, "patients", isPad: true)

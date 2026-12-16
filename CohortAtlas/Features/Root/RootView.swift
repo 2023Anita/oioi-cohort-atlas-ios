@@ -119,13 +119,12 @@ struct RootView: View {
         .overlay(alignment: .bottom) {
             // b11 fix: on iPad / Mac the undo bar sits at the bottom of the content area (RegularSectionArea), so it
             // no longer covers the sidebar's last row (导出). b15: on iPhone toast + undo bar sit above the tab bar.
-            if hSize == .regular {
-                VStack(spacing: 8) {
-                    ExtractionStatusBar()
-                    ToastView()
-                }
-                .padding(.bottom, 12)
-            }
+            if hSize == .regular { ToastView() }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            // b17: iPad / Mac — the extraction bar sits at the bottom right, over the content area, never over the
+            // sidebar (the same reason the undo bar moved into the content area in b11).
+            if hSize == .regular { ExtractionStatusBar().padding(.bottom, 12) }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             withAnimation(.easeOut(duration: 0.2)) { keyboardUp = true }
