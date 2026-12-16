@@ -28,10 +28,20 @@ final class B16UITests: XCTestCase {
         return Int(l[r])
     }
 
-    @MainActor private func waitLabel(_ e: XCUIElement, contains text: String, timeout: TimeInterval = 5) -> Bool {
+    @MainActor private func waitLabel(_ e: XCUIElement, contains text: String, timeout: TimeInterval = 20) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while !label(e).contains(text) && Date() < deadline { Thread.sleep(forTimeInterval: 0.2) }
         return label(e).contains(text)
+    }
+
+    /// Exists and hittable within the timeout (polls; a single isHittable right after appearing was flaky on iPad).
+    @MainActor private func hittable(_ e: XCUIElement, within timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if e.exists && e.isHittable { return true }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return e.exists && e.isHittable
     }
 
     @MainActor private func titleShown(_ app: XCUIApplication) -> Bool {
@@ -65,7 +75,7 @@ final class B16UITests: XCTestCase {
         let macRow = containing(app, "苹果系统附带的 __MACOSX 文件")
         if scrollUntil(app, macRow, swipes: 3) {
             macRow.tap()
-            _ = containing(app, "._住院病历合订本").waitForExistence(timeout: 5)
+            _ = containing(app, "._住院病历合订本").waitForExistence(timeout: 20)
             add(screenshot(app, "b16_02_import_skipped_\(device)"))
         }
         XCTAssertTrue(scrollUntil(app, containing(app, "第 1/5 段"), swipes: 4), "segment caption")
@@ -83,7 +93,7 @@ final class B16UITests: XCTestCase {
         XCTAssertTrue(confirm.gone(within: 30), "sheet closed")
         toTop(app)
         let waiting = byId(app, "addRecords.count.waiting")
-        XCTAssertTrue(waiting.waitForExistence(timeout: 10))
+        XCTAssertTrue(waiting.waitForExistence(timeout: 25))
         let deadline = Date().addingTimeInterval(20)
         while num(waiting) != 0 && Date() < deadline { Thread.sleep(forTimeInterval: 0.5) }
         XCTAssertEqual(num(byId(app, "addRecords.count.filed")), 6, "all six filed to one patient: \(label(byId(app, "addRecords.count.filed")))")
@@ -145,8 +155,9 @@ final class B16UITests: XCTestCase {
         XCTAssertTrue(byId(app, "designer.change.modify.smoking_status").exists)
         XCTAssertTrue(byId(app, "designer.change.remove.pdl1_tps").exists)
         let apply = app.buttons.matching(identifier: "designer.changes.apply").firstMatch
-        XCTAssertTrue(apply.waitForExistence(timeout: 5) && apply.isHittable, "应用所选 visible, not under the input bar")
-        XCTAssertTrue(app.buttons.matching(identifier: "designer.changes.discard").firstMatch.isHittable)
+        // b13: the slow iPad simulator (main CI 49828223661 a2) needed longer than 5 s to settle the bottom bar.
+        XCTAssertTrue(hittable(apply, within: 25), "应用所选 visible, not under the input bar")
+        XCTAssertTrue(hittable(app.buttons.matching(identifier: "designer.changes.discard").firstMatch, within: 20))
         XCTAssertTrue(titleShown(app), "title visible")
         add(screenshot(app, "b16_09_designer_changes_\(device)"))
         // Reject the removal with its own switch, apply the rest.
@@ -154,13 +165,13 @@ final class B16UITests: XCTestCase {
         if !removal.isHittable { _ = scrollUntil(app, removal, swipes: 3) }
         XCTAssertEqual(removal.value as? String, "1")
         removal.tap()
-        let off = Date().addingTimeInterval(5)
+        let off = Date().addingTimeInterval(20)
         while (removal.value as? String) != "0" && Date() < off { Thread.sleep(forTimeInterval: 0.2) }
         XCTAssertEqual(removal.value as? String, "0", "switch off")
         XCTAssertTrue(apply.label.contains("3"), "3 of 4 ticked: \(apply.label)")
         apply.tap()
         let version = byId(app, "designer.version")
-        XCTAssertTrue(version.waitForExistence(timeout: 10))
+        XCTAssertTrue(version.waitForExistence(timeout: 25))
         XCTAssertTrue(waitLabel(version, contains: "22 "), "20 + 2 added, removal rejected: \(label(version))")
         XCTAssertTrue(scrollUntil(app, byId(app, "designer.field.pdl1_tps"), swipes: 10), "rejected removal not applied")
         XCTAssertTrue(scrollUntil(app, byId(app, "designer.field.asa_class"), swipes: 10), "accepted add applied")
@@ -175,7 +186,7 @@ final class B16UITests: XCTestCase {
         XCTAssertTrue(byId(app, "designer.history.restore.1").waitForExistence(timeout: 30), "version history")
         // Version 2 = accepted changes with the PD-L1 removal switched off: its note must not name PD-L1.
         let note2 = byId(app, "designer.history.note.2")
-        XCTAssertTrue(note2.waitForExistence(timeout: 5), "version 2 note")
+        XCTAssertTrue(note2.waitForExistence(timeout: 20), "version 2 note")
         XCTAssertFalse(label(note2).contains("PD-L1"), "rejected removal not in the history note: \(label(note2))")
         add(screenshot(app, "b16_10_designer_history_\(device)"))
         app.terminate()

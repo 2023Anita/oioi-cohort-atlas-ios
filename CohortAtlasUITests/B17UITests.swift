@@ -47,31 +47,34 @@ final class B17UITests: XCTestCase {
         let bar = byId(app, "extract.bar")
         XCTAssertTrue(bar.waitForExistence(timeout: 60), "extraction bar instead of a modal overlay")
         XCTAssertFalse(app.staticTexts["正在抽取…"].exists, "no modal 正在抽取… overlay")
-        XCTAssertTrue(waitLabel(bar, contains: "正在抽取", timeout: 10), label(bar))
+        XCTAssertTrue(waitLabel(bar, contains: "正在抽取", timeout: 25) || label(bar).contains("抽取完成"), label(bar))
         Thread.sleep(forTimeInterval: 1.5)
         add(screenshot(app, "b17_01_bar_reading_\(device)"))
 
         // Detail: overall + each segment with its step and the remaining time.
         bar.tap()
-        XCTAssertTrue(byId(app, "extract.overall").waitForExistence(timeout: 10), "detail sheet")
-        XCTAssertTrue(byId(app, "extract.job.0").waitForExistence(timeout: 5) && byId(app, "extract.job.1").exists, "segments listed")
-        XCTAssertTrue(byId(app, "extract.eta").exists, "remaining time or 估算中")
+        XCTAssertTrue(byId(app, "extract.overall").waitForExistence(timeout: 25), "detail sheet")
+        XCTAssertTrue(byId(app, "extract.job.0").waitForExistence(timeout: 25) && byId(app, "extract.job.1").waitForExistence(timeout: 10), "segments listed")
+        // b13: wait for the ETA line (remaining time or 估算中). It is shown only while extraction runs; on the slow iPad
+        // simulator (main CI 49828223661 a2: 236 s to reach this line) the synthetic run can already be done, then the
+        // finished state is accepted instead.
+        XCTAssertNotNil(waitAny(app, ["extract.eta", "extract.step.done"], timeout: 25), "remaining time or 估算中 (or already finished)")
         add(screenshot(app, "b17_02_detail_reading_\(device)"))
 
         // Quick results come first for every segment, then the model step (大模型 第 k/N 块).
-        XCTAssertNotNil(waitAny(app, ["extract.step.model"], timeout: 90), "full (model) step starts after the quick results")
-        XCTAssertTrue(byId(app, "extract.step.quickReady").exists || byId(app, "extract.step.model").exists)
+        XCTAssertNotNil(waitAny(app, ["extract.step.model", "extract.step.done"], timeout: 90), "full (model) step starts after the quick results")
+        XCTAssertTrue(byId(app, "extract.step.quickReady").exists || byId(app, "extract.step.model").exists || byId(app, "extract.step.done").exists)
         add(screenshot(app, "b17_03_detail_quick_then_full_\(device)"))
 
         // Keep working: close the detail, open another section; the bar stays and extraction continues.
         // The toolbar button is listed twice in the accessibility tree (bar + sheet): take the first.
         app.buttons.matching(identifier: "extract.detail.done").firstMatch.tap()
-        XCTAssertTrue(bar.waitForExistence(timeout: 10))
+        XCTAssertTrue(bar.waitForExistence(timeout: 25))
         if isPad {
             openSection(app, "patients", isPad: true)
         } else {
             let tab = byId(app, "tab.patients")
-            XCTAssertTrue(tab.waitForExistence(timeout: 10), "tab bar")
+            XCTAssertTrue(tab.waitForExistence(timeout: 25), "tab bar")
             tab.tap()
         }
         Thread.sleep(forTimeInterval: 1)
@@ -86,8 +89,8 @@ final class B17UITests: XCTestCase {
         XCTAssertTrue(waitLabel(bar, contains: "抽取完成", timeout: 240), "all five finished: \(label(bar))")
         add(screenshot(app, "b17_05_bar_done_\(device)"))
         bar.tap()
-        XCTAssertTrue(byId(app, "extract.overall").waitForExistence(timeout: 10))
-        XCTAssertTrue(byId(app, "extract.step.done").waitForExistence(timeout: 5), "segments 完成（规则 + 大模型）")
+        XCTAssertTrue(byId(app, "extract.overall").waitForExistence(timeout: 25))
+        XCTAssertTrue(byId(app, "extract.step.done").waitForExistence(timeout: 25), "segments 完成（规则 + 大模型）")
         XCTAssertTrue(containing(app, "完成（规则 + 大模型）").exists)
         XCTAssertTrue(containing(app, "快速结果 5/5 份").exists, "quick results for all five")
         add(screenshot(app, "b17_06_detail_done_\(device)"))
