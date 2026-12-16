@@ -417,6 +417,7 @@ struct TemplateDesignerView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(LF("designer.version.caption", v.number, v.fields.count)).font(Theme.body.weight(v.number == ws.currentVersion.number ? .semibold : .regular))
                                 Text(v.note).font(Theme.caption).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("designer.history.note.\(v.number)")
                                 Text(DayMath.iso(v.at)).font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary)
                             }
                             Spacer(minLength: 8)
@@ -541,9 +542,18 @@ struct TemplateDesignerView: View {
 
     private func applyChanges() {
         guard workspace != nil else { return }
-        let note = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
-        workspace?.apply(changes, accepted: accepted, note: note.isEmpty ? L("designer.version.changes") : note)
+        // The note lists the ticked changes only (not the request text, which may name a switched-off change).
+        workspace?.apply(changes, accepted: accepted, words: Self.noteWords)
         changes = []; accepted = []; instruction = ""
+    }
+
+    /// Version-note pieces in the UI language.
+    @MainActor static var noteWords: TemplateChangeNoteWords {
+        let code = AppLanguage.shared.code
+        return TemplateChangeNoteWords(added: LF("designer.version.note.added", "%@"), modified: LF("designer.version.note.modified", "%@"),
+                                       removed: LF("designer.version.note.removed", "%@"), listSeparator: L("designer.version.note.list"),
+                                       groupSeparator: L("designer.version.note.group"), fallback: L("designer.version.changes"),
+                                       englishLabels: code.hasPrefix("en") || code.hasPrefix("de"))
     }
 
     private func confirm() {

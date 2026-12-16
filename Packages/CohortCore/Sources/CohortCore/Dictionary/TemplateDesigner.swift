@@ -352,6 +352,28 @@ public struct TemplateChange: Sendable, Hashable, Identifiable {
     }
 }
 
+/// Localised pieces of a version note built from accepted changes (the app passes its UI language's strings).
+public struct TemplateChangeNoteWords: Sendable, Hashable {
+    /// Formats with one "%@" for the joined field labels.
+    public var added: String, modified: String, removed: String
+    public var listSeparator: String, groupSeparator: String
+    /// Used when nothing was ticked (apply then makes no version anyway).
+    public var fallback: String
+    /// English field labels (en / de UI) instead of the Chinese ones.
+    public var englishLabels: Bool
+
+    public init(added: String, modified: String, removed: String, listSeparator: String, groupSeparator: String,
+                fallback: String, englishLabels: Bool) {
+        self.added = added; self.modified = modified; self.removed = removed
+        self.listSeparator = listSeparator; self.groupSeparator = groupSeparator
+        self.fallback = fallback; self.englishLabels = englishLabels
+    }
+
+    public static let zhHans = TemplateChangeNoteWords(added: "添加：%@", modified: "修改：%@", removed: "删除：%@",
+                                                       listSeparator: "、", groupSeparator: "；", fallback: "接受的修改",
+                                                       englishLabels: false)
+}
+
 public struct TemplateVersion: Sendable, Hashable, Identifiable {
     public var number: Int
     public var fields: [FieldDefinition]
@@ -413,6 +435,32 @@ public struct TemplateWorkspace: Sendable, Hashable {
         guard next != current else { return false }
         push(next, note: note, at: at)
         return true
+    }
+
+    /// Apply the accepted changes as one new version whose note lists only those changes (b16 fix: a switched-off
+    /// change must not appear in the history note, unlike the request text).
+    @discardableResult
+    public mutating func apply(_ changes: [TemplateChange], accepted: Set<String>, words: TemplateChangeNoteWords,
+                               at: Date = Date()) -> Bool {
+        apply(changes, accepted: accepted, note: Self.note(for: changes, accepted: accepted, words: words), at: at)
+    }
+
+    /// "添加：ASA 分级、手术时长；修改：吸烟；删除：PD-L1", built from the ticked changes only, in change order per kind.
+    public static func note(for changes: [TemplateChange], accepted: Set<String>, words: TemplateChangeNoteWords) -> String {
+        let chosen = changes.filter { accepted.contains($0.id) }
+        func label(_ c: TemplateChange) -> String {
+            let f = c.after ?? c.before
+            let zh = f?.label ?? "", en = f?.labelEn ?? ""
+            let l = words.englishLabels ? (en.isEmpty ? zh : en) : (zh.isEmpty ? en : zh)
+            return l.isEmpty ? c.key : l
+        }
+        var parts: [String] = []
+        for (op, format) in [(TemplateChange.Op.add, words.added), (.modify, words.modified), (.remove, words.removed)] {
+            let labels = chosen.filter { $0.op == op }.map(label)
+            guard !labels.isEmpty else { continue }
+            parts.append(format.replacingOccurrences(of: "%@", with: labels.joined(separator: words.listSeparator)))
+        }
+        return parts.isEmpty ? words.fallback : parts.joined(separator: words.groupSeparator)
     }
 
     public static func applying(_ changes: [TemplateChange], to fields: [FieldDefinition]) -> [FieldDefinition] {

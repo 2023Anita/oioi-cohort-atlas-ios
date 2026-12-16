@@ -136,9 +136,9 @@ struct B16ScreenHost: View {
     /// Three versions: model draft → accepted changes (removal rejected) → one field edited by hand.
     private static func historyWorkspace() -> TemplateWorkspace {
         let f = draft()
-        let (text, changes) = revision(f)
+        let (_, changes) = revision(f)
         var ws = TemplateWorkspace(fields: f, note: L("designer.version.draft"))
-        ws.apply(changes, accepted: Set(changes.filter { $0.op != .remove }.map(\.id)), note: text)
+        ws.apply(changes, accepted: Set(changes.filter { $0.op != .remove }.map(\.id)), words: TemplateDesignerView.noteWords)
         if var e = ws.current.first(where: { $0.key == "ecog_ps" }) {
             e.label = "ECOG 体能评分"
             ws.save(field: e, note: LF("designer.version.manual", e.label))

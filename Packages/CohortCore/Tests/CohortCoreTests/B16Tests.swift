@@ -342,6 +342,37 @@ final class B16TemplateDesignerTests: XCTestCase {
         XCTAssertEqual(ws.versions.count, 2)
     }
 
+    /// b16 fix: the history note of applied changes names only the ticked ones (not the request text), so a rejected
+    /// removal of PD-L1 does not show up in it.
+    func testVersionNoteListsOnlyTheTickedChanges() throws {
+        let fields = try draft()
+        let request = "加上 ASA 分级和手术时长，把吸烟改成包年，删除 PD-L1"
+        let p = TemplateDesignPrompt.revise(fields: fields, instruction: request)
+        let (changes, _) = try TemplateDraftParser.parseRevision(model.respond(system: p.system, user: p.user), current: fields)
+        let removal = try XCTUnwrap(changes.first { $0.op == .remove && $0.key == "pdl1_tps" })
+        let removedLabel = try XCTUnwrap(removal.before?.label)
+        var ws = TemplateWorkspace(fields: fields, note: "模型草稿")
+        XCTAssertTrue(ws.apply(changes, accepted: Set(changes.map(\.id)).subtracting([removal.id]), words: .zhHans))
+        let note = ws.currentVersion.note
+        XCTAssertEqual(ws.currentVersion.number, 2)
+        XCTAssertFalse(note.contains("PD-L1"), "rejected removal not in the note: \(note)")
+        XCTAssertFalse(note.contains(removedLabel), "rejected removal not in the note: \(note)")
+        XCTAssertFalse(note.contains("删除"), "no removal applied: \(note)")
+        XCTAssertNotEqual(note, request)
+        for c in changes where c.id != removal.id {
+            XCTAssertTrue(note.contains(try XCTUnwrap(c.after?.label)), "ticked \(c.key) named: \(note)")
+        }
+        XCTAssertTrue(note.hasPrefix("添加："), note)
+        XCTAssertTrue(note.contains("；修改："), note)
+        // Removal alone ticked → only the removal; English labels when asked for.
+        let en = TemplateChangeNoteWords(added: "Added: %@", modified: "Changed: %@", removed: "Removed: %@", listSeparator: ", ",
+                                         groupSeparator: "; ", fallback: "Accepted changes", englishLabels: true)
+        let only = TemplateWorkspace.note(for: changes, accepted: [removal.id], words: en)
+        XCTAssertTrue(only.hasPrefix("Removed: "), only)
+        XCTAssertFalse(only.contains("Added"), only)
+        XCTAssertEqual(TemplateWorkspace.note(for: changes, accepted: [], words: en), "Accepted changes")
+    }
+
     func testRevisionDiffAcceptRejectUndoRedoAndHistory() throws {
         var ws = TemplateWorkspace(fields: try draft(), note: "模型草稿")
         let before = ws.current

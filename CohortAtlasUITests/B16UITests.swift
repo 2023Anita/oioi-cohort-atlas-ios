@@ -173,6 +173,10 @@ final class B16UITests: XCTestCase {
 
         app = open("designer-history")
         XCTAssertTrue(byId(app, "designer.history.restore.1").waitForExistence(timeout: 30), "version history")
+        // Version 2 = accepted changes with the PD-L1 removal switched off: its note must not name PD-L1.
+        let note2 = byId(app, "designer.history.note.2")
+        XCTAssertTrue(note2.waitForExistence(timeout: 5), "version 2 note")
+        XCTAssertFalse(label(note2).contains("PD-L1"), "rejected removal not in the history note: \(label(note2))")
         add(screenshot(app, "b16_10_designer_history_\(device)"))
         app.terminate()
 
