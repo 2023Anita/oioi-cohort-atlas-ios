@@ -23,10 +23,14 @@ import CohortCore
 /// What the app needs from an on-device model.
 protocol OnDeviceModel: Sendable {
     var versionTag: String { get }
-    /// Rule output in, rule output + model facts / corrections / field values out (all pending review).
-    func extractFacts(_ input: ExtractionInput, ruleOutput: ExtractionOutput, projectId: String,
-                      dictionary: LabDictionary) async throws -> ExtractionOutput
-    /// Load time, memory and token rates of the last `extractFacts` call (also after it threw).
+    /// b17: one document's planned model calls (CohortCore.ModelPlanner): begin → generate per call → finish.
+    /// The engine stays loaded between documents (resident); answers are validated and merged by ModelPlanner.apply.
+    func beginExtraction() async
+    func generate(_ call: ModelCall) async throws -> String
+    /// Metrics of the calls since `beginExtraction` (load time, memory, token rates), plus how the system-prompt
+    /// prefix was handled ("clone" = KV state of the shared system prompt reused, "fresh" = new conversation per call).
+    func finishExtraction(error: (any Error)?) async -> (ModelRunMetrics, String)
+    /// Load time, memory and token rates of the last run (also after it threw).
     func runMetrics() async -> ModelRunMetrics
     /// Load (if needed) and answer one fixed synthetic prompt; never throws (errors are in the metrics).
     func deviceTest() async -> ModelDeviceTest
@@ -48,14 +52,18 @@ actor MedGemmaEngine: OnDeviceModel {
     nonisolated let versionTag = "medgemma2-e4b-it/litertlm-0.20.1"
     /// KV cache (prompt + answer). The model's context is 8192; 8192 fits a 12 GB device (Google's E4B guidance).
     static let maxTokens = 8192
-    /// Document characters per prompt. CJK text is about one token per character, so a page chunk stays
-    /// well inside the context together with the instructions and a 1 500-token answer.
-    static let chunkChars = 4_500
+    /// Answer budget of the device test / template designer calls (b17 extraction calls carry their own 300–600).
     static let maxAnswerTokens = 1_500
 
     private let modelPath: String
     private var engine: Engine?
     private var metrics = ModelRunMetrics()
+    /// b17: one conversation per shared system prompt whose KV state is cloned for each call (LiteRT-LM
+    /// Conversation.clone, v0.20.1), so the system prompt is not prefilled again. Only the current step's base is
+    /// kept (KV memory); dropped at the end of a document. Off with UserDefaults "ca.model.prefixReuse" = false.
+    private var base: (key: String, conversation: Conversation)?
+    private var prefixMode = "fresh"
+    static var prefixReuseEnabled: Bool { UserDefaults.standard.object(forKey: "ca.model.prefixReuse") as? Bool ?? true }
 
     init(modelPath: String) { self.modelPath = modelPath }
 
@@ -84,7 +92,7 @@ actor MedGemmaEngine: OnDeviceModel {
     }
 
     /// Drop the engine (memory warning / model deleted).
-    func unload() { engine = nil }
+    func unload() { base = nil; engine = nil }
 
     func runMetrics() -> ModelRunMetrics { metrics }
 
@@ -187,58 +195,62 @@ actor MedGemmaEngine: OnDeviceModel {
         }
     }
 
-    func extractFacts(_ input: ExtractionInput, ruleOutput: ExtractionOutput, projectId: String,
-                      dictionary: LabDictionary) async throws -> ExtractionOutput {
+    func beginExtraction() {
         beginRun()
-        do {
-            let out = try await extractFactsBody(input, ruleOutput: ruleOutput, projectId: projectId, dictionary: dictionary)
-            endRun(error: nil)
-            return out
-        } catch {
-            endRun(error: error)
-            throw error
-        }
+        prefixMode = "fresh"
     }
 
-    private func extractFactsBody(_ input: ExtractionInput, ruleOutput: ExtractionOutput, projectId: String,
-                                  dictionary: LabDictionary) async throws -> ExtractionOutput {
-        var out = ruleOutput
-        let version = versionTag
-        // 1. Facts + lab corrections, page chunk by page chunk.
-        for chunk in Self.chunks(input.pages, maxChars: Self.chunkChars) {
-            let pagesInChunk = Set(chunk.map(\.page))
-            let labs = out.labs.filter { pagesInChunk.contains($0.sourcePage ?? 1) && $0.reviewStatus == .pending }
-            let p = ModelFacts.prompt(pages: chunk, labs: labs, maxChars: Self.chunkChars + 200)
-            let answer = try await ask(system: p.system, user: p.user, schema: ModelFacts.jsonSchema)
-            let r = ModelFacts.parse(answer, pages: chunk, labs: labs, ruleEvents: out.events, patientId: input.patientId,
-                                     documentId: input.documentId, modelVersion: version, dictionary: dictionary)
-            ModelFacts.merge(r, into: &out)
-        }
-        // 2. Research fields from the project dictionary (whole document, truncated to one chunk).
-        if !input.fields.isEmpty {
-            let p = LLMExtraction.prompt(fields: input.fields, pages: input.pages, maxChars: Self.chunkChars)
-            let answer = try await ask(system: p.system, user: p.user, schema: nil)
-            let source = input.pages.map(\.text).joined(separator: "\n")
-            for c in LLMExtraction.parse(answer, fields: input.fields, sourceText: source) {
-                out.fieldValues.append(FieldValue(projectId: projectId, patientId: input.patientId, fieldKey: c.fieldKey, value: c.value,
-                                                  missing: c.missing, origin: .extracted, sourceDocumentId: input.documentId,
-                                                  confidence: c.confidence, reviewStatus: .pending, updatedBy: version))
+    func finishExtraction(error: (any Error)?) -> (ModelRunMetrics, String) {
+        endRun(error: error)
+        base = nil
+        return (metrics, prefixMode)
+    }
+
+    func generate(_ call: ModelCall) async throws -> String {
+        let e = try await loaded()
+        let key = (call.schemaJSON == nil ? "u|" : "c|") + call.system
+        let reuse = Self.prefixReuseEnabled
+        let current = reuse && base?.key == key ? base?.conversation : nil
+        if base?.key != key { base = nil }         // only the current step's base stays in memory
+        let r = try await Self.runReusing(e, base: current, reuse: reuse, system: call.system, user: call.user,
+                                          schemaJSON: call.schemaJSON, maxTokens: call.maxTokens)
+        if let b = r.newBase { base = (key, b) }
+        if r.cloned { prefixMode = "clone" }
+        metrics.addCall(prefillTokens: r.stats.prefillTokens, prefillTokensPerSecond: r.stats.prefillTPS, decodeTokens: r.stats.decodeTokens,
+                        decodeTokensPerSecond: r.stats.decodeTPS, timeToFirstToken: r.stats.ttft)
+        let fp = MemoryProbe.footprint()
+        metrics.noteMemory(footprint: fp?.current, peak: fp?.peak)
+        return r.answer
+    }
+
+    /// Carries the base conversation back into the actor (only ever used from it; never shared).
+    struct ReuseResult: @unchecked Sendable { var answer: String; var stats: CallStats; var newBase: Conversation?; var cloned: Bool }
+
+    /// Clone the base conversation of this system prompt (created on first use) and ask on the clone, so the base
+    /// keeps only the system prompt. Any failure of the clone path falls back to the b16 path (fresh conversation,
+    /// constrained JSON first, then unconstrained).
+    private nonisolated static func runReusing(_ e: Engine, base: Conversation?, reuse: Bool, system: String, user: String,
+                                               schemaJSON: String?, maxTokens: Int) async throws -> ReuseResult {
+        if reuse, let schemaJSON {
+            do {
+                let b: Conversation
+                if let base { b = base } else {
+                    let config = ConversationConfig(systemMessage: Message(system),
+                                                    samplerConfig: try SamplerConfig(topK: 1, topP: 1.0, temperature: 0.0),
+                                                    thinkingConfig: ThinkingConfig(enableThinking: false, thinkingTokenBudget: 0),
+                                                    enableResponseFormat: true)
+                    b = try await e.createConversation(with: config)
+                }
+                let conv = try b.clone()
+                let format = try ResponseFormat.json(schema: schemaJSON)
+                let r = try await conv.sendMessage(Message(user), maxOutputTokens: maxTokens, responseFormat: format)
+                return ReuseResult(answer: r.toString, stats: stats(conv), newBase: b, cloned: true)
+            } catch {
+                // fall through to a fresh conversation
             }
         }
-        out.engine = "\(ruleOutput.engine)+\(version)"
-        return out
-    }
-
-    /// Consecutive pages up to `maxChars` (a longer single page is its own chunk; the prompt truncates it).
-    static func chunks(_ pages: [PageText], maxChars: Int) -> [[PageText]] {
-        var out: [[PageText]] = [], cur: [PageText] = [], n = 0
-        for p in pages {
-            let c = p.text.count
-            if !cur.isEmpty, n + c > maxChars { out.append(cur); cur = []; n = 0 }
-            cur.append(p); n += c
-        }
-        if !cur.isEmpty { out.append(cur) }
-        return out
+        let (answer, st) = try await run(e, system: system, user: user, schemaJSON: schemaJSON, maxTokens: maxTokens)
+        return ReuseResult(answer: answer, stats: st, newBase: nil, cloned: false)
     }
 }
 #endif

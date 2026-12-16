@@ -248,16 +248,18 @@ public enum LLMExtraction {
     public static func parse(_ response: String, fields: [FieldDefinition], sourceText: String) -> [Candidate] {
         guard let json = firstJSONObject(in: response), let data = json.data(using: .utf8),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let arr = obj["fields"] as? [[String: Any]] else { return [] }
+              let arr = (obj["fields"] ?? obj["f"]) as? [[String: Any]] else { return [] }
         let byKey = Dictionary(fields.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
         let normalizedSource = TextNorm.key(sourceText)
         var out: [Candidate] = []
         for item in arr {
-            guard let key = item["key"] as? String, let f = byKey[key] else { continue }
-            let raw = (item["value"] as? String) ?? (item["value"] as? NSNumber)?.stringValue
-            let missing = (item["missing"] as? String).flatMap(MissingCode.init(rawValue:))
-            var conf = min(1, max(0, (item["confidence"] as? NSNumber)?.doubleValue ?? 0.5))
-            let evidence = (item["evidence"] as? String) ?? ""
+            // b17: compact answers use k / v / m / e / c / p.
+            func any(_ long: String, _ short: String) -> Any? { item[long] ?? item[short] }
+            guard let key = any("key", "k") as? String, let f = byKey[key] else { continue }
+            let raw = (any("value", "v") as? String) ?? (any("value", "v") as? NSNumber)?.stringValue
+            let missing = (any("missing", "m") as? String).flatMap(MissingCode.init(rawValue:))
+            var conf = min(1, max(0, (any("confidence", "c") as? NSNumber)?.doubleValue ?? 0.5))
+            let evidence = (any("evidence", "e") as? String) ?? ""
             // Grounding: evidence must be found in the (normalised) source, otherwise the value is suspect.
             if evidence.isEmpty || !normalizedSource.contains(TextNorm.key(evidence)) { conf = min(conf, 0.3) }
             var value: String?
@@ -268,7 +270,7 @@ public enum LLMExtraction {
             }
             guard value != nil || missing != nil else { continue }
             out.append(Candidate(fieldKey: key, value: value, missing: missing, evidence: evidence,
-                                 page: (item["page"] as? NSNumber)?.intValue, confidence: (conf * 100).rounded() / 100))
+                                 page: (any("page", "p") as? NSNumber)?.intValue, confidence: (conf * 100).rounded() / 100))
         }
         return out
     }

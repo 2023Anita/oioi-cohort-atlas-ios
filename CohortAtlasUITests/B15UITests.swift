@@ -119,7 +119,9 @@ final class B15UITests: XCTestCase {
         field.typeText("486\n")
 
         // 已保存 · 撤销, then the value goes back.
-        guard let undo = hittable(app, "undo.button") else { return XCTFail("已保存 · 撤销 bar after the save") }
+        // 25 s (the UI-test window is 45 s): on the Intel iPhone simulator one snapshot of the button query right after
+        // the save took ~16 s, so the 8 s default ran out after a single look (main CI 49761166200, line 122).
+        guard let undo = hittable(app, "undo.button", timeout: 25) else { return XCTFail("已保存 · 撤销 bar after the save") }
         add(screenshot(app, "b15_card_saved_light_\(device)"))
         undo.tap()
         // The 胸水 LDH group holds one patient (第 1 / 1 条), so the card closed after the save (nothing left to
