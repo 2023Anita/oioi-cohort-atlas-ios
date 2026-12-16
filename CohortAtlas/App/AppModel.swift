@@ -76,6 +76,8 @@ final class AppModel {
     var missingStats: [FieldMissingStat] = []
     var labDictionary: LabDictionary = .builtIn
     var busy: String?
+    /// b17: background extraction (replaces the modal 正在抽取… overlay).
+    let extraction = ExtractionQueue()
     var toast: String?
     /// Settings sheet; lives here so it survives the RootView rebuild on a language switch.
     var showSettings = false

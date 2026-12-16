@@ -241,15 +241,18 @@ public struct ExtractionRun: Codable, Sendable, Hashable, Identifiable {
     public var items: [EvalItem]
     /// Load time, memory and tokens / s of the model part of this run (b4; nil for rules-only runs and older runs).
     public var modelMetrics: ModelRunMetrics?
+    /// b17: per-stage timings (read / route / rules / rule fields / model calls / save); nil for older runs.
+    public var stages: ExtractionStages?
 
     public init(id: String = NewID.make(), projectId: String, documentId: String, startedAt: Date = Date(), engine: String,
                 pageCount: Int, textSource: String, characterCount: Int, readSeconds: Double, ruleSeconds: Double,
                 modelSeconds: Double? = nil, totalSeconds: Double, modelStatus: String = "", items: [EvalItem] = [],
-                modelMetrics: ModelRunMetrics? = nil) {
+                modelMetrics: ModelRunMetrics? = nil, stages: ExtractionStages? = nil) {
         self.id = id; self.projectId = projectId; self.documentId = documentId; self.startedAt = startedAt; self.engine = engine
         self.pageCount = pageCount; self.textSource = textSource; self.characterCount = characterCount
         self.readSeconds = readSeconds; self.ruleSeconds = ruleSeconds; self.modelSeconds = modelSeconds
         self.totalSeconds = totalSeconds; self.modelStatus = modelStatus; self.items = items; self.modelMetrics = modelMetrics
+        self.stages = stages
     }
 }
 

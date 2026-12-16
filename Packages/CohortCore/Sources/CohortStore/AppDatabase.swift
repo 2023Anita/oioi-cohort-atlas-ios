@@ -334,11 +334,15 @@ public final class AppDatabase: Sendable {
         m.registerMigration("v9_b13") { db in try Self.migrateV9(db) }
         // v10 · b16: origin of documents cut from a bound multi-admission PDF (segment page ranges, source SHA-256).
         m.registerMigration("v10_b16") { db in try Self.migrateV10(db) }
+        // v11 · b17: per-stage extraction timings (read / route / rules / model calls / save) on each run.
+        m.registerMigration("v11_b17") { db in
+            try db.alter(table: "extractionRun") { t in t.add(column: "stages", .jsonText) }
+        }
         return m
     }
 
     /// Name of the newest migration (recorded in frozen releases).
-    public static let schemaVersion = "v10_b16"
+    public static let schemaVersion = "v11_b17"
 
     static func migrateV6(_ db: Database) throws {
         try db.alter(table: "fieldDefinition") { t in

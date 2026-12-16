@@ -1779,3 +1779,9 @@ from strings_b16 import B16 as _B16
 for _k, _v in _B16.items():
     T[_k] = tuple(_v[:4])
 B16_HANT = {_k: _v[4] for _k, _v in _B16.items()}
+
+# b17 (抽取提速): five-language rows, zh-Hant via the same table.
+from strings_b17 import B17 as _B17
+for _k, _v in _B17.items():
+    T[_k] = tuple(_v[:4])
+    B16_HANT[_k] = _v[4]

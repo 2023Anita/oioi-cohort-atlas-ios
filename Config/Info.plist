@@ -137,6 +137,10 @@
 	     packages with CryptoKit (OS-provided, standard algorithms: ChaCha20-Poly1305, Ed25519, X25519, HKDF).
 	     Kept false for internal TestFlight builds; the export-compliance answer must be reviewed before any
 	     App Store submission (see STATUS.md). -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.oioiacademy.cohortatlas.extract.*</string>
+	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<!-- Productivity, not Medical: a research data curation tool (see docs/APP_REVIEW_NOTES.md). -->

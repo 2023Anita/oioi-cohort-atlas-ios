@@ -106,13 +106,23 @@ enum DocumentPipeline {
         return (pages, n)
     }
 
+    /// b17: the same reading with page progress (done, total) for the background queue. `perPageDelay` only in UI tests.
+    static func readPages(pdfURL: URL, perPageDelay: Double = 0, progress: @escaping @Sendable (Int, Int) -> Void) throws -> ([PageText], Int) {
+        let (pages, n, _) = try readPagesKeepingRaw(pdfURL: pdfURL, perPageDelay: perPageDelay, progress: progress)
+        return (pages, n)
+    }
+
     /// b12: the same reading, plus the raw lines (memory only) for identity fingerprints on an identity-admin device.
-    static func readPagesKeepingRaw(pdfURL: URL) throws -> ([PageText], Int, [String]) {
+    static func readPagesKeepingRaw(pdfURL: URL, perPageDelay: Double = 0, progress: (@Sendable (Int, Int) -> Void)? = nil) throws -> ([PageText], Int, [String]) {
         var raw: [String] = []
         guard let pdf = PDFDocument(url: pdfURL), pdf.pageCount > 0 else { throw DocumentPipelineError.unreadable }
         var pages: [PageText] = []
         var redactions = 0
         for i in 0..<pdf.pageCount {
+            defer {
+                if perPageDelay > 0 { Thread.sleep(forTimeInterval: perPageDelay) }
+                progress?(i + 1, pdf.pageCount)
+            }
             guard let page = pdf.page(at: i) else { continue }
             var lines = textLayerLines(page, index: i + 1)
             var source = TextSource.pdfText
@@ -197,52 +207,75 @@ enum ExtractionRunner {
         var run: ExtractionRun
     }
 
+    /// One record start to end (hosted tests and callers that wait): read → rules → rule fields → (model plan calls) →
+    /// result with per-stage timings. The app's queue (ExtractionQueue) runs the same steps in the background.
     static func run(document: Document, project: ProjectSnapshot, dictionary: LabDictionary, useModel: Bool) async throws -> Result {
         guard let url = DocumentPipeline.fileURL(document) else { throw DocumentPipelineError.unreadable }
         let clock = ContinuousClock()
         let t0 = clock.now
+        var stages = ExtractionStages()
         let (pages, _) = try DocumentPipeline.readPages(pdfURL: url)
         let tRead = clock.now
+        stages.readSeconds = (tRead - t0).seconds
+        stages.pages = pages.count
         let patientId = document.patientId ?? ""
-        let input = ExtractionInput(documentId: document.id, patientId: patientId, kind: document.kind, pages: pages,
-                                    fields: project.fields.filter { $0.collection != .derived })
+        let fields = project.fields.filter { $0.collection != .derived }
+        let input = ExtractionInput(documentId: document.id, patientId: patientId, kind: document.kind, pages: pages, fields: fields)
         var out = RuleEngine(dictionary: dictionary).extractSync(input, projectId: project.project.id)
         let tRules = clock.now
+        stages.ruleSeconds = (tRules - tRead).seconds
+        let have = Set(project.values.filter { $0.patientId == patientId && ($0.isPresent || $0.missing != nil) }.map(\.fieldKey))
+        let rf = RuleFieldFiller.fill(fields: fields.filter { !have.contains($0.key) }, pages: pages, ruleLabs: out.labs,
+                                      derivationTargets: Set(project.rules.map(\.targetFieldKey)), patientId: patientId,
+                                      projectId: project.project.id, documentId: document.id)
+        out.fieldValues += rf.values
+        stages.ruleFieldSeconds = (clock.now - tRules).seconds
+        stages.fieldsByRules = rf.covered.count
+        stages.quickReadySeconds = (clock.now - t0).seconds
         var modelSeconds: Double?
         var modelStatus = ""
         var modelMetrics: ModelRunMetrics?
-        var engine = out.engine
         if useModel {
             if let model = await ModelManager.shared.engine() {
+                let llm = fields.filter { !have.contains($0.key) && !rf.covered.contains($0.key) && $0.type != .text }
+                let plan = ModelPlanner.plan(input: input, ruleOutput: out, llmFields: llm, fieldsByRules: Array(rf.covered))
+                stages.modelCalls = plan.calls.count; stages.pagesToModel = plan.pagesToModel.count; stages.pagesSkipped = plan.skippedPages.count
+                stages.promptCharacters = plan.promptCharacters; stages.maxTokensTotal = plan.maxTokensTotal; stages.fieldsToModel = llm.count
                 let tm = clock.now
-                do {
-                    // Research fields the patient does not have yet + facts (diagnoses, procedures, medications,
-                    // allergies) + corrections of the rule-read lab rows. Everything stays pending review.
-                    let have = Set(project.values.filter { $0.patientId == patientId && ($0.isPresent || $0.missing != nil) }.map(\.fieldKey))
-                    var llmInput = input
-                    llmInput.fields = input.fields.filter { !have.contains($0.key) && $0.type != .text }
-                    let m = try await model.extractFacts(llmInput, ruleOutput: out, projectId: project.project.id, dictionary: dictionary)
-                    out = m
-                    modelStatus = "ok"
-                    engine = out.engine
-                } catch {
-                    modelStatus = "error: \(error.localizedDescription)"
+                await model.beginExtraction()
+                var failure: (any Error)?
+                var merged = out
+                for call in plan.calls {
+                    let tc = clock.now
+                    do {
+                        let answer = try await model.generate(call)
+                        ModelPlanner.apply(answer, call: call, input: input, fields: llm, out: &merged, projectId: project.project.id,
+                                           modelVersion: model.versionTag, dictionary: dictionary)
+                    } catch { failure = error; break }
+                    stages.modelCallSeconds.append((clock.now - tc).seconds)
                 }
+                let (metrics, prefix) = await model.finishExtraction(error: failure)
+                modelMetrics = metrics
+                stages.prefixReuse = prefix
+                stages.modelLoadSeconds = metrics.loadSeconds
+                if failure == nil { merged.engine = "\(out.engine)+\(model.versionTag)"; out = merged; modelStatus = "ok" }
+                else { modelStatus = "error: \(failure!.localizedDescription)" }
+                if let kind = metrics.errorKind { modelStatus = "error[\(kind.rawValue)]: " + (metrics.errorMessage ?? "") }
                 modelSeconds = (clock.now - tm).seconds
-                modelMetrics = await model.runMetrics()
-                if let kind = modelMetrics?.errorKind { modelStatus = "error[\(kind.rawValue)]: " + (modelMetrics?.errorMessage ?? "") }
+                stages.modelSeconds = modelSeconds
             } else {
                 let reason = await ModelManager.shared.unavailableReason
                 modelStatus = "skipped: \(reason)"
             }
         }
         let total = (clock.now - t0).seconds
+        stages.totalSeconds = total
         let source: String = pages.allSatisfy { $0.source == .pdfText } ? "pdfText" : pages.allSatisfy { $0.source == .ocr } ? "ocr" : "mixed"
-        let run = ExtractionRun(projectId: project.project.id, documentId: document.id, engine: engine, pageCount: pages.count,
+        let run = ExtractionRun(projectId: project.project.id, documentId: document.id, engine: out.engine, pageCount: pages.count,
                                 textSource: source, characterCount: pages.reduce(0) { $0 + $1.text.count },
-                                readSeconds: (tRead - t0).seconds, ruleSeconds: (tRules - tRead).seconds, modelSeconds: modelSeconds,
+                                readSeconds: stages.readSeconds, ruleSeconds: stages.ruleSeconds + stages.ruleFieldSeconds, modelSeconds: modelSeconds,
                                 totalSeconds: total, modelStatus: modelStatus, items: EvalItems.from(out, documentId: document.id),
-                                modelMetrics: modelMetrics)
+                                modelMetrics: modelMetrics, stages: stages)
         return Result(output: out, run: run)
     }
 }

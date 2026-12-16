@@ -70,6 +70,7 @@ struct RootView: View {
                 // b15: iPhone bottom tabs (今天 · 待处理 · 患者 · 收集 · 分析); the toast and the undo bar sit above them.
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     VStack(spacing: 8) {
+                        ExtractionStatusBar()
                         ToastView()
                         UndoBar()
                         if model.snapshot != nil && !keyboardUp {
@@ -95,6 +96,9 @@ struct RootView: View {
         .sheet(isPresented: Binding(get: { model.showAddRecords }, set: { model.showAddRecords = $0 })) {
             AddRecordsSheet().appLanguage()
         }
+        .sheet(isPresented: Binding(get: { model.extraction.showDetail }, set: { model.extraction.showDetail = $0 })) {
+            ExtractionProgressView().appLanguage().presentationDetents([.medium, .large])
+        }
         .sheet(isPresented: $showJoin) { JoinSpaceSheet(initialCode: model.pendingInviteCode ?? "").appLanguage() }
         .onChange(of: model.pendingInviteCode) { _, code in if code != nil { showJoin = true } }
         .onChange(of: showJoin) { _, open in if !open { model.pendingInviteCode = nil } }
@@ -115,7 +119,13 @@ struct RootView: View {
         .overlay(alignment: .bottom) {
             // b11 fix: on iPad / Mac the undo bar sits at the bottom of the content area (RegularSectionArea), so it
             // no longer covers the sidebar's last row (导出). b15: on iPhone toast + undo bar sit above the tab bar.
-            if hSize == .regular { ToastView() }
+            if hSize == .regular {
+                VStack(spacing: 8) {
+                    ExtractionStatusBar()
+                    ToastView()
+                }
+                .padding(.bottom, 12)
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             withAnimation(.easeOut(duration: 0.2)) { keyboardUp = true }

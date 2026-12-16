@@ -361,29 +361,11 @@ enum RecordImport {
 @MainActor
 enum DocumentActions {
     /// Rule (and on-device model) extraction of documents that belong to a patient. Results wait for review.
+    /// b17: queued in the background (ExtractionQueue) — quick rule results first, then the model fills in; the person
+    /// keeps working, progress shows in the extraction bar.
     static func extract(_ docs: [Document], model: AppModel) {
-        guard let s = model.snapshot, !docs.isEmpty else { return }
-        let dictionary = model.labDictionary
-        let useModel = ModelManager.shared.enabled
-        model.busy = L("documents.extracting")
-        Task { @MainActor in
-            var duplicates = 0
-            for d in docs {
-                guard d.patientId != nil else { model.errorMessage = L("documents.needsPatient"); continue }
-                do {
-                    let result = try await ExtractionRunner.run(document: d, project: s, dictionary: dictionary, useModel: useModel)
-                    model.perform({ repo in
-                        let summary = try repo.saveExtraction(result.output, document: d, actor: model.reviewer, run: result.run)
-                        duplicates += summary.duplicatesSkipped
-                        _ = try repo.runDerivations(projectId: s.project.id, actor: "rule")
-                    })
-                } catch {
-                    model.errorMessage = AppErrorText.message(error)
-                }
-            }
-            model.busy = nil
-            model.toast = duplicates > 0 ? LF("documents.extracted.duplicates", duplicates) : L("documents.extracted")
-        }
+        guard model.snapshot != nil, !docs.isEmpty else { return }
+        model.extraction.enqueue(docs, model: model)
     }
 }
 
