@@ -149,6 +149,19 @@ public enum AdmissionSplitter {
             }
             lastAnchorPage = h.page
         }
+        // A headerless page right before a cut that opens an admission (病案首页 / 入院记录) belongs to the new one: the
+        // suggested cut moves back to it (the cut stays doubtful and is still confirmed by a person).
+        var lowerBound = 1
+        for i in cuts.indices {
+            var p = cuts[i].page
+            var q = p - 1
+            while q > lowerBound, !headers[q - 1].hasHeader {
+                if let t = headers[q - 1].titleKind, t == .frontPage || t == .admissionNote { p = q }
+                q -= 1
+            }
+            cuts[i].page = p
+            lowerBound = p
+        }
         // Segments from the cuts. A headerless page just before a cut stays with the earlier admission (the running
         // order of a chart), but the cut is then doubtful.
         var doubts: [AdmissionSplit.Doubt] = []

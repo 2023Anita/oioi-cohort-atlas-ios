@@ -164,6 +164,8 @@ final class B16SplitTests: XCTestCase {
         XCTAssertFalse(s.isCertain, "a headerless page sits at the cut: \(s.segments.map { [$0.firstPage, $0.lastPage] })")
         XCTAssertTrue(s.doubts.contains(.headerlessPageAtCut))
         XCTAssertEqual(s.segments.count, 5)
+        // The headerless 入院记录 (page 12) opens admission 2: the suggested cut is before it.
+        XCTAssertEqual(s.segments.map(\.firstPage), [1, 12, 28, 38, 49])
         // The real running header (name + 住院号 + ID + 入院日期) still counts.
         XCTAssertTrue(AdmissionSplitter.header(page: 1, lines: p[0]).hasHeader)
     }
@@ -199,6 +201,8 @@ final class B16SplitTests: XCTestCase {
         XCTAssertFalse(doubtful.isCertain)
         XCTAssertTrue(doubtful.doubts.contains(.headerlessPageAtCut))
         XCTAssertEqual(doubtful.segments.count, 5)
+        // Suggested cut before the headerless 入院记录 of admission 2 (page 5), the 出院小结 (page 4) stays in admission 1.
+        XCTAssertEqual(doubtful.segments.map(\.firstPage), [1, 5, 9, 13, 17])
     }
 
     func testDifferentPeopleInOneFileAreNotCutSilently() throws {

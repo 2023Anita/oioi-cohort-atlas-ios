@@ -38,6 +38,10 @@ final class B16UITests: XCTestCase {
         app.navigationBars.staticTexts["设计项目模板"].exists || app.staticTexts["设计项目模板"].exists
     }
 
+    /// The fixture unpacks and reads the archive right after launch; on the slower iPad simulator an accessibility
+    /// query sent meanwhile timed out ("Failed to get matching snapshots") — give the import a head start.
+    @MainActor private func settle() { Thread.sleep(forTimeInterval: device == "ipad" ? 25 : 8) }
+
     /// Back to the top of a list (the count tiles live in its first section; List cells off screen do not exist).
     @MainActor private func toTop(_ app: XCUIApplication) {
         for _ in 0..<5 { app.swipeDown(velocity: .fast) }
@@ -46,6 +50,7 @@ final class B16UITests: XCTestCase {
     @MainActor
     func testZipImportSplitAndNewPatientFromRecord() {
         let app = open("import-result")
+        settle()
         // The result page opens at its top: the count tiles. 完成 is the last section (off screen, lazily made).
         let found = byId(app, "addRecords.count.found")
         XCTAssertTrue(byId(app, "addRecords.summary").waitForExistence(timeout: 120), "result page after unpacking + reading")
@@ -56,12 +61,16 @@ final class B16UITests: XCTestCase {
         XCTAssertTrue(containing(app, "共 6 份文件").exists, "summary uses the same 共: \(label(byId(app, "addRecords.summary")))")
         XCTAssertTrue(containing(app, "跳过的文件及原因").exists || scrollUntil(app, containing(app, "跳过的文件及原因"), swipes: 3))
         add(screenshot(app, "b16_01_import_result_\(device)"))
-        // Skip reasons, then the first segment.
-        XCTAssertTrue(scrollUntil(app, containing(app, "第 1/5 段"), swipes: 4), "segment caption")
-        XCTAssertTrue(containing(app, "住院病历_").exists, "named per segment as 住院病历")
-        if containing(app, "苹果系统附带的 __MACOSX 文件").exists {
+        // Skip reasons: open one to see the files it left out.
+        let macRow = containing(app, "苹果系统附带的 __MACOSX 文件")
+        if scrollUntil(app, macRow, swipes: 3) {
+            macRow.tap()
+            _ = containing(app, "._住院病历合订本").waitForExistence(timeout: 5)
+            app.swipeUp(velocity: .slow)
             add(screenshot(app, "b16_02_import_skipped_\(device)"))
         }
+        XCTAssertTrue(scrollUntil(app, containing(app, "第 1/5 段"), swipes: 4), "segment caption")
+        XCTAssertTrue(containing(app, "住院病历_").exists, "named per segment as 住院病历")
         let make = app.buttons.matching(identifier: "addRecords.newPatientFromRecord").firstMatch
         XCTAssertTrue(scrollUntil(app, make, swipes: 6), "用这份病历新建患者 on a waiting record")
         make.tap()
@@ -92,6 +101,7 @@ final class B16UITests: XCTestCase {
     @MainActor
     func testDoubtfulCutAsksFirst() {
         let app = open("split-confirm")
+        settle()
         XCTAssertTrue(byId(app, "split.confirm").waitForExistence(timeout: 120), "切分确认")
         XCTAssertTrue(containing(app, "切分处有一页没有页眉").exists, "the doubt is named")
         XCTAssertTrue(byId(app, "split.segment.0").exists, "suggested segments listed")
@@ -136,7 +146,7 @@ final class B16UITests: XCTestCase {
         XCTAssertTrue(byId(app, "designer.change.modify.smoking_status").exists)
         XCTAssertTrue(byId(app, "designer.change.remove.pdl1_tps").exists)
         let apply = app.buttons.matching(identifier: "designer.changes.apply").firstMatch
-        XCTAssertTrue(apply.exists && apply.isHittable, "应用所选 visible, not under the input bar")
+        XCTAssertTrue(apply.waitForExistence(timeout: 5) && apply.isHittable, "应用所选 visible, not under the input bar")
         XCTAssertTrue(app.buttons.matching(identifier: "designer.changes.discard").firstMatch.isHittable)
         XCTAssertTrue(titleShown(app), "title visible")
         add(screenshot(app, "b16_09_designer_changes_\(device)"))

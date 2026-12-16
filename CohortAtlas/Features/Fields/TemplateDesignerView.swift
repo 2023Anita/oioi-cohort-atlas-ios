@@ -242,6 +242,8 @@ struct TemplateDesignerView: View {
             if let error { Section { Text(error).font(Theme.caption).foregroundStyle(Theme.critical) } }
         }
         .listStyle(.insetGrouped)
+        // On the List only: put after safeAreaInset it would also name the bar's buttons (应用所选 lost its identifier).
+        .accessibilityIdentifier("designer.draft")
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // b16 fix: while changes wait for a decision the bottom bar holds 应用所选 / 全部放弃 (the input bar
             // covered them on iPhone); the bar is opaque down to the screen edge (the list showed through below it).
@@ -250,7 +252,6 @@ struct TemplateDesignerView: View {
                 .background { Theme.surface.ignoresSafeArea(edges: .bottom) }
                 .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: Theme.hairlineWidth) }
         }
-        .accessibilityIdentifier("designer.draft")
     }
 
     /// Undo / redo / history, in the version row.
