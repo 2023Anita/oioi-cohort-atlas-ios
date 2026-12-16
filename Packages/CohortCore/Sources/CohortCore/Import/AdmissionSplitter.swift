@@ -81,7 +81,7 @@ public struct AdmissionSplit: Sendable, Hashable {
 
 public enum AdmissionSplitter {
     /// Lines of the running header looked at on each page.
-    static let headerLines = 8
+    public static let headerLines = 8
 
     public static func header(page: Int, lines: [String]) -> PageHeader {
         let top = Array(lines.lazy.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.prefix(headerLines))
