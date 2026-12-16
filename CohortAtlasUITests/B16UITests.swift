@@ -178,7 +178,9 @@ final class B16UITests: XCTestCase {
         app.terminate()
 
         app = open("designer-manual")
-        XCTAssertTrue(containing(app, "包年").waitForExistence(timeout: 30), "manual editor shows the changed field")
+        // The unit sits in a text field (its value, not its label).
+        let packYears = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "包年", "包年")).firstMatch
+        XCTAssertTrue(packYears.waitForExistence(timeout: 30), "manual editor shows the changed field")
         add(screenshot(app, "b16_11_designer_manual_\(device)"))
     }
 }
