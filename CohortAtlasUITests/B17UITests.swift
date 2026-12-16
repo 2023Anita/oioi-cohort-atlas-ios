@@ -67,7 +67,10 @@ final class B17UITests: XCTestCase {
         }
         Thread.sleep(forTimeInterval: 1)
         XCTAssertTrue(bar.exists, "bar visible on another section")
-        XCTAssertTrue(label(bar).contains("正在抽取"), "still running while navigating: \(label(bar))")
+        // On the iPad simulator the five synthetic segments can finish while the sidebar switches section
+        // (demo-video 49791109046): the bar staying on the new section is the point, running or just done.
+        let now = label(bar)
+        XCTAssertTrue(now.contains("正在抽取") || now.contains("抽取完成"), "bar state while navigating: \(now)")
         add(screenshot(app, "b17_04_navigate_while_extracting_\(device)"))
 
         // Done: every segment quick + full.
@@ -81,7 +84,12 @@ final class B17UITests: XCTestCase {
         add(screenshot(app, "b17_06_detail_done_\(device)"))
 
         // Diagnostics: the measured stage timings.
-        let diag = byId(app, "extract.diag")
+        // The id sits on the DisclosureGroup's label text, which the List folds into the expand button, so the id is
+        // not always exposed (demo-video 49791109046): fall back to its title.
+        var diag = byId(app, "extract.diag")
+        if !diag.waitForExistence(timeout: 2) {
+            diag = containing(app, "各步骤耗时")
+        }
         if scrollUntil(app, diag) {
             diag.tap()
             Thread.sleep(forTimeInterval: 1)
