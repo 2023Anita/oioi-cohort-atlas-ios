@@ -127,20 +127,40 @@ struct ExtractionProgressView: View {
                 }
 
                 Section {
-                    DisclosureGroup(isExpanded: $diagOpen) {
+                    // A plain full-width button row rather than a DisclosureGroup: the List folded the group's label
+                    // (and its id) into its own expand control, which XCUITest found but never saw as hittable
+                    // (demo-video 49801325428, iPhone + iPad). The row keeps the chevron look of a disclosure.
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { diagOpen.toggle() }
+                    } label: {
+                        HStack {
+                            Text(L("extract.diag.title")).font(Theme.body).foregroundStyle(Theme.textPrimary)
+                            Spacer(minLength: 8)
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(Theme.textTertiary)
+                                .rotationEffect(.degrees(diagOpen ? 90 : 0))
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("extract.diag")
+                    .accessibilityAddTraits(diagOpen ? .isSelected : [])
+                    if diagOpen {
                         Toggle(L("extract.diag.prefixReuse"), isOn: $prefixReuse)
                             .font(Theme.body)
                         if q.recentStages.isEmpty {
                             Text(L("extract.diag.none")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                                .accessibilityIdentifier("extract.diag.none")
                         }
-                        ForEach(Array(q.recentStages.enumerated()), id: \.offset) { _, r in
+                        ForEach(Array(q.recentStages.enumerated()), id: \.offset) { i, r in
                             StageTable(title: r.title, s: r.stages)
+                                .accessibilityElement(children: .combine)
+                                .accessibilityIdentifier("extract.diag.stages.\(i)")
                         }
                         Text(LF("extract.diag.rates", ExtractionText.secs(q.rates.secondsPerPage),
                                 q.rates.secondsPerUnit.map { String(format: "%.2f s", $0 * 1000) } ?? "—"))
                             .font(Theme.caption).foregroundStyle(Theme.textSecondary)
-                    } label: {
-                        Text(L("extract.diag.title")).accessibilityIdentifier("extract.diag")
                     }
                 } footer: {
                     Text(L("extract.diag.footer"))

@@ -32,6 +32,15 @@ final class B17UITests: XCTestCase {
         return nil
     }
 
+    /// The hittable button with this id (several can match), swiping up between looks.
+    @MainActor private func hittableButton(_ app: XCUIApplication, _ id: String, swipes: Int) -> XCUIElement? {
+        for n in 0...swipes {
+            for e in app.buttons.matching(identifier: id).allElementsBoundByIndex where e.exists && e.isHittable { return e }
+            if n < swipes { app.swipeUp(velocity: .slow); Thread.sleep(forTimeInterval: 0.5) }
+        }
+        return nil
+    }
+
     @MainActor
     func testProgressQuickThenFullWhileNavigating() {
         let app = launch("zh-Hans", locale: "zh_CN", extra: ["-CA_UITEST_FIXTURE", "b17", "-CA_B17_SIM", "-CA_B17_AUTOSTART"])
@@ -83,21 +92,14 @@ final class B17UITests: XCTestCase {
         XCTAssertTrue(containing(app, "快速结果 5/5 份").exists, "quick results for all five")
         add(screenshot(app, "b17_06_detail_done_\(device)"))
 
-        // Diagnostics: the measured stage timings.
-        // The id sits on the DisclosureGroup's label text, which the List folds into the expand button, so the id is
-        // not always exposed (demo-video 49791109046): fall back to its title.
-        var diag = byId(app, "extract.diag")
-        if !diag.waitForExistence(timeout: 2) {
-            diag = containing(app, "各步骤耗时")
-        }
-        if scrollUntil(app, diag) {
-            diag.tap()
-            Thread.sleep(forTimeInterval: 1)
-            app.swipeUp(velocity: .slow)
-            XCTAssertTrue(containing(app, "读页").waitForExistence(timeout: 5), "stage timings listed")
-            add(screenshot(app, "b17_07_diagnostics_\(device)"))
-        } else {
-            XCTFail("diagnostics section")
-        }
+        // Diagnostics: the measured stage timings. The row is a plain button (extract.diag); the sheet's tree can list
+        // an element twice (see 完成 above), so take the hittable one and scroll the list until it is on screen.
+        guard let diag = hittableButton(app, "extract.diag", swipes: 10) else { return XCTFail("diagnostics section") }
+        diag.tap()
+        let stages = byId(app, "extract.diag.stages.0")
+        XCTAssertTrue(scrollUntil(app, stages, swipes: 4) || stages.exists, "stage timings listed")
+        XCTAssertTrue(label(stages).contains("读页"), "stage table: \(label(stages))")
+        XCTAssertFalse(byId(app, "extract.diag.none").exists, "timings recorded for the finished segments")
+        add(screenshot(app, "b17_07_diagnostics_\(device)"))
     }
 }
