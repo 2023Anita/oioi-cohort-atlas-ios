@@ -66,7 +66,6 @@ final class B16UITests: XCTestCase {
         if scrollUntil(app, macRow, swipes: 3) {
             macRow.tap()
             _ = containing(app, "._住院病历合订本").waitForExistence(timeout: 5)
-            app.swipeUp(velocity: .slow)
             add(screenshot(app, "b16_02_import_skipped_\(device)"))
         }
         XCTAssertTrue(scrollUntil(app, containing(app, "第 1/5 段"), swipes: 4), "segment caption")
