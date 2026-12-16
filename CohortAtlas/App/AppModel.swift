@@ -160,6 +160,8 @@ final class AppModel {
 
     init() {
         StoryMode.prepare()
+        // b16: an import that was interrupted (app killed while unpacking) leaves no unpacked records behind.
+        ArchiveExpander.sweep()
         if Self.isUITest {
             repository = try? CohortRepository(AppDatabase.inMemory())
             startupError = nil
@@ -288,6 +290,14 @@ final class AppModel {
     /// A link opened from outside: a join QR (oioicohortatlas://join?c=…) or a .cohortsync package.
     func open(url: URL) {
         if url.scheme == QRCode.joinScheme { pendingInviteCode = QRCode.inviteCode(from: url.absoluteString); return }
+        // b16: a .zip / PDF / image handed over by another app goes into 添加病历 of the selected project.
+        let ext = url.pathExtension.lowercased()
+        if url.isFileURL, ext == "zip" || ext == "pdf" || ["jpg", "jpeg", "png", "heic", "heif", "tif", "tiff"].contains(ext) {
+            guard project != nil, !readOnly else { errorMessage = L("addRecords.open.noProject"); return }
+            addRecordsPatientId = nil
+            RecordImport.begin(urls: [url], model: self, patientId: nil)
+            return
+        }
         if url.pathExtension == SealedPackage.fileExtension {
             importSyncPackage(url: url)
             // b7: show where it landed (the space page with the import summary).

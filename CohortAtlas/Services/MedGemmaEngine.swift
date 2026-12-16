@@ -30,6 +30,9 @@ protocol OnDeviceModel: Sendable {
     func runMetrics() async -> ModelRunMetrics
     /// Load (if needed) and answer one fixed synthetic prompt; never throws (errors are in the metrics).
     func deviceTest() async -> ModelDeviceTest
+    /// b16: one constrained-JSON answer (template designer: field dictionary drafts and change lists). No patient data
+    /// is ever passed here.
+    func complete(system: String, user: String, schemaJSON: String?, maxTokens: Int) async throws -> String
 }
 
 #if COHORT_MEDGEMMA
@@ -101,8 +104,12 @@ actor MedGemmaEngine: OnDeviceModel {
     }
 
     private func ask(system: String, user: String, schema: [String: Any]?, maxTokens: Int = MedGemmaEngine.maxAnswerTokens) async throws -> String {
-        let e = try await loaded()
         let schemaJSON = schema.flatMap { try? JSONSerialization.data(withJSONObject: $0) }.flatMap { String(data: $0, encoding: .utf8) }
+        return try await ask(system: system, user: user, schemaJSON: schemaJSON, maxTokens: maxTokens)
+    }
+
+    private func ask(system: String, user: String, schemaJSON: String?, maxTokens: Int) async throws -> String {
+        let e = try await loaded()
         let (answer, stats) = try await Self.run(e, system: system, user: user, schemaJSON: schemaJSON, maxTokens: maxTokens)
         metrics.addCall(prefillTokens: stats.prefillTokens, prefillTokensPerSecond: stats.prefillTPS, decodeTokens: stats.decodeTokens,
                         decodeTokensPerSecond: stats.decodeTPS, timeToFirstToken: stats.ttft)
@@ -165,6 +172,19 @@ actor MedGemmaEngine: OnDeviceModel {
         let conv = try await e.createConversation(with: config)
         let r = try await conv.sendMessage(Message(user), maxOutputTokens: maxTokens)
         return (r.toString, stats(conv))
+    }
+
+    func complete(system: String, user: String, schemaJSON: String?, maxTokens: Int) async throws -> String {
+        beginRun()
+        do {
+            // Prompt + answer must fit the 8192-token context.
+            let answer = try await ask(system: system, user: user, schemaJSON: schemaJSON, maxTokens: min(maxTokens, Self.maxTokens - 1_500))
+            endRun(error: nil)
+            return answer
+        } catch {
+            endRun(error: error)
+            throw error
+        }
     }
 
     func extractFacts(_ input: ExtractionInput, ruleOutput: ExtractionOutput, projectId: String,

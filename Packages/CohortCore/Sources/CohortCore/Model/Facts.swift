@@ -235,6 +235,15 @@ public struct Encounter: Codable, Sendable, Identifiable, Hashable, Provenanced 
 
 public enum DocumentKind: String, Codable, Sendable, CaseIterable {
     case labReport, admissionNote, progressNote, dischargeSummary, operativeNote, pathologyReport, imagingReport, other
+    /// b16: a whole admission's chart (病案首页 / 入院记录 / 病程 / 检验 / 出院小结 in one file, or one admission cut
+    /// out of a bound multi-admission PDF).
+    case inpatientRecord
+
+    /// b16: a kind written by a newer app version (sync package, backup) reads as `.other` instead of failing.
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = DocumentKind(rawValue: raw) ?? .other
+    }
 }
 
 public enum TextSource: String, Codable, Sendable { case pdfText, ocr, mixed, none }

@@ -157,6 +157,27 @@ public enum Deidentifier {
         return (out, n)
     }
 
+    /// b16: scrub a line, then remove every further occurrence of this record's own identity values (name, ID,
+    /// 住院号, 病案号 read from its labelled header, in memory): table cells where the label sits on another line
+    /// ("沈建明" alone under 姓名) and narrative text ("患者沈建明，男，60岁…") are caught too.
+    public static func scrub(_ text: String, known: [String]) -> (text: String, replacements: Int) {
+        var (out, n) = scrub(text)
+        for v in known where !v.isEmpty {
+            // A name may be written with spaces between its characters ("沈 建 明").
+            let pattern = v.unicodeScalars.contains(where: { !$0.isASCII })
+                ? v.map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: #"[ \x{3000}]?"#)
+                : #"(?<![0-9A-Za-z])"# + NSRegularExpression.escapedPattern(for: v) + #"(?![0-9A-Za-z])"#
+            guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { continue }
+            let ns = out as NSString
+            let c = re.numberOfMatches(in: out, range: NSRange(location: 0, length: ns.length))
+            guard c > 0 else { continue }
+            n += c
+            out = re.stringByReplacingMatches(in: out, range: NSRange(location: 0, length: ns.length),
+                                              withTemplate: NSRegularExpression.escapedTemplate(for: redaction))
+        }
+        return (out, n)
+    }
+
     /// Per-patient shift in days, uniformly drawn from ±[minDays, maxDays] (never 0) — reproducible from seed.
     public static func dateShift(seed: UInt64, minDays: Int = 30, maxDays: Int = 365) -> Int {
         var rng = SeededRNG(seed: seed)

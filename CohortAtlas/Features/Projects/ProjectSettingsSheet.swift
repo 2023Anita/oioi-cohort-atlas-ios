@@ -56,6 +56,8 @@ struct ProjectSettingsSheet: View {
     @State private var options: [TemplateOption] = []
     @State private var chosenId: String?
     @State private var confirming: TemplateOption?
+    /// b16: 用本机大模型修改模板.
+    @State private var showDesigner = false
     @State private var error: String?
 
     private var chosen: TemplateOption? { chosenId.flatMap { id in options.first { $0.id == id } } }
@@ -105,6 +107,12 @@ struct ProjectSettingsSheet: View {
                             Text(L("projectSettings.template.nothingToAdd")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                         }
                     }
+                    // b16: change the field dictionary with the on-device model (changes listed and confirmed one by one).
+                    Button { showDesigner = true } label: {
+                        Label(L("designer.entry.project"), systemImage: "sparkles")
+                    }
+                    .disabled(readOnly)
+                    .accessibilityIdentifier("projectSettings.template.designer")
                 } header: {
                     Text(L("projectSettings.template.header"))
                 } footer: {
@@ -158,6 +166,9 @@ struct ProjectSettingsSheet: View {
             .canvas()
             .navigationTitle(L("projectSettings.title"))
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $showDesigner) {
+                TemplateDesignerView(mode: .project(projectId: projectId)).appLanguage()
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L("common.cancel")) { dismiss() }.accessibilityIdentifier("projectSettings.cancel")

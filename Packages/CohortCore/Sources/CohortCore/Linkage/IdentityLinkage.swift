@@ -196,6 +196,22 @@ public struct IdentityVault: Codable, Sendable, Hashable {
 
     public func originalName(documentId: String) -> String? { originalFileNames?[documentId] }
 
+    /// b16: documents cut out of one bound multi-admission PDF (group id → document ids, in page order). Kept only
+    /// on identity-admin devices; once one segment has a patient, the others follow (`IdentityLinker.relinkPending`).
+    public var splitGroups: [String: [String]]?
+
+    public mutating func rememberSplitGroup(_ groupId: String, documentIds: [String]) {
+        var m = splitGroups ?? [:]
+        m[groupId] = documentIds
+        splitGroups = m
+    }
+
+    /// The other segments of the PDF this document was cut from.
+    public func splitSiblings(of documentId: String) -> [String] {
+        guard let ids = splitGroups?.values.first(where: { $0.contains(documentId) }) else { return [] }
+        return ids.filter { $0 != documentId }
+    }
+
     public init(projectId: String, owner: IdentityAdmin, settings: LinkageSettings = LinkageSettings(), createdAt: Date = Date()) {
         version = Self.currentVersion; self.projectId = projectId; self.createdAt = createdAt; self.settings = settings
         admins = [owner]; patients = [:]; pending = [:]; processed = [:]; recoveryCodeCreatedAt = nil
@@ -280,6 +296,9 @@ public struct IdentityVault: Codable, Sendable, Hashable {
 
 public enum LinkBasis: String, Codable, Sendable, CaseIterable {
     case nationalId, medicalRecordNumber, admissionNumber, nameSexBirth
+    /// b16: another admission cut from the same bound PDF already belongs to the patient, and nothing on this
+    /// segment contradicts it (no other ID, name + sex + birth date or admission number of someone else).
+    case sameSourceFile
 }
 
 public struct LinkDecision: Codable, Sendable, Hashable {

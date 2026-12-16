@@ -332,11 +332,13 @@ public final class AppDatabase: Sendable {
         m.registerMigration("v8_b7") { db in try Self.migrateV8(db) }
         // v9 · b13: deletion tombstones (outside any project: who deleted which project when, counts, archived audit).
         m.registerMigration("v9_b13") { db in try Self.migrateV9(db) }
+        // v10 · b16: origin of documents cut from a bound multi-admission PDF (segment page ranges, source SHA-256).
+        m.registerMigration("v10_b16") { db in try Self.migrateV10(db) }
         return m
     }
 
     /// Name of the newest migration (recorded in frozen releases).
-    public static let schemaVersion = "v9_b13"
+    public static let schemaVersion = "v10_b16"
 
     static func migrateV6(_ db: Database) throws {
         try db.alter(table: "fieldDefinition") { t in

@@ -13,9 +13,22 @@ import CohortCore
 import CohortStore
 
 /// A picked or dropped file, read into memory (the original is never kept; DocumentPipeline stores a PDF).
+/// b16: or a file unpacked from a .zip into a temp folder (read when its turn comes, deleted after the import).
 struct RecordSource: Sendable {
-    var data: Data
+    var payload: Data?
+    var fileURL: URL?
     var fileName: String
+    /// b16: the folder it sat in inside the archive — a one-patient hint only.
+    var folder: String?
+
+    init(data: Data, fileName: String) { payload = data; fileURL = nil; self.fileName = fileName; folder = nil }
+    init(fileURL: URL, fileName: String, folder: String?) { payload = nil; self.fileURL = fileURL; self.fileName = fileName; self.folder = folder }
+
+    func load() throws -> Data {
+        if let payload { return payload }
+        guard let fileURL else { throw DocumentPipelineError.unreadable }
+        return try Data(contentsOf: fileURL)
+    }
 }
 
 /// Dropped files and photo-library items as Transferable: PDF or any image (HEIC included).
@@ -42,11 +55,15 @@ struct ImportRunItem: Identifiable, Sendable {
     var identity: LinkDecision? = nil
     /// b13 (P0-4): the picked file's own name — shown during this import only, never stored (identity table aside).
     var originalName: String? = nil
+    /// b16: one admission cut out of a bound PDF.
+    var segment: SegmentInfo? = nil
+    /// b16: archive folder hint.
+    var folder: String? = nil
 }
 
 /// State of one 添加病历 batch, shown in the sheet.
 struct ImportRun: Sendable {
-    enum Phase: Sendable { case confirmDuplicates, running, review }
+    enum Phase: Sendable { case confirmDuplicates, unpacking, running, confirmSplit, review }
     var phase: Phase
     var sources: [RecordSource]
     var skipped: Int
@@ -56,6 +73,39 @@ struct ImportRun: Sendable {
     var failed = 0
     var items: [ImportRunItem] = []
     var total: Int { sources.count }
+    /// b16: archives in this batch, what they left out (with reasons), the temp folders to delete afterwards.
+    var archiveNames: [String] = []
+    var archiveSkipped: [ArchiveSkip] = []
+    var tempFolders: [URL] = []
+    /// b16: files already in the project (same content) found while importing an archive.
+    var duplicatesInProject: [String] = []
+    /// b16: files that could not be read.
+    var unreadable: [String] = []
+    /// b16: bound PDFs whose cut waits for a person.
+    var splitQuestions: [SplitQuestion] = []
+    /// b16: the sheet was closed with 在后台继续 (the import goes on; a toast says when it is done).
+    var inBackground = false
+
+    /// 共 N 份 (files found, archives counted by what they hold).
+    var foundCount: Int { sources.count + skipped + archiveSkipped.count }
+    /// 已抽取: files read and stored (a bound PDF counts once per admission).
+    var storedCount: Int { items.count }
+    var filedCount: Int { items.filter { $0.assignedPatientId != nil }.count }
+    var waitingCount: Int { items.filter { $0.assignedPatientId == nil }.count }
+    var skippedCount: Int { skipped + archiveSkipped.count + failed }
+    /// Skips per reason, for the result page.
+    @MainActor var skipReasons: [(reason: String, files: [String])] {
+        var out: [(String, [String])] = []
+        for r in ArchiveSkipReason.allCases {
+            let files = archiveSkipped.filter { $0.reason == r }.map(\.path)
+            if !files.isEmpty { out.append((ArchiveExpander.reason(r), files)) }
+        }
+        if !duplicatesInProject.isEmpty || skipped > duplicatesInProject.count {
+            out.append((L("archive.skip.inProject"), duplicatesInProject))
+        }
+        if !unreadable.isEmpty { out.append((L("archive.skip.unreadable"), unreadable)) }
+        return out
+    }
 }
 
 @MainActor
@@ -65,14 +115,58 @@ enum RecordImport {
         guard let pid = model.project?.id, !sources.isEmpty, !model.readOnly else { return }
         // b13 (P0-3): no device passcode → no real records (demo projects excepted).
         guard model.mayImportRealRecords else { model.errorMessage = L("passcode.required.import"); return }
-        let existing = (try? model.repository?.documentHashes(projectId: pid)) ?? []
-        let plan = ImportBatch.plan(hashes: sources.map { SHA256.hex($0.data) }, existing: existing)
+        let existing = ((try? model.repository?.documentHashes(projectId: pid)) ?? [])
+            .union((try? model.repository?.sourceHashes(projectId: pid)) ?? [])
+        let plan = ImportBatch.plan(hashes: sources.map { (try? $0.load()).map(SHA256.hex) ?? NewID.make() }, existing: existing)
         let keep = plan.keep.map { sources[$0] }
         let auto = UserDefaults.standard.bool(forKey: "ca.autoExtract")
         model.importRun = ImportRun(phase: plan.skipped > 0 ? .confirmDuplicates : .running, sources: keep, skipped: plan.skipped,
                                     patientId: patientId, autoExtract: auto)
         model.showAddRecords = true
         if plan.skipped == 0 { start(model: model) }
+    }
+
+    /// b16: files picked in Files / opened from another app: .zip archives are unpacked first (on the device, temp
+    /// folder deleted after the import), PDFs and images go in as before.
+    static func begin(urls: [URL], model: AppModel, patientId: String?) {
+        guard model.project != nil, !model.readOnly else { return }
+        guard model.mayImportRealRecords else { model.errorMessage = L("passcode.required.import"); return }
+        let archives = urls.filter(ArchiveExpander.isArchive)
+        let plain: [RecordSource] = urls.filter { !ArchiveExpander.isArchive($0) }.compactMap { url in
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            guard let d = try? Data(contentsOf: url) else { return nil }
+            ArchiveExpander.discardInboxCopy(url)
+            return RecordSource(data: d, fileName: url.lastPathComponent)
+        }
+        guard !archives.isEmpty else { begin(plain, model: model, patientId: patientId); return }
+        model.importRun = ImportRun(phase: .unpacking, sources: [], skipped: 0, patientId: patientId,
+                                    autoExtract: UserDefaults.standard.bool(forKey: "ca.autoExtract"), archiveNames: archives.map(\.lastPathComponent))
+        model.showAddRecords = true
+        Task { @MainActor in
+            var sources = plain, skipped: [ArchiveSkip] = [], folders: [URL] = []
+            for a in archives {
+                let x = await ArchiveExpander.expand(a)
+                ArchiveExpander.discardInboxCopy(a)
+                if let e = x.error {
+                    model.errorMessage = "\(x.archiveName): " + ArchiveExpander.message(e)
+                    continue
+                }
+                sources += x.sources; skipped += x.skipped; folders.append(x.folder)
+            }
+            guard model.importRun?.phase == .unpacking else { folders.forEach(ArchiveExpander.cleanup); return }
+            if sources.isEmpty {
+                folders.forEach(ArchiveExpander.cleanup)
+                if skipped.isEmpty { model.importRun = nil; model.showAddRecords = false; return }
+                model.importRun?.archiveSkipped = skipped
+                model.importRun?.phase = .review
+                return
+            }
+            model.importRun?.sources = sources
+            model.importRun?.archiveSkipped = skipped
+            model.importRun?.tempFolders = folders
+            start(model: model)
+        }
     }
 
     static func start(model: AppModel) {
@@ -82,10 +176,45 @@ enum RecordImport {
         let candidates = s.patients.map { PatientSuggester.Candidate(id: $0.id, studyCode: $0.studyCode) }
         let projectId = s.project.id
         let sources = run.sources, patientId = run.patientId
+        // b16: archive files were not hashed up front — duplicates of what the project holds are skipped here.
+        let knownAtStart = ((try? model.repository?.documentHashes(projectId: projectId)) ?? [])
+            .union((try? model.repository?.sourceHashes(projectId: projectId)) ?? [])
         Task { @MainActor in
+            var known = knownAtStart
+            let background = UIApplication.shared.beginBackgroundTask(withName: "ca.import")
+            defer { if background != .invalid { UIApplication.shared.endBackgroundTask(background) } }
             for src in sources {
                 do {
-                    let imported = try await DocumentPipeline.importData(src.data, fileName: src.fileName, projectId: projectId, patientId: patientId)
+                    let data = try src.load()
+                    let sha = SHA256.hex(data)
+                    if src.fileURL != nil, known.contains(sha) {
+                        model.importRun?.skipped += 1
+                        model.importRun?.duplicatesInProject.append(src.fileName)
+                        model.importRun?.done += 1
+                        continue
+                    }
+                    known.insert(sha)
+                    // b16: read once in memory; a bound PDF with several admissions is cut (certain) or asked about.
+                    let prepared = try await Task.detached(priority: .userInitiated) { try DocumentPipeline.prepare(data) }.value
+                    if prepared.pageCount >= 2 {
+                        let split = AdmissionSplitter.split(pages: prepared.rawPages)
+                        if split.isSplit && split.isCertain {
+                            let items = try SplitImport.importSegments(prepared, segments: split.segments, fileName: src.fileName, sourceSha: sha,
+                                                                       confirmedBy: "auto", model: model, projectId: projectId,
+                                                                       patientId: patientId, candidates: candidates)
+                            model.importRun?.items += items.map { var i = $0; i.folder = src.folder; return i }
+                            model.importRun?.done += 1
+                            continue
+                        }
+                        if split.isSplit {
+                            model.importRun?.splitQuestions.append(SplitQuestion(id: NewID.make(), fileName: src.fileName, folder: src.folder,
+                                                                                 prepared: prepared, split: split,
+                                                                                 starts: split.segments.dropFirst().map(\.firstPage), sourceSha: sha))
+                            model.importRun?.done += 1
+                            continue
+                        }
+                    }
+                    let imported = try DocumentPipeline.storePrepared(prepared, range: nil, fileName: src.fileName, projectId: projectId, patientId: patientId)
                     do {
                         // b13 (P0-4): stored as 文档类型_日期_序号; the picked file's own name goes to the identity table only.
                         guard let repo = model.repository else { DocumentPipeline.discard(imported.document); throw DocumentPipelineError.unreadable }
@@ -107,7 +236,8 @@ enum RecordImport {
                         let accept = suggestion != nil || identity?.kind == .suggestion
                         model.importRun?.items.append(ImportRunItem(id: imported.document.id, fileName: added.document.fileName,
                                                                     assignedPatientId: assigned, suggestion: suggestion,
-                                                                    acceptSuggestion: accept, identity: identity, originalName: src.fileName))
+                                                                    acceptSuggestion: accept, identity: identity, originalName: src.fileName,
+                                                                    folder: src.folder))
                     } catch RepositoryError.duplicateDocument {
                         // Same content stored meanwhile (e.g. the same photo twice): drop the copy we just wrote.
                         DocumentPipeline.discard(imported.document)
@@ -119,11 +249,70 @@ enum RecordImport {
                     }
                 } catch {
                     model.importRun?.failed += 1
+                    model.importRun?.unreadable.append(src.fileName)
                 }
                 model.importRun?.done += 1
             }
+            model.importRun?.tempFolders.forEach(ArchiveExpander.cleanup)
+            model.importRun?.tempFolders = []
+            model.reload(); model.reloadProjects()
+            if model.importRun?.splitQuestions.isEmpty == false {
+                model.importRun?.phase = .confirmSplit
+                if model.importRun?.inBackground == true { model.toast = L("addRecords.background.splitWaiting") }
+            } else {
+                model.importRun?.phase = .review
+                if model.importRun?.inBackground == true, let r = model.importRun {
+                    model.toast = LF("addRecords.background.done", r.storedCount, r.waitingCount)
+                }
+            }
+        }
+    }
+
+    /// b16: the person decided on a doubtful cut: segments as chosen, or the whole file as one record.
+    static func resolveSplit(_ id: String, cut: Bool, model: AppModel) {
+        guard let q = model.importRun?.splitQuestions.first(where: { $0.id == id }), let s = model.snapshot else { return }
+        let candidates = s.patients.map { PatientSuggester.Candidate(id: $0.id, studyCode: $0.studyCode) }
+        let patientId = model.importRun?.patientId
+        do {
+            if cut {
+                let segs = AdmissionSplitter.segments(pages: q.prepared.rawPages, starts: q.starts)
+                let items = try SplitImport.importSegments(q.prepared, segments: segs, fileName: q.fileName, sourceSha: q.sourceSha,
+                                                           confirmedBy: model.reviewer, model: model, projectId: s.project.id,
+                                                           patientId: patientId, candidates: candidates)
+                model.importRun?.items += items.map { var i = $0; i.folder = q.folder; return i }
+            } else {
+                let imported = try DocumentPipeline.storePrepared(q.prepared, range: nil, fileName: q.fileName, projectId: s.project.id, patientId: patientId)
+                guard let repo = model.repository else { return }
+                let added = try repo.addImportedDocument(imported.document, actor: model.reviewer, language: AppLanguage.shared.code)
+                model.rememberOriginalName(added.originalName, documentId: added.document.id, projectId: s.project.id)
+                var item = ImportRunItem(id: imported.document.id, fileName: added.document.fileName, assignedPatientId: patientId,
+                                         suggestion: nil, acceptSuggestion: false, identity: nil, originalName: q.fileName, folder: q.folder)
+                if patientId == nil, let out = LinkageService.link(documentId: imported.document.id, rawLines: imported.rawLines, model: model) {
+                    item.identity = out.decision
+                    if out.linked { item.assignedPatientId = out.decision.patientId }
+                }
+                model.importRun?.items.append(item)
+            }
+        } catch {
+            model.importRun?.failed += 1
+            model.importRun?.unreadable.append(q.fileName)
+        }
+        model.importRun?.splitQuestions.removeAll { $0.id == id }
+        if model.importRun?.splitQuestions.isEmpty == true {
             model.reload(); model.reloadProjects()
             model.importRun?.phase = .review
+        }
+    }
+
+    /// b16: after 用这份病历新建患者 on the result page — refresh which items now have a patient.
+    static func refreshAssignments(model: AppModel) {
+        guard let run = model.importRun, let repo = model.repository else { return }
+        let docs = (try? repo.documents(ids: run.items.map(\.id))) ?? []
+        for d in docs {
+            if let i = model.importRun?.items.firstIndex(where: { $0.id == d.id }), d.patientId != nil {
+                model.importRun?.items[i].assignedPatientId = d.patientId
+                model.importRun?.items[i].acceptSuggestion = false
+            }
         }
     }
 
@@ -147,6 +336,7 @@ enum RecordImport {
             assigned.formUnion(ids)
         }
         let inbox = run.items.count - assigned.count
+        run.tempFolders.forEach(ArchiveExpander.cleanup)
         model.importRun = nil
         model.showAddRecords = false
         model.reload()
@@ -197,6 +387,8 @@ struct AddRecordsSheet: View {
     @State private var pickingPhotos = false
     @State private var scanning = false
     @State private var loading = false
+    /// b16: 用这份病历新建患者 from a result row.
+    @State private var newPatientFor: InboxSheet.NewPatientTarget?
 
     var body: some View {
         NavigationStack {
@@ -204,7 +396,8 @@ struct AddRecordsSheet: View {
                 if let run = model.importRun {
                     switch run.phase {
                     case .confirmDuplicates: duplicates(run)
-                    case .running: progress(run)
+                    case .unpacking, .running: progress(run)
+                    case .confirmSplit: SplitConfirmView()
                     case .review: review(run)
                     }
                 } else {
@@ -223,17 +416,17 @@ struct AddRecordsSheet: View {
                 }
             }
         }
-        .interactiveDismissDisabled(model.importRun != nil)
+        .interactiveDismissDisabled(model.importRun != nil && model.importRun?.phase != .running)
+        .sheet(item: $newPatientFor) { t in
+            NewPatientFromRecordSheet(documentId: t.id) { RecordImport.refreshAssignments(model: model) }
+                .appLanguage()
+                .presentationDetents([.large])
+        }
         .photosPicker(isPresented: $pickingPhotos, selection: $photoItems, matching: .images, preferredItemEncoding: .current)
-        .storyFileImporter(isPresented: $pickingFiles, allowedContentTypes: [.pdf, .image], allowsMultipleSelection: true) { result in
+        .storyFileImporter(isPresented: $pickingFiles, allowedContentTypes: [.pdf, .image, .zip], allowsMultipleSelection: true) { result in
             guard case .success(let urls) = result else { return }
-            let sources: [RecordSource] = urls.compactMap { url in
-                let access = url.startAccessingSecurityScopedResource()
-                defer { if access { url.stopAccessingSecurityScopedResource() } }
-                guard let d = try? Data(contentsOf: url) else { return nil }
-                return RecordSource(data: d, fileName: url.lastPathComponent)
-            }
-            RecordImport.begin(sources, model: model, patientId: model.addRecordsPatientId)
+            // b16: a .zip is unpacked on the device first (temp files deleted after the import).
+            RecordImport.begin(urls: urls, model: model, patientId: model.addRecordsPatientId)
         }
         .fullScreenCover(isPresented: $scanning) {
             DocumentScanner(onFinish: { images in
@@ -361,13 +554,37 @@ struct AddRecordsSheet: View {
     }
 
     private func progress(_ run: ImportRun) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(LF("addRecords.progress", min(run.done + 1, max(run.total, 1)), run.total)).font(Theme.headline)
-            ProgressView(value: Double(run.done), total: Double(max(run.total, 1))).tint(Theme.accent)
-            Text(L("documents.reading")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
-            Spacer()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if !run.archiveNames.isEmpty {
+                    Label(run.archiveNames.joined(separator: "、"), systemImage: "doc.zipper").font(Theme.body)
+                        .foregroundStyle(Theme.textPrimary).lineLimit(2).truncationMode(.middle)
+                        .accessibilityIdentifier("addRecords.archive.name")
+                }
+                if run.phase == .unpacking {
+                    Text(L("addRecords.unpacking")).font(Theme.headline)
+                    ProgressView().tint(Theme.accent)
+                    Text(L("addRecords.unpacking.detail")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text(LF("addRecords.progress", min(run.done + 1, max(run.total, 1)), run.total)).font(Theme.headline)
+                    ProgressView(value: Double(run.done), total: Double(max(run.total, 1))).tint(Theme.accent)
+                    Text(L("documents.reading")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                    ImportCountsGrid(run: run)
+                    Button(L("addRecords.background")) {
+                        model.importRun?.inBackground = true
+                        model.showAddRecords = false
+                    }
+                    .buttonStyle(.secondary)
+                    .accessibilityIdentifier("addRecords.background")
+                    Text(L("addRecords.background.detail")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(Theme.gutter)
+            .frame(maxWidth: 620)
+            .frame(maxWidth: .infinity)
         }
-        .padding(Theme.gutter)
         .accessibilityIdentifier("addRecords.progress")
     }
 
@@ -393,17 +610,52 @@ struct AddRecordsSheet: View {
         .accessibilityIdentifier("addRecords.identity.suggestion")
     }
 
+    /// b16: may this device make a patient from a record (identity table here, or the owner can turn it on)?
+    private var canMakePatientFromRecord: Bool { !model.readOnly && (model.isIdentityAdmin || model.canEnableIdentity) }
+
     private func review(_ run: ImportRun) -> some View {
         List {
             Section {
-                Text(LF("addRecords.result", run.items.count, run.skipped, run.failed)).font(Theme.body)
+                ImportCountsGrid(run: run)
+                Text(LF("addRecords.result", run.items.count, run.skipped, run.failed)).font(Theme.caption)
+                    .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if !run.skipReasons.isEmpty {
+                Section {
+                    ForEach(Array(run.skipReasons.enumerated()), id: \.offset) { _, r in
+                        DisclosureGroup {
+                            ForEach(Array(r.files.prefix(50).enumerated()), id: \.offset) { _, f in
+                                Text(f).font(Theme.caption).foregroundStyle(Theme.textSecondary).lineLimit(2).truncationMode(.middle)
+                            }
+                        } label: {
+                            HStack {
+                                Text(r.reason).font(Theme.body).fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 8)
+                                Text("\(max(r.files.count, 1))").font(Theme.mono(.body)).foregroundStyle(Theme.textSecondary)
+                            }
+                        }
+                        .accessibilityIdentifier("addRecords.skip.row")
+                    }
+                } header: {
+                    Text(L("addRecords.skipped.header"))
+                }
             }
             if !run.items.isEmpty {
                 Section {
                     ForEach(run.items) { item in
                         VStack(alignment: .leading, spacing: 6) {
                             Text(item.fileName).font(Theme.body).lineLimit(2).truncationMode(.middle)
+                            if let seg = item.segment {
+                                Label(LF("split.segment.caption", seg.index + 1, seg.count, seg.firstPage, seg.lastPage, seg.sourcePageCount),
+                                      systemImage: "scissors")
+                                    .font(Theme.caption).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("addRecords.segment")
+                            }
+                            if let folder = item.folder {
+                                Label(folder, systemImage: "folder").font(Theme.caption).foregroundStyle(Theme.textTertiary)
+                                    .lineLimit(1).truncationMode(.middle)
+                            }
                             if let o = item.originalName, o != item.fileName {
                                 Text(LF("addRecords.originalName", o)).font(Theme.caption).foregroundStyle(Theme.textTertiary)
                                     .lineLimit(2).truncationMode(.middle)
@@ -428,6 +680,14 @@ struct AddRecordsSheet: View {
                                 .tint(Theme.accent)
                             } else {
                                 Label(L("addRecords.toInbox"), systemImage: "tray").font(Theme.caption).foregroundStyle(Theme.caution)
+                            }
+                            if item.assignedPatientId == nil, canMakePatientFromRecord {
+                                Button { newPatientFor = InboxSheet.NewPatientTarget(id: item.id) } label: {
+                                    Label(L("record.newPatient"), systemImage: "person.crop.circle.badge.plus")
+                                        .font(Theme.caption.weight(.semibold))
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityIdentifier("addRecords.newPatientFromRecord")
                             }
                         }
                         .padding(.vertical, 2)
@@ -464,6 +724,8 @@ struct InboxSheet: View {
     @State private var autoFiled: [IdentityLinker.AutoFiled] = []
     /// b12: 新建患者 from this record (sheet with 性别 / 出生年 from the record's ID, editable).
     @State private var newPatientFor: NewPatientTarget?
+    /// b16: segment origin of records cut from a bound PDF.
+    @State private var origins: [String: DocumentOrigin] = [:]
 
     private var allSelected: Bool { !docs.isEmpty && selected.count == docs.count }
 
@@ -485,10 +747,24 @@ struct InboxSheet: View {
                                 Text(L("docKind.\(d.kind.rawValue)")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                                 Text(LF("documents.pages", d.pageCount)).font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary)
                             }
+                            if let o = origins[d.id] {
+                                Label(LF("split.segment.caption", o.segmentIndex + 1, o.segmentCount, o.firstPage, o.lastPage, o.sourcePageCount),
+                                      systemImage: "scissors")
+                                    .font(Theme.caption).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                            }
                             if let link = pending[d.id] {
                                 identityRow(d, link)
-                            } else if let s = suggestion(d) {
-                                Label(LF("inbox.suggested", s.studyCode), systemImage: "lightbulb").font(Theme.caption).foregroundStyle(Theme.accent)
+                            } else {
+                                if let s = suggestion(d) {
+                                    Label(LF("inbox.suggested", s.studyCode), systemImage: "lightbulb").font(Theme.caption).foregroundStyle(Theme.accent)
+                                }
+                                if !model.readOnly && model.canEnableIdentity {
+                                    Button { newPatientFor = NewPatientTarget(id: d.id) } label: {
+                                        Label(L("record.newPatient"), systemImage: "person.crop.circle.badge.plus").font(Theme.caption.weight(.semibold))
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .accessibilityIdentifier("inbox.newPatientFromRecord")
+                                }
                             }
                         }
                         .tag(d.id)
@@ -559,9 +835,11 @@ struct InboxSheet: View {
                 .presentationDetents([.medium, .large])
             }
             .sheet(item: $newPatientFor) { t in
-                NewPatientSheet(documentId: t.id) { _ in load() }
+                // b16: 用这份病历新建患者 — ID / 住院号 read from the record (fingerprints only), name / sex / birth date
+                // confirmed by the person; the other admissions of the same PDF follow.
+                NewPatientFromRecordSheet(documentId: t.id) { load() }
                     .appLanguage()
-                    .presentationDetents([.medium, .large])
+                    .presentationDetents([.large])
             }
             .onAppear {
                 // b12: records synced from members are linked here first (identity-admin device only).
@@ -575,6 +853,9 @@ struct InboxSheet: View {
     private func load() {
         guard let pid = model.project?.id else { return }
         docs = (try? model.repository?.inboxDocuments(projectId: pid)) ?? []
+        var o: [String: DocumentOrigin] = [:]
+        for d in docs { if let x = try? model.repository?.origin(documentId: d.id) { o[d.id] = x } }
+        origins = o
         selected = selected.intersection(Set(docs.map(\.id)))
         pending = model.isIdentityAdmin ? (model.linker?.pendingAll() ?? [:]) : [:]
         autoFiled = model.isIdentityAdmin ? ((try? model.linker?.recentlyAutoFiled(limit: 3)) ?? []) : []
@@ -646,7 +927,7 @@ struct InboxSheet: View {
                 }
                 Button(L("identity.choose")) { reassigning = d.id; choosing = true }
                     .accessibilityIdentifier("inbox.identity.choose")
-                Button(L("identity.newPatient")) { newPatientFor = NewPatientTarget(id: d.id) }
+                Button(L("record.newPatient")) { newPatientFor = NewPatientTarget(id: d.id) }
                     .accessibilityIdentifier("inbox.identity.new")
             }
             .font(Theme.caption.weight(.semibold))

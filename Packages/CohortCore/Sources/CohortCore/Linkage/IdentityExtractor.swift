@@ -90,6 +90,18 @@ public enum IdentityExtractor {
         return f
     }
 
+    /// b16: this record's identity values as written (name with at least 2 characters, ID, 住院号 / 病案号 with at
+    /// least 5 characters), for `Deidentifier.scrub(_:known:)`. Memory only; the caller drops them.
+    public static func knownValues(lines: [String]) -> [String] {
+        var f = extract(lines: lines)
+        defer { f.clear() }
+        var out: [String] = []
+        if let n = f.name, n.count >= 2 { out.append(n) }
+        if let id = f.nationalId { out.append(id) }
+        for v in [f.admissionNumber, f.medicalRecordNumber].compactMap({ $0 }) where v.count >= 5 { out.append(v) }
+        return Array(Set(out)).sorted { $0.count > $1.count }
+    }
+
     /// Values following any of the labels: "label：value" / "label: value" / "label value" up to the next
     /// whitespace run (or, with `allowSpaces`, the rest of a date such as "1985 年 3 月 2 日").
     /// Chinese name: Han characters (and the middle dot of transliterated names) with at most one space between
