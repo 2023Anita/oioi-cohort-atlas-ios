@@ -15,6 +15,28 @@ main" and the b11, b10, b9 sections below.
 **b8 = polish + extractor generalisation + guide video (branch polish-b8).** See "b8" below. Internal TestFlight only;
 no App Review, no external testing, no release.
 
+## b17 — 抽取提速 (2026-12-16, branch b17-extract-speed from main 8ced484 — not merged, not tagged, no TestFlight)
+
+- **No modal overlay**: `Services/ExtractionQueue.swift` runs extraction in the background; a bar above the tab bar (iPad:
+  bottom of the window) shows overall progress, the current step and the remaining time; the detail sheet lists each
+  record (b16 admission segment) with 读页 n/N → 规则 → 大模型 第 k/N 块 and 快速 / 完整 chips, plus a diagnostics section
+  (per-stage timings, measured rates, prefix-reuse switch). iOS 26: `BGContinuedProcessingTask` (Info.plist
+  `BGTaskSchedulerPermittedIdentifiers` com.oioiacademy.cohortatlas.extract.*); earlier systems continue in the foreground.
+- **Quick then full**: rules + rule fields are saved at once (pending); with the model on, the model step follows
+  automatically and its merged result replaces the record's pending facts. A model error keeps the quick result.
+- **Core** (`CohortCore/Extraction/ExtractionSpeed.swift`): `PageRouter` (page classes from title lines; nursing-only and
+  consent-only pages never go to the model; lab pages the rules read cleanly are not read for facts), `RuleFieldFiller`
+  (入院/出院日期, ASA of this admission only, ECOG, TNM, "label：value" incl. table cells, lab-linked fields),
+  `ModelPlanner` (one combined facts + fields call per chunk, fields routed over the WHOLE record — fixes "research fields
+  see only the first 4 500 characters" — compact JSON, 300–600-token caps), `ExtractionStages` (stored on
+  `extractionRun.stages`, migration v11_b17), `ExtractionJobProgress` / `ExtractionETA` ("估算中" until measured).
+- **MedGemma**: engine stays resident; one base conversation per shared system prompt is cloned per call
+  (LiteRT-LM `Conversation.clone`) so the system prompt is not prefilled again — whether the runtime actually skips the
+  prefill must be read from the prefill token counts on a device.
+- Linux (complex60, 59 pages): research-field values read by a rule or asked on their page 24/24 (b16: 12/24); rule field
+  values 17 right / 0 wrong; model answer budget 39 000 → 10 880 tokens, prompt characters 126.9k → 108.8k, calls 26 → 24.
+  Model speed itself is not measurable on CI.
+
 ## b15 — v5 step 1 (2026-12-15, branch b15-v5s1 from main d32b0af — not merged, not tagged, no TestFlight)
 
 Approved prototype: project work/v5-proto (user 2026-12-15 08:02). Synthetic data only.

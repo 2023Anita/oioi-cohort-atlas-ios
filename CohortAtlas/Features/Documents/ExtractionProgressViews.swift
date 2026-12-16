@@ -92,6 +92,7 @@ struct ExtractionProgressView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @AppStorage("ca.model.prefixReuse") private var prefixReuse = true
+    @State private var diagOpen = false
 
     var body: some View {
         let q = model.extraction
@@ -121,12 +122,12 @@ struct ExtractionProgressView: View {
 
                 Section(L("extract.detail.records")) {
                     ForEach(Array(q.jobs.enumerated()), id: \.element.id) { i, j in
-                        JobRow(job: j).accessibilityIdentifier("extract.job.\(i)")
+                        JobRow(job: j).accessibilityElement(children: .contain).accessibilityIdentifier("extract.job.\(i)")
                     }
                 }
 
                 Section {
-                    DisclosureGroup(L("extract.diag.title")) {
+                    DisclosureGroup(isExpanded: $diagOpen) {
                         Toggle(L("extract.diag.prefixReuse"), isOn: $prefixReuse)
                             .font(Theme.body)
                         if q.recentStages.isEmpty {
@@ -138,8 +139,9 @@ struct ExtractionProgressView: View {
                         Text(LF("extract.diag.rates", ExtractionText.secs(q.rates.secondsPerPage),
                                 q.rates.secondsPerUnit.map { String(format: "%.2f s", $0 * 1000) } ?? "—"))
                             .font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                    } label: {
+                        Text(L("extract.diag.title")).accessibilityIdentifier("extract.diag")
                     }
-                    .accessibilityIdentifier("extract.diag")
                 } footer: {
                     Text(L("extract.diag.footer"))
                 }

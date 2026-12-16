@@ -64,7 +64,9 @@ final class ExtractionQueue {
     var remainingSeconds: Double? { ExtractionETA.remaining(jobs, rates: rates) }
     var finishedCount: Int { jobs.filter(\.isFinished).count }
     var quickCount: Int { jobs.filter { $0.quickReady || $0.isFinished }.count }
-    var current: ExtractionJobProgress? { jobs.first { !$0.isFinished && $0.step != .queued && $0.step != .quickReady } ?? jobs.first { !$0.isFinished } }
+    var current: ExtractionJobProgress? {
+        jobs.first(where: { !$0.isFinished && $0.step != .queued && $0.step != .quickReady }) ?? jobs.first(where: { !$0.isFinished })
+    }
 
     // MARK: enqueue
 

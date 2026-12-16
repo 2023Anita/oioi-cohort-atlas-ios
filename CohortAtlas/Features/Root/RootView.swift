@@ -97,7 +97,7 @@ struct RootView: View {
             AddRecordsSheet().appLanguage()
         }
         .sheet(isPresented: Binding(get: { model.extraction.showDetail }, set: { model.extraction.showDetail = $0 })) {
-            ExtractionProgressView().appLanguage().presentationDetents([.medium, .large])
+            ExtractionProgressView().appLanguage().presentationDetents([.large])
         }
         .sheet(isPresented: $showJoin) { JoinSpaceSheet(initialCode: model.pendingInviteCode ?? "").appLanguage() }
         .onChange(of: model.pendingInviteCode) { _, code in if code != nil { showJoin = true } }

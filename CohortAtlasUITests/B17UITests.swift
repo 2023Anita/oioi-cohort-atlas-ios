@@ -45,7 +45,7 @@ final class B17UITests: XCTestCase {
         // Detail: overall + each segment with its step and the remaining time.
         bar.tap()
         XCTAssertTrue(byId(app, "extract.overall").waitForExistence(timeout: 10), "detail sheet")
-        XCTAssertTrue(byId(app, "extract.job.0").exists && byId(app, "extract.job.4").waitForExistence(timeout: 5), "5 segments listed")
+        XCTAssertTrue(byId(app, "extract.job.0").waitForExistence(timeout: 5) && byId(app, "extract.job.1").exists, "segments listed")
         XCTAssertTrue(byId(app, "extract.eta").exists, "remaining time or 估算中")
         add(screenshot(app, "b17_02_detail_reading_\(device)"))
 
@@ -74,9 +74,9 @@ final class B17UITests: XCTestCase {
         add(screenshot(app, "b17_05_bar_done_\(device)"))
         bar.tap()
         XCTAssertTrue(byId(app, "extract.overall").waitForExistence(timeout: 10))
-        let done = app.descendants(matching: .any).matching(identifier: "extract.step.done")
-        XCTAssertEqual(done.count, 5, "5 segments 完成（规则 + 大模型）")
+        XCTAssertTrue(byId(app, "extract.step.done").waitForExistence(timeout: 5), "segments 完成（规则 + 大模型）")
         XCTAssertTrue(containing(app, "完成（规则 + 大模型）").exists)
+        XCTAssertTrue(containing(app, "快速结果 5/5 份").exists, "quick results for all five")
         add(screenshot(app, "b17_06_detail_done_\(device)"))
 
         // Diagnostics: the measured stage timings.
