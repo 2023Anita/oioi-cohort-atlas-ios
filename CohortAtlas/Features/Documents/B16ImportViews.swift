@@ -32,6 +32,32 @@ struct ImportCountsGrid: View {
     }
 }
 
+/// The skipped files of a running batch, by reason (the result page lists them in its own section).
+struct ImportSkipList: View {
+    let run: ImportRun
+
+    var body: some View {
+        let reasons = run.skipReasons
+        if !reasons.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(L("addRecords.skipped.header")).font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                ForEach(Array(reasons.enumerated()), id: \.offset) { _, r in
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(r.reason).font(Theme.caption).foregroundStyle(Theme.textPrimary).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        Text("\(max(r.files.count, 1))").font(Theme.mono(.caption)).foregroundStyle(Theme.textSecondary)
+                    }
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.hairline, lineWidth: 0.5))
+            .accessibilityIdentifier("addRecords.progress.skipped")
+        }
+    }
+}
+
 /// "原 PDF 第 24 页（共 59 页）" over the page of a segment cut from a bound PDF.
 struct OriginalPageBadge: View {
     let origin: DocumentOrigin?

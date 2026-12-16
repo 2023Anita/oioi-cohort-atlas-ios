@@ -23,7 +23,11 @@ public struct PageHeader: Sendable, Equatable {
     public var admissionOrdinal: Int?
     /// Identity key for "same person" checks (normalised ID, else name + birth date); in memory only.
     var person: String?
-    public var hasHeader: Bool { admissionNumber != nil || admitDay != nil || admissionOrdinal != nil }
+    /// A running header names the admission (住院号 or "第 N 次住院"), or prints the admission day next to who the
+    /// patient is. An admission day alone in the first lines (e.g. "入院日期 … 出院日期 …" opening the body of a
+    /// 出院小结 or 入院记录 whose header is missing) is not a header: such a page stays doubtful at a cut (b16 fix,
+    /// the 切分确认 UI test fixture went straight through because its headerless pages print 入院日期 in the body).
+    public var hasHeader: Bool { admissionNumber != nil || admissionOrdinal != nil || (admitDay != nil && person != nil) }
     public var titleKind: PageTitleKind?
 }
 

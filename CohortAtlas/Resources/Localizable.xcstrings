@@ -1401,41 +1401,6 @@
         }
       }
     },
-    "addRecords.result": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld importiert, %2$lld Duplikate übersprungen, %3$lld nicht lesbar."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld imported, %2$lld duplicates skipped, %3$lld unreadable."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld 件取り込み、重複 %2$lld 件をスキップ、読み取り不可 %3$lld 件。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已导入 %1$lld 份，跳过重复 %2$lld 份，无法读取 %3$lld 份。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已匯入 %1$lld 份，跳過重複 %2$lld 份，無法讀取 %3$lld 份。"
-          }
-        }
-      }
-    },
     "addRecords.scan": {
       "extractionState": "manual",
       "localizations": {
@@ -1677,6 +1642,76 @@
           "stringUnit": {
             "state": "translated",
             "value": "已添加 %1$lld 份病歷，%2$lld 份待歸檔，跳過重複 %3$lld 份"
+          }
+        }
+      }
+    },
+    "addRecords.summary.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insgesamt %1$lld Dateien: %2$lld gelesen, daraus %3$lld Befunde (gebundene Akten je Aufenthalt geteilt); %4$lld übersprungen, Gründe unten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld files in total: %2$lld read, giving %3$lld records (bound charts split by admission); %4$lld skipped, reasons below."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合計 %1$lld 件：%2$lld 件を読み取り、記録 %3$lld 件（合本は入院ごとに分割）。スキップ %4$lld 件、理由は下記。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共 %1$lld 份文件：读取 %2$lld 份，得到 %3$lld 份病历（合订本按住院拆分）；跳过 %4$lld 份，原因见下。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共 %1$lld 份檔案：讀取 %2$lld 份，得到 %3$lld 份病歷（合訂本按住院拆分）；跳過 %4$lld 份，原因見下。"
+          }
+        }
+      }
+    },
+    "addRecords.summary.running": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insgesamt %1$lld Dateien: %2$lld werden gelesen, %3$lld übersprungen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld files in total: %2$lld being read, %3$lld skipped."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合計 %1$lld 件：読み取り中 %2$lld 件、スキップ %3$lld 件。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共 %1$lld 份文件：%2$lld 份读取中，%3$lld 份跳过。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共 %1$lld 份檔案：%2$lld 份讀取中，%3$lld 份跳過。"
           }
         }
       }
@@ -11407,6 +11442,111 @@
           "stringUnit": {
             "state": "translated",
             "value": "刪除：%@"
+          }
+        }
+      }
+    },
+    "designer.change.tag.add": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neu"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "追加"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新增"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新增"
+          }
+        }
+      }
+    },
+    "designer.change.tag.modify": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ändern"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改"
+          }
+        }
+      }
+    },
+    "designer.change.tag.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entfernen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除"
           }
         }
       }

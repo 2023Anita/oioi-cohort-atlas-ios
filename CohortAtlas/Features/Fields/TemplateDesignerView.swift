@@ -119,14 +119,9 @@ struct TemplateDesignerView: View {
         ToolbarItem(placement: .cancellationAction) {
             Button(L("common.cancel")) { dismiss() }.accessibilityIdentifier("designer.cancel")
         }
+        // b16 fix: undo / redo / history moved into the version row (four toolbar items hid the title on iPhone).
         if let ws = workspace, !generating {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button { workspace?.undo() } label: { Image(systemName: "arrow.uturn.backward") }
-                    .disabled(!ws.canUndo).accessibilityLabel(L("designer.undo")).accessibilityIdentifier("designer.undo")
-                Button { workspace?.redo() } label: { Image(systemName: "arrow.uturn.forward") }
-                    .disabled(!ws.canRedo).accessibilityLabel(L("designer.redo")).accessibilityIdentifier("designer.redo")
-                Button { showHistory = true } label: { Image(systemName: "clock.arrow.circlepath") }
-                    .accessibilityLabel(L("designer.history")).accessibilityIdentifier("designer.history")
+            ToolbarItem(placement: .confirmationAction) {
                 Button(isNewProject ? L("designer.confirm.create") : L("designer.confirm.apply")) { confirm() }
                     .fontWeight(.semibold)
                     .disabled(ws.current.isEmpty || model.readOnly || !changes.isEmpty)
@@ -164,8 +159,11 @@ struct TemplateDesignerView: View {
                 .buttonStyle(.primary)
                 .disabled(description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !TemplateDesignService.available)
                 .accessibilityIdentifier("designer.generate")
+                // b16 fix: the separator started under the centred label (only its right half showed).
+                .alignmentGuide(.listRowSeparatorLeading) { d in d[.leading] }
                 Button(L("designer.fromLibrary")) { showLibrary = true }
                     .accessibilityIdentifier("designer.fromLibrary")
+                    .alignmentGuide(.listRowSeparatorLeading) { d in d[.leading] }
             } footer: {
                 disclaimer
             }
@@ -211,12 +209,15 @@ struct TemplateDesignerView: View {
     private func draftView(_ ws: TemplateWorkspace) -> some View {
         List {
             Section {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(LF("designer.version.caption", ws.currentVersion.number, ws.current.count)).font(Theme.body.weight(.semibold))
+                HStack(alignment: .center, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(LF("designer.version.caption", ws.currentVersion.number, ws.current.count)).font(Theme.body.weight(.semibold))
+                            .accessibilityIdentifier("designer.version")
+                        Text(ws.currentVersion.note).font(Theme.caption).foregroundStyle(Theme.textSecondary).lineLimit(1).truncationMode(.tail)
+                    }
                     Spacer(minLength: 8)
-                    Text(ws.currentVersion.note).font(Theme.caption).foregroundStyle(Theme.textSecondary).lineLimit(1).truncationMode(.tail)
+                    versionButtons(ws)
                 }
-                .accessibilityIdentifier("designer.version")
                 if !repairs.isEmpty {
                     Label(LF("designer.repairs", repairs.count), systemImage: "wrench.and.screwdriver")
                         .font(Theme.caption).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
@@ -241,8 +242,43 @@ struct TemplateDesignerView: View {
             if let error { Section { Text(error).font(Theme.caption).foregroundStyle(Theme.critical) } }
         }
         .listStyle(.insetGrouped)
-        .safeAreaInset(edge: .bottom) { reviseBar }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // b16 fix: while changes wait for a decision the bottom bar holds 应用所选 / 全部放弃 (the input bar
+            // covered them on iPhone); the bar is opaque down to the screen edge (the list showed through below it).
+            Group { if changes.isEmpty { reviseBar } else { decisionBar } }
+                .frame(maxWidth: .infinity)
+                .background { Theme.surface.ignoresSafeArea(edges: .bottom) }
+                .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: Theme.hairlineWidth) }
+        }
         .accessibilityIdentifier("designer.draft")
+    }
+
+    /// Undo / redo / history, in the version row.
+    private func versionButtons(_ ws: TemplateWorkspace) -> some View {
+        HStack(spacing: 4) {
+            Button { workspace?.undo() } label: { Image(systemName: "arrow.uturn.backward").frame(width: 36, height: 36) }
+                .disabled(!ws.canUndo).accessibilityLabel(L("designer.undo")).accessibilityIdentifier("designer.undo")
+            Button { workspace?.redo() } label: { Image(systemName: "arrow.uturn.forward").frame(width: 36, height: 36) }
+                .disabled(!ws.canRedo).accessibilityLabel(L("designer.redo")).accessibilityIdentifier("designer.redo")
+            Button { showHistory = true } label: { Image(systemName: "clock.arrow.circlepath").frame(width: 36, height: 36) }
+                .accessibilityLabel(L("designer.history")).accessibilityIdentifier("designer.history")
+        }
+        .buttonStyle(.borderless)
+        .font(.system(size: 17, weight: .medium))
+        .tint(Theme.accent)
+    }
+
+    private var decisionBar: some View {
+        HStack(spacing: 12) {
+            Button(LF("designer.changes.apply", accepted.count)) { applyChanges() }
+                .buttonStyle(.primary)
+                .disabled(accepted.isEmpty)
+                .accessibilityIdentifier("designer.changes.apply")
+            Button(L("designer.changes.discard")) { changes = []; accepted = [] }
+                .buttonStyle(.secondary)
+                .accessibilityIdentifier("designer.changes.discard")
+        }
+        .padding(.horizontal, Theme.gutter).padding(.vertical, 10)
     }
 
     private func fieldRow(_ f: FieldDefinition) -> some View {
@@ -285,15 +321,6 @@ struct TemplateDesignerView: View {
     private var changesSection: some View {
         Section {
             ForEach(changes) { c in changeRow(c) }
-            HStack(spacing: 12) {
-                Button(LF("designer.changes.apply", accepted.count)) { applyChanges() }
-                    .buttonStyle(.primary)
-                    .disabled(accepted.isEmpty)
-                    .accessibilityIdentifier("designer.changes.apply")
-                Button(L("designer.changes.discard")) { changes = []; accepted = [] }
-                    .buttonStyle(.secondary)
-                    .accessibilityIdentifier("designer.changes.discard")
-            }
         } header: {
             Text(LF("designer.changes.header", changes.count))
         } footer: {
@@ -301,20 +328,35 @@ struct TemplateDesignerView: View {
         }
     }
 
+    /// One suggested change: coloured 新增 / 修改 / 删除 tag, what changes, and its own switch. Tapping the text flips the
+    /// switch too. b16 fix: the Label icon rendered as a black ● on its own line; the UI test tapped the row's middle,
+    /// which a SwiftUI Toggle ignores, so the removal stayed ticked — the switch now has its own identifier.
     private func changeRow(_ c: TemplateChange) -> some View {
         let on = Binding<Bool>(get: { accepted.contains(c.id) }, set: { v in if v { accepted.insert(c.id) } else { accepted.remove(c.id) } })
-        let (symbol, color, title): (String, Color, String) = {
+        let (tag, color, soft, name): (String, Color, Color, String) = {
             switch c.op {
-            case .add: return ("plus.circle.fill", Theme.success, LF("designer.change.add", c.after?.label ?? c.key))
-            case .modify: return ("pencil.circle.fill", Theme.accent, LF("designer.change.modify", c.before?.label ?? c.key))
-            case .remove: return ("minus.circle.fill", Theme.critical, LF("designer.change.remove", c.before?.label ?? c.key))
+            case .add: return (L("designer.change.tag.add"), Theme.success, Theme.successSoft, c.after?.label ?? c.key)
+            case .modify: return (L("designer.change.tag.modify"), Theme.accent, Theme.accentSoft, c.before?.label ?? c.key)
+            case .remove: return (L("designer.change.tag.remove"), Theme.critical, Theme.criticalSoft, c.before?.label ?? c.key)
             }
         }()
-        return Toggle(isOn: on) {
-            VStack(alignment: .leading, spacing: 3) {
-                Label(title, systemImage: symbol).font(Theme.body).foregroundStyle(Theme.textPrimary)
-                    .symbolRenderingMode(.palette).foregroundStyle(color, Theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
+        let title: String = {
+            switch c.op {
+            case .add: return LF("designer.change.add", name)
+            case .modify: return LF("designer.change.modify", name)
+            case .remove: return LF("designer.change.remove", name)
+            }
+        }()
+        return HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(tag).font(Theme.caption.weight(.semibold)).foregroundStyle(color)
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .background(soft, in: Capsule())
+                    Text(name).strikethrough(c.op == .remove && on.wrappedValue, color: Theme.critical.opacity(0.6))
+                        .font(Theme.body).foregroundStyle(on.wrappedValue ? Theme.textPrimary : Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if c.op == .modify, let a = c.before, let b = c.after {
                     Text(Self.summary(a) + "  →  " + Self.summary(b)).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -329,8 +371,17 @@ struct TemplateDesignerView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture { on.wrappedValue.toggle() }
+            .accessibilityElement(children: .combine)
+            Toggle(title, isOn: on)
+                .labelsHidden()
+                .tint(Theme.accent)
+                .accessibilityLabel(title)
+                .accessibilityIdentifier("designer.change.\(c.op.rawValue).\(c.key).toggle")
         }
-        .tint(Theme.accent)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("designer.change.\(c.op.rawValue).\(c.key)")
     }
 
@@ -352,7 +403,6 @@ struct TemplateDesignerView: View {
             }
         }
         .padding(.horizontal, Theme.gutter).padding(.vertical, 10)
-        .barSurface()
     }
 
     // MARK: history / library

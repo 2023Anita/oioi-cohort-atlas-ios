@@ -21,39 +21,72 @@ final class B16UITests: XCTestCase {
 
     @MainActor private func label(_ e: XCUIElement) -> String { e.exists ? e.label : "" }
 
+    /// The number of a count tile ("6, 共" → 6).
+    @MainActor private func num(_ e: XCUIElement) -> Int? {
+        let l = label(e)
+        guard let r = l.range(of: #"\d+"#, options: .regularExpression) else { return nil }
+        return Int(l[r])
+    }
+
+    @MainActor private func waitLabel(_ e: XCUIElement, contains text: String, timeout: TimeInterval = 5) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !label(e).contains(text) && Date() < deadline { Thread.sleep(forTimeInterval: 0.2) }
+        return label(e).contains(text)
+    }
+
+    @MainActor private func titleShown(_ app: XCUIApplication) -> Bool {
+        app.navigationBars.staticTexts["设计项目模板"].exists || app.staticTexts["设计项目模板"].exists
+    }
+
+    /// Back to the top of a list (the count tiles live in its first section; List cells off screen do not exist).
+    @MainActor private func toTop(_ app: XCUIApplication) {
+        for _ in 0..<5 { app.swipeDown(velocity: .fast) }
+    }
+
     @MainActor
     func testZipImportSplitAndNewPatientFromRecord() {
         let app = open("import-result")
-        let done = byId(app, "addRecords.done")
-        XCTAssertTrue(done.waitForExistence(timeout: 120), "result page after unpacking + reading")
-        XCTAssertTrue(byId(app, "addRecords.count.found").exists)
-        XCTAssertTrue(label(byId(app, "addRecords.count.stored")).contains("6"), "5 admissions + 1 lab report: \(label(byId(app, "addRecords.count.stored")))")
-        XCTAssertTrue(label(byId(app, "addRecords.count.waiting")).contains("6"), "empty project: all wait")
-        XCTAssertTrue(containing(app, "第 1/5 段").exists, "segment caption")
-        XCTAssertTrue(containing(app, "住院病历_").exists, "named per segment as 住院病历")
+        // The result page opens at its top: the count tiles. 完成 is the last section (off screen, lazily made).
+        let found = byId(app, "addRecords.count.found")
+        XCTAssertTrue(byId(app, "addRecords.summary").waitForExistence(timeout: 120), "result page after unpacking + reading")
+        XCTAssertEqual(num(found), 6, "共 = every file in the archive, skipped included (2 PDFs + 4 skipped): \(label(found))")
+        XCTAssertEqual(num(byId(app, "addRecords.count.skipped")), 4, label(byId(app, "addRecords.count.skipped")))
+        XCTAssertEqual(num(byId(app, "addRecords.count.stored")), 6, "5 admissions + 1 lab report: \(label(byId(app, "addRecords.count.stored")))")
+        XCTAssertEqual(num(byId(app, "addRecords.count.waiting")), 6, "empty project: all wait")
+        XCTAssertTrue(containing(app, "共 6 份文件").exists, "summary uses the same 共: \(label(byId(app, "addRecords.summary")))")
         XCTAssertTrue(containing(app, "跳过的文件及原因").exists || scrollUntil(app, containing(app, "跳过的文件及原因"), swipes: 3))
         add(screenshot(app, "b16_01_import_result_\(device)"))
-        // Skip reasons further down.
-        if scrollUntil(app, containing(app, "苹果系统附带的 __MACOSX 文件"), swipes: 4) {
+        // Skip reasons, then the first segment.
+        XCTAssertTrue(scrollUntil(app, containing(app, "第 1/5 段"), swipes: 4), "segment caption")
+        XCTAssertTrue(containing(app, "住院病历_").exists, "named per segment as 住院病历")
+        if containing(app, "苹果系统附带的 __MACOSX 文件").exists {
             add(screenshot(app, "b16_02_import_skipped_\(device)"))
         }
-        for _ in 0..<4 { app.swipeDown(velocity: .fast) }
         let make = app.buttons.matching(identifier: "addRecords.newPatientFromRecord").firstMatch
         XCTAssertTrue(scrollUntil(app, make, swipes: 6), "用这份病历新建患者 on a waiting record")
         make.tap()
-        let confirm = byId(app, "record.newPatient.confirm")
         XCTAssertTrue(byId(app, "record.newPatient.tableOn").waitForExistence(timeout: 60), "identity table turned on here")
         XCTAssertTrue(containing(app, "0536").exists, "ID shown masked (last 4 only)")
         XCTAssertFalse(containing(app, "999999196408170536").exists, "never the full ID")
         add(screenshot(app, "b16_03_new_patient_from_record_\(device)"))
+        let confirm = app.buttons.matching(identifier: "record.newPatient.confirm").firstMatch
+        XCTAssertTrue(scrollUntil(app, confirm, swipes: 4))
         confirm.tap()
-        XCTAssertTrue(done.waitForExistence(timeout: 30))
+        XCTAssertTrue(confirm.gone(within: 30), "sheet closed")
+        toTop(app)
         let waiting = byId(app, "addRecords.count.waiting")
+        XCTAssertTrue(waiting.waitForExistence(timeout: 10))
         let deadline = Date().addingTimeInterval(20)
-        while label(waiting).contains("6") && Date() < deadline { Thread.sleep(forTimeInterval: 0.5) }
-        XCTAssertTrue(label(byId(app, "addRecords.count.filed")).contains("6"), "all six filed to one patient: \(label(byId(app, "addRecords.count.filed")))")
-        XCTAssertTrue(label(waiting).contains("0"))
+        while num(waiting) != 0 && Date() < deadline { Thread.sleep(forTimeInterval: 0.5) }
+        XCTAssertEqual(num(byId(app, "addRecords.count.filed")), 6, "all six filed to one patient: \(label(byId(app, "addRecords.count.filed")))")
+        XCTAssertEqual(num(waiting), 0, label(waiting))
         add(screenshot(app, "b16_04_import_all_filed_\(device)"))
+        // Footer wording and 完成 at the very end: scroll to it first, then tap.
+        let done = app.buttons.matching(identifier: "addRecords.done").firstMatch
+        XCTAssertTrue(scrollUntil(app, done, swipes: 12), "完成 reached by scrolling")
+        XCTAssertTrue(containing(app, "研究编号").exists, "footer: 研究编号 is not the 住院号")
+        add(screenshot(app, "b16_12_import_footer_\(device)"))
+        done.tap()
     }
 
     @MainActor
@@ -61,18 +94,26 @@ final class B16UITests: XCTestCase {
         let app = open("split-confirm")
         XCTAssertTrue(byId(app, "split.confirm").waitForExistence(timeout: 120), "切分确认")
         XCTAssertTrue(containing(app, "切分处有一页没有页眉").exists, "the doubt is named")
-        XCTAssertTrue(byId(app, "split.apply").exists && byId(app, "split.keepWhole").exists)
+        XCTAssertTrue(byId(app, "split.segment.0").exists, "suggested segments listed")
         add(screenshot(app, "b16_05_split_confirm_\(device)"))
-        app.buttons.matching(identifier: "split.apply").firstMatch.tap()
-        XCTAssertTrue(byId(app, "addRecords.done").waitForExistence(timeout: 60), "result after the person confirmed")
-        XCTAssertTrue(containing(app, "/5 段").exists)
+        let apply = app.buttons.matching(identifier: "split.apply").firstMatch
+        XCTAssertTrue(scrollUntil(app, apply, swipes: 10), "按此切分 reached by scrolling")
+        XCTAssertTrue(byId(app, "split.keepWhole").exists)
+        XCTAssertTrue(apply.label.contains("5"), apply.label)
+        apply.tap()
+        XCTAssertTrue(byId(app, "addRecords.summary").waitForExistence(timeout: 60), "result after the person confirmed")
+        XCTAssertEqual(num(byId(app, "addRecords.count.stored")), 6, label(byId(app, "addRecords.count.stored")))
+        XCTAssertTrue(scrollUntil(app, containing(app, "/5 段"), swipes: 6))
     }
 
     @MainActor
     func testImportProgress() {
         let app = open("import-progress")
         XCTAssertTrue(byId(app, "addRecords.background").waitForExistence(timeout: 30), "在后台继续")
-        XCTAssertTrue(byId(app, "addRecords.count.skipped").exists)
+        XCTAssertEqual(num(byId(app, "addRecords.count.found")), 15, "12 to read + 1 duplicate + 2 left out")
+        XCTAssertEqual(num(byId(app, "addRecords.count.skipped")), 3)
+        XCTAssertTrue(containing(app, "共 15 份文件").exists, "same definition as the result page")
+        XCTAssertTrue(byId(app, "addRecords.progress.skipped").exists, "skipped files listed on their own")
         add(screenshot(app, "b16_06_import_progress_\(device)"))
     }
 
@@ -86,6 +127,7 @@ final class B16UITests: XCTestCase {
         generate.tap()
         XCTAssertTrue(byId(app, "designer.field.egfr_mutation").waitForExistence(timeout: 30), "draft grouped by form")
         XCTAssertTrue(containing(app, "病理与分子").exists)
+        XCTAssertTrue(titleShown(app), "title visible next to the toolbar")
         add(screenshot(app, "b16_08_designer_draft_\(device)"))
         app.terminate()
 
@@ -93,17 +135,31 @@ final class B16UITests: XCTestCase {
         XCTAssertTrue(byId(app, "designer.change.add.asa_class").waitForExistence(timeout: 30), "change list")
         XCTAssertTrue(byId(app, "designer.change.modify.smoking_status").exists)
         XCTAssertTrue(byId(app, "designer.change.remove.pdl1_tps").exists)
+        let apply = app.buttons.matching(identifier: "designer.changes.apply").firstMatch
+        XCTAssertTrue(apply.exists && apply.isHittable, "应用所选 visible, not under the input bar")
+        XCTAssertTrue(app.buttons.matching(identifier: "designer.changes.discard").firstMatch.isHittable)
+        XCTAssertTrue(titleShown(app), "title visible")
         add(screenshot(app, "b16_09_designer_changes_\(device)"))
-        // Reject the removal, apply the rest.
-        let removal = byId(app, "designer.change.remove.pdl1_tps")
-        removal.switches.firstMatch.exists ? removal.switches.firstMatch.tap() : removal.tap()
-        app.buttons.matching(identifier: "designer.changes.apply").firstMatch.tap()
-        XCTAssertTrue(byId(app, "designer.field.asa_class").waitForExistence(timeout: 10), "accepted add applied")
-        XCTAssertTrue(byId(app, "designer.field.pdl1_tps").exists, "rejected removal not applied")
+        // Reject the removal with its own switch, apply the rest.
+        let removal = app.switches.matching(identifier: "designer.change.remove.pdl1_tps.toggle").firstMatch
+        if !removal.isHittable { _ = scrollUntil(app, removal, swipes: 3) }
+        XCTAssertEqual(removal.value as? String, "1")
+        removal.tap()
+        let off = Date().addingTimeInterval(5)
+        while (removal.value as? String) != "0" && Date() < off { Thread.sleep(forTimeInterval: 0.2) }
+        XCTAssertEqual(removal.value as? String, "0", "switch off")
+        XCTAssertTrue(apply.label.contains("3"), "3 of 4 ticked: \(apply.label)")
+        apply.tap()
+        let version = byId(app, "designer.version")
+        XCTAssertTrue(version.waitForExistence(timeout: 10))
+        XCTAssertTrue(waitLabel(version, contains: "22 "), "20 + 2 added, removal rejected: \(label(version))")
+        XCTAssertTrue(scrollUntil(app, byId(app, "designer.field.pdl1_tps"), swipes: 10), "rejected removal not applied")
+        XCTAssertTrue(scrollUntil(app, byId(app, "designer.field.asa_class"), swipes: 10), "accepted add applied")
+        toTop(app)
         byId(app, "designer.undo").tap()
-        XCTAssertTrue(byId(app, "designer.field.asa_class").gone(within: 5), "undo")
+        XCTAssertTrue(waitLabel(version, contains: "20 "), "undo: \(label(version))")
         byId(app, "designer.redo").tap()
-        XCTAssertTrue(byId(app, "designer.field.asa_class").waitForExistence(timeout: 5), "redo")
+        XCTAssertTrue(waitLabel(version, contains: "22 "), "redo: \(label(version))")
         app.terminate()
 
         app = open("designer-history")

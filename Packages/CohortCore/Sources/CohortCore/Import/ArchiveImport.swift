@@ -421,3 +421,42 @@ public enum ArchiveImporter {
         }
     }
 }
+
+// MARK: - counts of one 添加病历 batch
+
+/// What the progress page and the result page count (one definition for both, b16 fix: the pages disagreed).
+/// 共 N 份 = every file the person handed over, archives counted by every file inside them, skipped ones included;
+/// the skipped ones are also listed on their own.
+public struct ImportTally: Sendable, Equatable {
+    /// Files that went to reading (PDFs / images picked, or taken out of an archive).
+    public var queued: Int
+    /// Same content as a file already in the project, found before reading (not in `queued`).
+    public var duplicatesBeforeReading: Int
+    /// Left out of an archive (__MACOSX, hidden files, other types, empty, too deep …).
+    public var archiveSkipped: Int
+    /// Same content found while reading (part of `queued`).
+    public var duplicatesWhileReading: Int
+    /// Could not be read (part of `queued`).
+    public var unreadable: Int
+    /// Files of `queued` handled so far.
+    public var done: Int
+    /// Records stored (a bound PDF cut into admissions counts once per admission).
+    public var records: Int
+
+    public init(queued: Int, duplicatesBeforeReading: Int, archiveSkipped: Int, duplicatesWhileReading: Int,
+                unreadable: Int, done: Int, records: Int) {
+        self.queued = queued; self.duplicatesBeforeReading = duplicatesBeforeReading; self.archiveSkipped = archiveSkipped
+        self.duplicatesWhileReading = duplicatesWhileReading; self.unreadable = unreadable; self.done = done; self.records = records
+    }
+
+    /// 共 N 份.
+    public var found: Int { queued + duplicatesBeforeReading + archiveSkipped }
+    /// 跳过 (every reason).
+    public var skipped: Int { duplicatesBeforeReading + archiveSkipped + duplicatesWhileReading + unreadable }
+    /// Files read and stored (before cutting).
+    public var read: Int { max(0, min(done, queued) - duplicatesWhileReading - unreadable) }
+    /// Still to read.
+    public var pending: Int { max(0, queued - done) }
+    /// found = read + skipped + pending, at every moment.
+    public var isConsistent: Bool { found == read + skipped + pending }
+}

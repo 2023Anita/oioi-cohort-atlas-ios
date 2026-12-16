@@ -151,6 +151,56 @@ final class B16SplitTests: XCTestCase {
         XCTAssertEqual(chosen.map { [$0.firstPage, $0.lastPage] }, [[1, 11], [12, 27], [28, 37], [38, 48], [49, 59]])
     }
 
+    /// b16 fix: pages whose header is missing but whose body opens with "入院日期 …" (出院小结 / 入院记录) — as in the
+    /// app's 切分确认 fixture — are not headers: the cut is still asked about, never applied silently.
+    func testBodyAdmissionDayIsNotAHeaderSoTheCutStaysDoubtful() throws {
+        var p = try Self.complex60()
+        p[10] = ["合成数据 SYNTHETIC", "合成演示医院", "出 院 小 结", "入院日期 2025-03-06   出院日期 2025-03-21", "出院诊断：…"]
+        p[11] = ["合成数据 SYNTHETIC", "合成演示医院", "入 院 记 录", "入院日期 2026-01-12", "主诉：咳嗽、气促（合成病例）"]
+        XCTAssertFalse(AdmissionSplitter.header(page: 11, lines: p[10]).hasHeader)
+        XCTAssertFalse(AdmissionSplitter.header(page: 12, lines: p[11]).hasHeader)
+        let s = AdmissionSplitter.split(pages: p)
+        XCTAssertTrue(s.isSplit)
+        XCTAssertFalse(s.isCertain, "a headerless page sits at the cut: \(s.segments.map { [$0.firstPage, $0.lastPage] })")
+        XCTAssertTrue(s.doubts.contains(.headerlessPageAtCut))
+        XCTAssertEqual(s.segments.count, 5)
+        // The real running header (name + 住院号 + ID + 入院日期) still counts.
+        XCTAssertTrue(AdmissionSplitter.header(page: 1, lines: p[0]).hasHeader)
+    }
+
+    /// The same shape as the app's 切分确认 fixture: 5 admissions × 4 pages, the discharge summary of admission 1 and
+    /// the first page of admission 2 without their header.
+    func testAppFixtureShapeAsksBeforeCutting() {
+        let admissions = [("2025-03-06", "2025-03-21", "ZY0418726"), ("2026-01-12", "2026-02-05", "ZY0418726"),
+                          ("2026-05-18", "2026-06-02", "ZY0533091"), ("2026-07-27", "2026-08-07", "ZY0533091"),
+                          ("2026-08-31", "2026-09-17", "ZY0533091")]
+        func chart(doubtful: Bool) -> [[String]] {
+            var pages: [[String]] = []
+            for (k, a) in admissions.enumerated() {
+                let head = ["姓名：沈建明 性别：男 年龄：61岁 出生日期：1964-08-17 科室：肿瘤内科 床号：12",
+                            "住院号：\(a.2) 身份证号：999999196408170536 入院日期：\(a.0) 第 \(k + 1) 次住院"]
+                let body: [(String, [String])] = [
+                    (k == 0 || k == 2 ? "住院病案首页" : "入 院 记 录", ["入院日期 \(a.0)", "主诉：咳嗽、气促（合成病例）"]),
+                    ("首次病程记录", ["病例特点：合成数据"]),
+                    ("检 验 报 告 单", ["癌胚抗原 CEA   26.4   ng/mL   0-5"]),
+                    ("出 院 小 结", ["入院日期 \(a.0)   出院日期 \(a.1)", "出院诊断：1. 右肺腺癌 ⅣB期（合成）"]),
+                ]
+                for (i, b) in body.enumerated() {
+                    let headerless = doubtful && ((k == 0 && i == 3) || (k == 1 && i == 0))
+                    pages.append(["合成数据 SYNTHETIC", "合成演示医院", b.0] + (headerless ? [] : head) + b.1)
+                }
+            }
+            return pages
+        }
+        let certain = AdmissionSplitter.split(pages: chart(doubtful: false))
+        XCTAssertTrue(certain.isCertain, "doubts: \(certain.doubts)")
+        XCTAssertEqual(certain.segments.map(\.firstPage), [1, 5, 9, 13, 17])
+        let doubtful = AdmissionSplitter.split(pages: chart(doubtful: true))
+        XCTAssertFalse(doubtful.isCertain)
+        XCTAssertTrue(doubtful.doubts.contains(.headerlessPageAtCut))
+        XCTAssertEqual(doubtful.segments.count, 5)
+    }
+
     func testDifferentPeopleInOneFileAreNotCutSilently() throws {
         let a = ["合成演示医院", "入院记录", "姓名：王甲 性别：男 出生日期：1960-01-02", "住院号：ZY1 身份证号：\(SynthID16.make(birth: "19600102", seq: 11, male: true)) 入院日期：2025-01-01"]
         let b = ["合成演示医院", "入院记录", "姓名：李乙 性别：女 出生日期：1970-03-04", "住院号：ZY2 身份证号：\(SynthID16.make(birth: "19700304", seq: 22, male: false)) 入院日期：2025-02-01"]
@@ -264,6 +314,30 @@ final class B16TemplateDesignerTests: XCTestCase {
         XCTAssertThrowsError(try TemplateDraftParser.parseDesign(#"{"fields": []}"#)) { XCTAssertEqual($0 as? TemplateDesignError, .empty) }
     }
 
+    /// b16 fix (UI test: a switched-off removal still took effect): exactly the ticked changes are applied, one by
+    /// one and all-but-one; the version caption count follows.
+    func testOnlyTheTickedChangesAreApplied() throws {
+        let fields = try draft()
+        let p = TemplateDesignPrompt.revise(fields: fields, instruction: "加上 ASA 分级和手术时长，把吸烟改成包年，删除 PD-L1")
+        let (changes, _) = try TemplateDraftParser.parseRevision(model.respond(system: p.system, user: p.user), current: fields)
+        for c in changes {
+            var ws = TemplateWorkspace(fields: fields, note: "草稿")
+            XCTAssertTrue(ws.apply(changes, accepted: [c.id], note: c.key))
+            let keys = Set(ws.current.map(\.key))
+            XCTAssertEqual(keys.contains("asa_class"), c.key == "asa_class")
+            XCTAssertEqual(keys.contains("surgery_duration_min"), c.key == "surgery_duration_min")
+            XCTAssertEqual(keys.contains("pdl1_tps"), c.key != "pdl1_tps")
+            XCTAssertEqual(ws.current.first { $0.key == "smoking_status" }?.unit == "包年", c.key == "smoking_status")
+        }
+        var ws = TemplateWorkspace(fields: fields, note: "草稿")
+        let rejected = try XCTUnwrap(changes.first { $0.op == .remove })
+        XCTAssertTrue(ws.apply(changes, accepted: Set(changes.map(\.id)).subtracting([rejected.id]), note: "all but the removal"))
+        XCTAssertEqual(ws.current.count, fields.count + 2, "2 added, 1 modified, removal rejected")
+        XCTAssertNotNil(ws.current.first { $0.key == "pdl1_tps" })
+        XCTAssertFalse(ws.apply(changes, accepted: [], note: "nothing ticked"), "nothing ticked → no new version")
+        XCTAssertEqual(ws.versions.count, 2)
+    }
+
     func testRevisionDiffAcceptRejectUndoRedoAndHistory() throws {
         var ws = TemplateWorkspace(fields: try draft(), note: "模型草稿")
         let before = ws.current
@@ -334,5 +408,38 @@ final class B16TemplateDesignerTests: XCTestCase {
         let actions = TemplateChangeImpact.actions(changes, accepted: all, inUse: ["pdl1_tps", "smoking_status"])
         XCTAssertTrue(actions.contains(.deprecate(key: "pdl1_tps")))
         XCTAssertTrue(actions.contains(.delete(key: "ecog_ps")))
+    }
+}
+
+final class B16TallyTests: XCTestCase {
+    /// The UI fixture archive: 2 PDFs (one cut into 5 admissions) + __MACOSX, .DS_Store, a .txt, an empty PDF.
+    func testResultCountsEveryFileInTheArchiveSkippedIncluded() {
+        let t = ImportTally(queued: 2, duplicatesBeforeReading: 0, archiveSkipped: 4, duplicatesWhileReading: 0, unreadable: 0,
+                            done: 2, records: 6)
+        XCTAssertEqual(t.found, 6)
+        XCTAssertEqual(t.read, 2)
+        XCTAssertEqual(t.skipped, 4)
+        XCTAssertEqual(t.records, 6)
+        XCTAssertTrue(t.isConsistent)
+    }
+
+    /// The progress fixture: 12 files to read (7 done), 1 duplicate found up front, 2 left out of the archive.
+    func testProgressUsesTheSameDefinition() {
+        let t = ImportTally(queued: 12, duplicatesBeforeReading: 1, archiveSkipped: 2, duplicatesWhileReading: 0, unreadable: 0,
+                            done: 7, records: 6)
+        XCTAssertEqual(t.found, 15)
+        XCTAssertEqual(t.skipped, 3)
+        XCTAssertEqual(t.pending, 5)
+        XCTAssertTrue(t.isConsistent)
+    }
+
+    /// A duplicate or an unreadable file found while reading is skipped, not counted twice in 共.
+    func testSkipsWhileReadingAreNotCountedTwice() {
+        let t = ImportTally(queued: 5, duplicatesBeforeReading: 1, archiveSkipped: 1, duplicatesWhileReading: 1, unreadable: 1,
+                            done: 5, records: 3)
+        XCTAssertEqual(t.found, 7)
+        XCTAssertEqual(t.skipped, 4)
+        XCTAssertEqual(t.read, 3)
+        XCTAssertTrue(t.isConsistent)
     }
 }

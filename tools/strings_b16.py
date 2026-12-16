@@ -36,6 +36,19 @@ B16 = {
         '取り込み一時停止：合本の記録の分割方法を確認してください。「記録を追加」から続行します。',
         'Import angehalten: Bei einer zusammengebundenen Akte müssen Sie die Aufteilung bestätigen. Unter „Befunde hinzufügen“ fortsetzen.',
         '匯入暫停：有合訂病歷需要你確認怎麼切分。點「添加病歷」繼續。'),
+    # b16 fix: one definition of 共 N 份 on the progress and result pages (every file, skipped ones included)
+    'addRecords.summary.running': (
+        '共 %1$lld 份文件：%2$lld 份读取中，%3$lld 份跳过。',
+        '%1$lld files in total: %2$lld being read, %3$lld skipped.',
+        '合計 %1$lld 件：読み取り中 %2$lld 件、スキップ %3$lld 件。',
+        'Insgesamt %1$lld Dateien: %2$lld werden gelesen, %3$lld übersprungen.',
+        '共 %1$lld 份檔案：%2$lld 份讀取中，%3$lld 份跳過。'),
+    'addRecords.summary.done': (
+        '共 %1$lld 份文件：读取 %2$lld 份，得到 %3$lld 份病历（合订本按住院拆分）；跳过 %4$lld 份，原因见下。',
+        '%1$lld files in total: %2$lld read, giving %3$lld records (bound charts split by admission); %4$lld skipped, reasons below.',
+        '合計 %1$lld 件：%2$lld 件を読み取り、記録 %3$lld 件（合本は入院ごとに分割）。スキップ %4$lld 件、理由は下記。',
+        'Insgesamt %1$lld Dateien: %2$lld gelesen, daraus %3$lld Befunde (gebundene Akten je Aufenthalt geteilt); %4$lld übersprungen, Gründe unten.',
+        '共 %1$lld 份檔案：讀取 %2$lld 份，得到 %3$lld 份病歷（合訂本按住院拆分）；跳過 %4$lld 份，原因見下。'),
     'addRecords.count.found': ('共', 'Found', '合計', 'Gefunden', '共'),
     'addRecords.count.stored': ('已抽取', 'Read', '読み取り済み', 'Gelesen', '已抽取'),
     'addRecords.count.filed': ('已归档', 'Filed', '振り分け済み', 'Zugeordnet', '已歸檔'),
@@ -236,6 +249,10 @@ B16 = {
     'designer.changes.footer': ('逐条打开或关闭开关，只应用打开的修改；应用后可以撤销。', 'Switch each change on or off; only switched-on changes are applied, and you can undo afterwards.', '1 件ずつオン・オフを選び、オンの変更だけを適用します。適用後に取り消せます。', 'Jede Änderung einzeln ein- oder ausschalten; nur eingeschaltete werden übernommen, danach rückgängig machbar.', '逐條打開或關閉開關，只套用打開的修改；套用後可以撤銷。'),
     'designer.changes.apply': ('应用所选（%lld）', 'Apply selected (%lld)', '選択を適用（%lld）', 'Auswahl übernehmen (%lld)', '套用所選（%lld）'),
     'designer.changes.discard': ('全部放弃', 'Discard all', 'すべて破棄', 'Alle verwerfen', '全部放棄'),
+    # b16 fix: coloured tag on each suggested change (was a black ● icon)
+    'designer.change.tag.add': ('新增', 'New', '追加', 'Neu', '新增'),
+    'designer.change.tag.modify': ('修改', 'Change', '変更', 'Ändern', '修改'),
+    'designer.change.tag.remove': ('删除', 'Remove', '削除', 'Entfernen', '刪除'),
     'designer.change.add': ('新增：%@', 'Add: %@', '追加：%@', 'Neu: %@', '新增：%@'),
     'designer.change.modify': ('修改：%@', 'Change: %@', '変更：%@', 'Ändern: %@', '修改：%@'),
     'designer.change.remove': ('删除：%@', 'Remove: %@', '削除：%@', 'Entfernen: %@', '刪除：%@'),

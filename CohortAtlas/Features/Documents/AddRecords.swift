@@ -86,13 +86,21 @@ struct ImportRun: Sendable {
     /// b16: the sheet was closed with 在后台继续 (the import goes on; a toast says when it is done).
     var inBackground = false
 
-    /// 共 N 份 (files found, archives counted by what they hold).
-    var foundCount: Int { sources.count + skipped + archiveSkipped.count }
-    /// 已抽取: files read and stored (a bound PDF counts once per admission).
+    /// b16 fix: duplicates found while reading (already counted in `sources`; `skipped` holds them too).
+    var skippedWhileReading = 0
+    /// One definition of the counts for the progress page and the result page (CohortCore.ImportTally).
+    var tally: ImportTally {
+        ImportTally(queued: sources.count, duplicatesBeforeReading: max(0, skipped - skippedWhileReading),
+                    archiveSkipped: archiveSkipped.count, duplicatesWhileReading: skippedWhileReading, unreadable: failed,
+                    done: done, records: items.count)
+    }
+    /// 共 N 份: every file handed over, archives counted by every file inside them, skipped ones included.
+    var foundCount: Int { tally.found }
+    /// 已抽取: records read and stored (a bound PDF counts once per admission).
     var storedCount: Int { items.count }
     var filedCount: Int { items.filter { $0.assignedPatientId != nil }.count }
     var waitingCount: Int { items.filter { $0.assignedPatientId == nil }.count }
-    var skippedCount: Int { skipped + archiveSkipped.count + failed }
+    var skippedCount: Int { tally.skipped }
     /// Skips per reason, for the result page.
     @MainActor var skipReasons: [(reason: String, files: [String])] {
         var out: [(String, [String])] = []
@@ -189,6 +197,7 @@ enum RecordImport {
                     let sha = SHA256.hex(data)
                     if src.fileURL != nil, known.contains(sha) {
                         model.importRun?.skipped += 1
+                        model.importRun?.skippedWhileReading += 1
                         model.importRun?.duplicatesInProject.append(src.fileName)
                         model.importRun?.done += 1
                         continue
@@ -242,6 +251,7 @@ enum RecordImport {
                         // Same content stored meanwhile (e.g. the same photo twice): drop the copy we just wrote.
                         DocumentPipeline.discard(imported.document)
                         model.importRun?.skipped += 1
+                        model.importRun?.skippedWhileReading += 1
                     } catch {
                         // b13 (P0-6): not in the database → the stored original goes too.
                         DocumentPipeline.discard(imported.document)
@@ -571,6 +581,10 @@ struct AddRecordsSheet: View {
                     ProgressView(value: Double(run.done), total: Double(max(run.total, 1))).tint(Theme.accent)
                     Text(L("documents.reading")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                     ImportCountsGrid(run: run)
+                    Text(LF("addRecords.summary.running", run.tally.found, run.tally.queued, run.tally.skipped))
+                        .font(Theme.caption).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("addRecords.summary")
+                    ImportSkipList(run: run)
                     Button(L("addRecords.background")) {
                         model.importRun?.inBackground = true
                         model.showAddRecords = false
@@ -617,9 +631,10 @@ struct AddRecordsSheet: View {
         List {
             Section {
                 ImportCountsGrid(run: run)
-                Text(LF("addRecords.result", run.items.count, run.skipped, run.failed)).font(Theme.caption)
+                Text(LF("addRecords.summary.done", run.tally.found, run.tally.read, run.tally.records, run.tally.skipped)).font(Theme.caption)
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("addRecords.summary")
             }
             if !run.skipReasons.isEmpty {
                 Section {
