@@ -96,29 +96,42 @@ extension AppModel {
     }
 
     /// Confirm one item as extracted (value + folded fact), with the 已确认 · 撤销 bar.
+    /// `undoable: false` for a 抽检 card: no 已确认 · 撤销 bar — the bar closing a few seconds later moved the card's
+    /// buttons under the finger (CI 50069404962: the tap meant for 确认并下一条 landed on 未查), and a spot check is
+    /// undone as a whole (the batch's undo), not card by card.
     @discardableResult
-    func confirm(_ item: WorkItem, sawOriginal: Bool, batch: Bool = false, onUndo: (@MainActor () -> Void)? = nil) -> Bool {
+    func confirm(_ item: WorkItem, sawOriginal: Bool, batch: Bool = false, undoable: Bool = true,
+                 onUndo: (@MainActor () -> Void)? = nil) -> Bool {
         guard let pid = project?.id else { return false }
         let targets = reviewTargets(item)
         guard !targets.isEmpty else { return false }
-        let ok = decide(undoSnapshot(targets), message: L("undo.accepted"), seconds: AppModel.fixUndoSeconds, onUndo: onUndo) { repo in
+        let ok = decide(undoSnapshot(targets), message: L("undo.accepted"), seconds: AppModel.fixUndoSeconds, onUndo: onUndo,
+                        undoable: undoable) { repo in
             try repo.confirmReview(targets, projectId: pid, actor: self.reviewer, sawOriginal: sawOriginal, batch: batch)
         }
         if ok, let p = item.patientId { recordLastWork(patientId: p, fieldKey: item.fieldKey) }
         return ok
     }
 
-    /// Confirm the rest of a batch together once its spot check passed (one undo for all; trace 批量+抽检).
+    /// Confirm the rest of a batch together once its spot check passed (trace 批量+抽检). One undo for the whole batch:
+    /// `alsoUndo` holds the spot-check cards as they were before (they offer no undo of their own), `total` the count
+    /// the bar names.
     @discardableResult
-    func confirmBatch(_ items: [WorkItem]) -> Bool {
+    func confirmBatch(_ items: [WorkItem], alsoUndo: [ReviewUndo] = [], total: Int? = nil) -> Bool {
         guard let pid = project?.id else { return false }
-        if items.isEmpty { return true }
         let targets = items.flatMap(reviewTargets)
-        return decide(undoSnapshot(targets), message: LF("batch.done", items.count)) { repo in
+        let previous = undoSnapshot(targets) + alsoUndo
+        if previous.isEmpty { return true }
+        return decide(previous, message: LF("batch.done", total ?? items.count)) { repo in
             // Confirmed after a spot check of its cards with the original shown.
-            try repo.confirmReview(targets, projectId: pid, actor: self.reviewer, sawOriginal: true, batch: true)
+            if !targets.isEmpty {
+                try repo.confirmReview(targets, projectId: pid, actor: self.reviewer, sawOriginal: true, batch: true)
+            }
         }
     }
+
+    /// A 抽检 card as it is before it is taken (for the batch's one undo).
+    func auditUndoSnapshot(_ item: WorkItem) -> [ReviewUndo] { undoSnapshot(reviewTargets(item)) }
 
     // MARK: 抽检 (2026-12-17 18:15)
 

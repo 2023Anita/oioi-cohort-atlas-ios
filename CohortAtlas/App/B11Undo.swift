@@ -103,10 +103,12 @@ extension AppModel {
     /// Returns whether the decision was stored.
     @discardableResult
     func decide(_ previous: [ReviewUndo], message: String, seconds: TimeInterval? = nil,
-                onUndo: (@MainActor () -> Void)? = nil, _ action: (CohortRepository) throws -> Void) -> Bool {
+                onUndo: (@MainActor () -> Void)? = nil, undoable: Bool = true, _ action: (CohortRepository) throws -> Void) -> Bool {
         let before = errorMessage
         perform(action)
         guard errorMessage == before, let pid = project?.id, !previous.isEmpty else { return false }
+        // b19 抽检: a spot-check card offers no undo of its own (the batch gets one undo once the check has passed).
+        guard undoable else { return true }
         offerUndo(message, seconds: seconds, undo: { [weak self] in
             guard let self else { return }
             self.perform({ repo in

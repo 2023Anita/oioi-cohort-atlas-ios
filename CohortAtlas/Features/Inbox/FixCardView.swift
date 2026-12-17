@@ -39,6 +39,8 @@ struct FixCardView: View {
     @State private var recognizedOpen = false
     /// b19 抽检: sample cards taken as extracted so far.
     @State private var auditPassed: Set<String> = []
+    /// b19 抽检: the taken cards as they were before, undone together with the batch.
+    @State private var auditUndo: [ReviewUndo] = []
 
     init(request: FixCardRequest) {
         self.request = request
@@ -648,7 +650,10 @@ struct FixCardView: View {
         // b19: the waiting value taken over as it is → confirmed with its provenance (and the folded lab row).
         if isPendingAsIs(item, f), missing == nil, value == model.currentValue(patientId: pid, fieldKey: f.key)?.value {
             if isLastAuditCard(item) { inputFocused = false; finishAudit(last: item); return }
-            if model.confirm(item, sawOriginal: sawOriginal, batch: request.audit != nil, onUndo: request.audit != nil ? nil : undo) {
+            let before = request.audit != nil ? model.auditUndoSnapshot(item) : []
+            if model.confirm(item, sawOriginal: sawOriginal, batch: request.audit != nil, undoable: request.audit == nil,
+                             onUndo: request.audit != nil ? nil : undo) {
+                auditUndo += before
                 inputFocused = false
                 if request.audit != nil { auditTaken(item) } else { advance(from: item) }
             }
@@ -680,7 +685,10 @@ struct FixCardView: View {
         if accept {
             if isLastAuditCard(item) { finishAudit(last: item); return }
             // b19: confirmed with a trace row (original shown or not), together with the fact folded into it.
-            ok = model.confirm(item, sawOriginal: sawOriginal, batch: request.audit != nil, onUndo: request.audit != nil ? nil : undo)
+            let before = request.audit != nil ? model.auditUndoSnapshot(item) : []
+            ok = model.confirm(item, sawOriginal: sawOriginal, batch: request.audit != nil, undoable: request.audit == nil,
+                             onUndo: request.audit != nil ? nil : undo)
+            if ok { auditUndo += before }
             if ok && request.audit != nil { auditTaken(item); return }
         } else {
             switch item.subject {
@@ -723,7 +731,7 @@ struct FixCardView: View {
         let sampled = Set(a.sample.map(\.id))
         let rest = a.all.filter { !sampled.contains($0.id) }
         model.logBatchAudit(samples: a.sample.count, errors: 0, batch: a.all.count)
-        if model.confirmBatch(rest) {
+        if model.confirmBatch(rest, alsoUndo: auditUndo, total: a.all.count) {
             model.toast = LF("audit.passed", a.sample.count, a.all.count)
         }
         dismiss()
@@ -741,14 +749,16 @@ struct FixCardView: View {
     private func finishAudit(last item: WorkItem) {
         guard let a = request.audit else { return }
         let saw = sawOriginal
+        let taken = auditUndo
         dismiss()
         Task { @MainActor in
             // Once the sheet is going (as leave() does), so the page underneath changes, not the card.
             try? await Task.sleep(for: .milliseconds(350))
-            guard model.confirm(item, sawOriginal: saw, batch: true, onUndo: nil) else { return }
+            let before = model.auditUndoSnapshot(item)
+            guard model.confirm(item, sawOriginal: saw, batch: true, undoable: false) else { return }
             let sampled = Set(a.sample.map(\.id))
             model.logBatchAudit(samples: a.sample.count, errors: 0, batch: a.all.count)
-            if model.confirmBatch(a.all.filter { !sampled.contains($0.id) }) {
+            if model.confirmBatch(a.all.filter { !sampled.contains($0.id) }, alsoUndo: taken + before, total: a.all.count) {
                 model.toast = LF("audit.passed", a.sample.count, a.all.count)
             }
         }
