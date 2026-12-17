@@ -574,7 +574,7 @@ struct FixCardView: View {
             .editAction()
         default:
             if let k = item.fieldKey, let f = model.field(k), item.patientId != nil {
-                Button { saveValue(f, item) } label: { Text(L(isPendingAsIs(item, f) ? "fix.acceptNext" : "fix.saveNext")).frame(maxWidth: .infinity) }
+                Button { saveValue(f, item) } label: { Text(isPendingAsIs(item, f) ? L("fix.acceptNext") : L("fix.saveNext")).frame(maxWidth: .infinity) }
                     .buttonStyle(.primary)
                     .disabled(!canSave(f) || (isMismatch(item) && mismatchChoice == nil))
                     .editAction()

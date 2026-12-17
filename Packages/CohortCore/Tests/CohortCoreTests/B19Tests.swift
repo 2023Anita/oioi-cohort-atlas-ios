@@ -254,6 +254,13 @@ final class B19Tests: XCTestCase {
         XCTAssertTrue(d.fields.contains { $0.key == "admission_date" }, "base fields stay")
         XCTAssertEqual(Set(d.fields.map(\.key)).count, d.fields.count)
         XCTAssertEqual(d.fields.map(\.fieldNumber), Array(TemplateDraftParser.firstFieldNumber..<(TemplateDraftParser.firstFieldNumber + d.fields.count)))
+        // The B16 UI fixture's request (designer-input) gives a draft with the EGFR field too.
+        let ui = TemplateDesignRequest(description: "肺腺癌 EGFR 靶向耐药队列，看免疫治疗肺炎", studyType: .retrospectiveCohort, outcomes: "3 级以上免疫相关性肺炎")
+        let uiBase = TemplateBase.pick(ui)
+        let uiP = TemplateDesignPrompt.designChanges(ui, base: uiBase.fields)
+        let uiDraft = try TemplateBase.draft(base: uiBase.fields, answer: ScriptedTemplateModel().respond(system: uiP.system, user: uiP.user))
+        print("B19UIDRAFT base=\(uiBase.id) keys=\(uiDraft.fields.map(\.key).joined(separator: ","))")
+        XCTAssertTrue(uiDraft.fields.contains { $0.key == "egfr_mutation" }, "B16UITests designer-input")
         // The answer is a change list: far below the old 5 000-token full dictionary.
         XCTAssertLessThan(answer.count, TemplateDesignPrompt.json(["fields": []]).count + 4 * 1_200 * 4)
     }

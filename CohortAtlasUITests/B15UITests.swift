@@ -112,7 +112,11 @@ final class B15UITests: XCTestCase {
         let field = app.textFields["fix.input"]
         XCTAssertTrue(field.waitForExistence(timeout: 5), "value input")
         XCTAssertTrue(byId(app, "fix.missing.ND").exists && byId(app, "fix.missing.UV").exists, "four missing reasons")
-        XCTAssertTrue(byId(app, "fix.evidence.highlight").exists, "original text with the LDH line highlighted")
+        // b19: the card opens on the original page (highlight when located, else the whole page); the recognized
+        // text excerpt with the highlighted line is folded below it.
+        let original = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier IN %@", ["fix.original.highlight", "fix.original.page"])).firstMatch
+        XCTAssertTrue(original.waitForExistence(timeout: 15), "the original page of the LDH report")
         add(screenshot(app, "b15_card_light_\(device)"))
         field.tap()
         // Return saves (onSubmit = 保存并下一条) — no query for the button while the keyboard is up.

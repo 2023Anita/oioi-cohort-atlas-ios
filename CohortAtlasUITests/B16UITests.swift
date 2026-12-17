@@ -144,9 +144,11 @@ final class B16UITests: XCTestCase {
         XCTAssertTrue(byId(app, "designer.disclaimer").exists, "建议仅供参考，需人工确认")
         add(screenshot(app, "b16_07_designer_input_\(device)"))
         generate.tap()
-        XCTAssertTrue(byId(app, "designer.field.egfr_mutation").waitForExistence(timeout: 30), "draft grouped by form")
-        XCTAssertTrue(containing(app, "病理与分子").exists)
+        // b19: the draft starts from the common base (基本信息 first), so the EGFR field sits further down the list.
+        XCTAssertTrue(byId(app, "designer.version").waitForExistence(timeout: 30), "draft shown")
         XCTAssertTrue(titleShown(app), "title visible next to the toolbar")
+        XCTAssertTrue(scrollUntil(app, byId(app, "designer.field.egfr_mutation"), swipes: 10), "draft grouped by form")
+        XCTAssertTrue(containing(app, "病理与分子").exists)
         add(screenshot(app, "b16_08_designer_draft_\(device)"))
         app.terminate()
 
