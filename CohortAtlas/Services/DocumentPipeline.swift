@@ -113,7 +113,9 @@ enum DocumentPipeline {
     }
 
     /// b12: the same reading, plus the raw lines (memory only) for identity fingerprints on an identity-admin device.
-    static func readPagesKeepingRaw(pdfURL: URL, perPageDelay: Double = 0, progress: (@Sendable (Int, Int) -> Void)? = nil) throws -> ([PageText], Int, [String]) {
+    /// `words: false` skips the b19 word boxes (character by character) when only the lines are needed (identity linking).
+    static func readPagesKeepingRaw(pdfURL: URL, perPageDelay: Double = 0, words: Bool = true,
+                                    progress: (@Sendable (Int, Int) -> Void)? = nil) throws -> ([PageText], Int, [String]) {
         var raw: [String] = []
         guard let pdf = PDFDocument(url: pdfURL), pdf.pageCount > 0 else { throw DocumentPipelineError.unreadable }
         var pages: [PageText] = []
@@ -124,7 +126,7 @@ enum DocumentPipeline {
                 progress?(i + 1, pdf.pageCount)
             }
             guard let page = pdf.page(at: i) else { continue }
-            var lines = textLayerLines(page, index: i + 1)
+            var lines = textLayerLines(page, index: i + 1, words: words)
             var source = TextSource.pdfText
             if lines.map(\.text).joined().count < minTextLayerChars, let image = render(page) {
                 lines = try OCRService.recognize(image, page: i + 1)
@@ -148,18 +150,18 @@ enum DocumentPipeline {
     }
 
     /// PDF text layer, line by line, with boxes normalised to the page (origin top-left).
-    static func textLayerLines(_ page: PDFPage, index: Int) -> [TextLine] {
+    static func textLayerLines(_ page: PDFPage, index: Int, words: Bool = true) -> [TextLine] {
         let bounds = page.bounds(for: .mediaBox)
         guard bounds.width > 0, bounds.height > 0,
               let selection = page.selection(for: bounds) else { return [] }
-        let pageString = (page.string ?? "") as NSString
+        let pageString = (words ? (page.string ?? "") : "") as NSString
         return selection.selectionsByLine().compactMap { sel in
             guard let text = sel.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
             let r = sel.bounds(for: page)
             let box = SourceBox(x: (r.minX - bounds.minX) / bounds.width, y: 1 - (r.maxY - bounds.minY) / bounds.height,
                                 width: r.width / bounds.width, height: r.height / bounds.height)
             return TextLine(text: text, page: index, box: box, confidence: 1,
-                            fragments: wordRuns(sel, page: page, pageString: pageString, bounds: bounds))
+                            fragments: words ? wordRuns(sel, page: page, pageString: pageString, bounds: bounds) : nil)
         }
     }
 

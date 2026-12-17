@@ -154,7 +154,7 @@ struct NewPatientFromRecordSheet: View {
         }
         let raw: [String]
         do {
-            raw = try await Task.detached(priority: .userInitiated) { try DocumentPipeline.readPagesKeepingRaw(pdfURL: url).2 }.value
+            raw = try await Task.detached(priority: .userInitiated) { try DocumentPipeline.readPagesKeepingRaw(pdfURL: url, words: false).2 }.value
         } catch {
             phase = .failed(L("record.newPatient.failed")); return
         }

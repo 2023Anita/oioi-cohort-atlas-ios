@@ -79,9 +79,10 @@ final class B19UITests: XCTestCase {
             save.tap()
             Thread.sleep(forTimeInterval: 1.2)
         }
-        XCTAssertFalse(byId(app, "fix.card").waitForExistence(timeout: 3) && byId(app, "fix.card").isHittable, "card closed after the spot check")
+        // The last card closes first, then the batch is confirmed (the sheet animation can take a few seconds on CI).
+        XCTAssertTrue(byId(app, "fix.card").gone(within: 15), "card closed after the spot check")
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: byId(app, "batch.open"))
-        waitForExpectations(timeout: 10)   // the whole batch was confirmed
+        waitForExpectations(timeout: 15)   // the whole batch was confirmed
         add(screenshot(app, "b19_05_batch_done_\(device)"))
     }
 
@@ -162,5 +163,13 @@ final class B19UITests: XCTestCase {
             XCTAssertFalse(byId(app, "extract.bar").exists, "no floating bar over another section")
             add(screenshot(app, "b19_14_collect_tab_badge_\(device)"))
         }
+    }
+}
+
+private extension XCUIElement {
+    func gone(within timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while exists && Date() < deadline { Thread.sleep(forTimeInterval: 0.2) }
+        return !exists
     }
 }

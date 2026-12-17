@@ -102,7 +102,7 @@ enum LinkageService {
         do {
             for d in try linker.unprocessedInbox() {
                 guard let url = DocumentPipeline.fileURL(d), FileManager.default.fileExists(atPath: url.path) else { continue }
-                guard let read = try? DocumentPipeline.readPagesKeepingRaw(pdfURL: url) else { continue }
+                guard let read = try? DocumentPipeline.readPagesKeepingRaw(pdfURL: url, words: false) else { continue }
                 let probe = try linker.probe(lines: read.2)
                 if try linker.link(documentId: d.id, probe: probe, actor: model.reviewer).linked { linked += 1 }
             }

@@ -647,6 +647,7 @@ struct FixCardView: View {
         }
         // b19: the waiting value taken over as it is → confirmed with its provenance (and the folded lab row).
         if isPendingAsIs(item, f), missing == nil, value == model.currentValue(patientId: pid, fieldKey: f.key)?.value {
+            if isLastAuditCard(item) { inputFocused = false; finishAudit(last: item); return }
             if model.confirm(item, sawOriginal: sawOriginal, batch: request.audit != nil, onUndo: request.audit != nil ? nil : undo) {
                 inputFocused = false
                 if request.audit != nil { auditTaken(item) } else { advance(from: item) }
@@ -677,6 +678,7 @@ struct FixCardView: View {
         let undo: @MainActor () -> Void = { session.index = savedIndex; loadState() }
         var ok = false
         if accept {
+            if isLastAuditCard(item) { finishAudit(last: item); return }
             // b19: confirmed with a trace row (original shown or not), together with the fact folded into it.
             ok = model.confirm(item, sawOriginal: sawOriginal, batch: request.audit != nil, onUndo: request.audit != nil ? nil : undo)
             if ok && request.audit != nil { auditTaken(item); return }
@@ -725,6 +727,31 @@ struct FixCardView: View {
             model.toast = LF("audit.passed", a.sample.count, a.all.count)
         }
         dismiss()
+    }
+
+    /// The last spot-check card, every other one already taken as extracted.
+    private func isLastAuditCard(_ item: WorkItem) -> Bool {
+        guard let a = request.audit else { return false }
+        return !auditPassed.contains(item.id) && auditPassed.count == a.sample.count - 1
+    }
+
+    /// b15 fix (CI 50051428274): the last spot-check card closes first, then it and the rest of the batch are confirmed —
+    /// confirming it while the card was still up re-drew the card on the confirmed value (保存并下一条, an empty input)
+    /// and on a slow device the card stayed on screen in that state. Same records, same trace (批量+抽检) as before.
+    private func finishAudit(last item: WorkItem) {
+        guard let a = request.audit else { return }
+        let saw = sawOriginal
+        dismiss()
+        Task { @MainActor in
+            // Once the sheet is going (as leave() does), so the page underneath changes, not the card.
+            try? await Task.sleep(for: .milliseconds(350))
+            guard model.confirm(item, sawOriginal: saw, batch: true, onUndo: nil) else { return }
+            let sampled = Set(a.sample.map(\.id))
+            model.logBatchAudit(samples: a.sample.count, errors: 0, batch: a.all.count)
+            if model.confirmBatch(a.all.filter { !sampled.contains($0.id) }) {
+                model.toast = LF("audit.passed", a.sample.count, a.all.count)
+            }
+        }
     }
 
     /// A spot-check card changed or not taken: nothing more is confirmed in one go.

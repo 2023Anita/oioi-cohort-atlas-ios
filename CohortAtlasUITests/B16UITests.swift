@@ -63,7 +63,11 @@ final class B16UITests: XCTestCase {
         settle()
         // The result page opens at its top: the count tiles. 完成 is the last section (off screen, lazily made).
         let found = byId(app, "addRecords.count.found")
-        XCTAssertTrue(byId(app, "addRecords.summary").waitForExistence(timeout: 120), "result page after unpacking + reading")
+        // The reading page carries the running summary under the same id: wait until reading is over (the result page),
+        // not just for the id (CI 50051428274 read the counts while the archive was still being read: 已存入 0).
+        XCTAssertTrue(byId(app, "addRecords.summary").waitForExistence(timeout: 120), "import started")
+        XCTAssertTrue(byId(app, "addRecords.progress").gone(within: 150), "reading finished")
+        XCTAssertTrue(byId(app, "addRecords.summary").waitForExistence(timeout: 30), "result page after unpacking + reading")
         XCTAssertEqual(num(found), 6, "共 = every file in the archive, skipped included (2 PDFs + 4 skipped): \(label(found))")
         XCTAssertEqual(num(byId(app, "addRecords.count.skipped")), 4, label(byId(app, "addRecords.count.skipped")))
         XCTAssertEqual(num(byId(app, "addRecords.count.stored")), 6, "5 admissions + 1 lab report: \(label(byId(app, "addRecords.count.stored")))")

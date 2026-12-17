@@ -26,16 +26,30 @@ struct SourceTarget: Hashable, Identifiable {
 enum SourcePageRenderer {
     static let cache = NSCache<NSString, UIImage>()
 
-    /// The page as an image about `width` points wide (2× scale), cached per document / page.
-    static func image(url: URL, page: Int, width: CGFloat = 900) -> UIImage? {
-        let key = "\(url.lastPathComponent)#\(page)#\(Int(width))" as NSString
-        if let hit = cache.object(forKey: key) { return hit }
+    /// A rendered page handed back from the background render (UIImage is created there and only read here).
+    private struct Rendered: @unchecked Sendable { let image: UIImage? }
+
+    private static func key(_ url: URL, _ page: Int, _ width: CGFloat) -> NSString { "\(url.lastPathComponent)#\(page)#\(Int(width))" as NSString }
+
+    /// The page already rendered (no work on the main thread).
+    static func cached(url: URL, page: Int, width: CGFloat = 900) -> UIImage? { cache.object(forKey: key(url, page, width)) }
+
+    /// The page as an image about `width` points wide (2× scale), cached per document / page. b15 fix (CI 50051428274):
+    /// the page is rendered off the main thread — a 1800 px render of a report page on the main actor held the card
+    /// (and the 抽检 flow) for seconds on a slow device, so the next card showed half-updated.
+    static func image(url: URL, page: Int, width: CGFloat = 900) async -> UIImage? {
+        let k = key(url, page, width)
+        if let hit = cache.object(forKey: k) { return hit }
+        let r = await Task.detached(priority: .userInitiated) { Rendered(image: render(url: url, page: page, width: width)) }.value
+        if let img = r.image { cache.setObject(img, forKey: k) }
+        return r.image
+    }
+
+    nonisolated private static func render(url: URL, page: Int, width: CGFloat) -> UIImage? {
         guard let doc = PDFDocument(url: url), let p = doc.page(at: max(0, min(doc.pageCount - 1, page - 1))) else { return nil }
         let b = p.bounds(for: .mediaBox)
         let scale = (width * 2) / max(b.width, 1)
-        let img = p.thumbnail(of: CGSize(width: b.width * scale, height: b.height * scale), for: .mediaBox)
-        cache.setObject(img, forKey: key)
-        return img
+        return p.thumbnail(of: CGSize(width: b.width * scale, height: b.height * scale), for: .mediaBox)
     }
 }
 
@@ -167,7 +181,14 @@ struct SourceCropView: View {
                 }
             }
         }
-        .task(id: target) { image = SourcePageRenderer.image(url: target.url, page: target.page) }
+        .task(id: target) {
+            // The page for this target only: a cached render at once, else the loading row until the render is back.
+            image = SourcePageRenderer.cached(url: target.url, page: target.page)
+            if image == nil {
+                let img = await SourcePageRenderer.image(url: target.url, page: target.page)
+                if !Task.isCancelled { image = img }
+            }
+        }
     }
 
     /// The value's frame inside the shown band.
