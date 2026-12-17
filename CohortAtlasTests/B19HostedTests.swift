@@ -27,7 +27,7 @@ final class B19HostedTests: XCTestCase {
     func testBatchMismatchAndAuditLists() throws {
         let m = try fixture()
         let batch = Set(m.batchItems.compactMap(\.fieldKey))
-        XCTAssertEqual(batch, ["serum_cea", "serum_alt"], "only rule-read, located, agreeing values")
+        XCTAssertEqual(batch, ["serum_cea", "serum_alt", "temp_admission"], "only rule-read, located, agreeing values")
         let cr = try item(m, field: "serum_cr")
         XCTAssertEqual(m.reviewEvidence(cr)?.consistency.state, .differs, "printed 77 vs extracted 7.7")
         XCTAssertEqual(m.reviewEvidence(cr)?.tag, .model)
@@ -43,12 +43,12 @@ final class B19HostedTests: XCTestCase {
 
         let before = m.workQueue.review.count
         XCTAssertTrue(m.confirmBatch(m.batchItems))
-        XCTAssertEqual(m.workQueue.review.count, before - 2)
+        XCTAssertEqual(m.workQueue.review.count, before - 3)
         let s = try XCTUnwrap(m.snapshot)
         XCTAssertTrue(s.values.filter { ["serum_cea", "serum_alt"].contains($0.fieldKey) }.allSatisfy { $0.reviewStatus != .pending })
         XCTAssertTrue(s.labs.filter { $0.itemId == 900001 || $0.itemId == 900060 }.allSatisfy { $0.reviewStatus != .pending }, "folded labs confirmed too")
         let trace = try XCTUnwrap(try m.repository?.reviewTrace(projectId: s.project.id))
-        XCTAssertGreaterThanOrEqual(trace.confirmed, 2)
+        XCTAssertGreaterThanOrEqual(trace.confirmed, 3)
         XCTAssertEqual(trace.withOriginal, trace.confirmed, "batch confirmed with the highlights shown")
     }
 

@@ -1,6 +1,6 @@
 // b19 UI tests (CI ios-ui on main, demo-video only=B19UITests; screenshots are evidence) on the b19 fixture
 // (-CA_UITEST_FIXTURE b19: one synthetic patient 周沐阳 on an identity-admin device, one lab report page):
-//  • 待处理: 一键确认 2 项 (rule-read, located, agreeing) with the highlighted thumbnails; the 肌酐 row is yellow and its
+//  • 待处理: 一键确认 3 项 (CEA, ALT, 入院体温: rule-read, located, agreeing) with the highlighted thumbnails; the 肌酐 row is yellow and its
 //    card shows 原文 77 / 抽取 7.7 and keeps 保存 off until one is chosen; the CEA card shows the original with the
 //    value framed and 来自化验项：癌胚抗原;
 //  • the patient page is read-only: N 项待核对 → opens 待处理 narrowed to the patient; full name + 住院号 by default,
@@ -35,7 +35,7 @@ final class B19UITests: XCTestCase {
         XCTAssertTrue(byId(app, "inbox.row.review.0").waitForExistence(timeout: 40), "review rows")
         XCTAssertTrue(byId(app, "inbox.row.mismatch").waitForExistence(timeout: 10), "肌酐 row marked yellow")
         XCTAssertTrue(byId(app, "batch.open").exists, "一键确认")
-        XCTAssertTrue(label(byId(app, "batch.open")).contains("2"), label(byId(app, "batch.open")))
+        XCTAssertTrue(label(byId(app, "batch.open")).contains("3"), label(byId(app, "batch.open")))
         add(screenshot(app, "b19_01_inbox_batch_mismatch_\(device)"))
 
         // The mismatch card: both values, no one-tap save until a choice is made.

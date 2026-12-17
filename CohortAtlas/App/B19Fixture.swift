@@ -1,7 +1,7 @@
 // OiOi Cohort Atlas · b19 UI test fixture (-CA_UITEST with -CA_UITEST_FIXTURE b19 only; in-memory database).
 // One synthetic lung-cancer project (not a demo) whose device is the identity admin, one patient (周沐阳, 住院号
 // ZY202611023, one admission) and one lab-report page drawn with known positions, extracted as:
-//  • 血清 CEA 1.04 ng/mL and ALT 23 U/L — read by the rules, located on the page, agreeing → 一键确认 2 项, each value's
+//  • 血清 CEA 1.04 ng/mL, ALT 23 U/L and 入院体温 36.8 — read by the rules, located, agreeing → 一键确认 3 项, each value's
 //    card shows the highlighted original and 来自化验项：癌胚抗原 1.04 ng/mL;
 //  • 肌酐 77 printed, 7.7 extracted by the model → the row is yellow and the card asks to choose (no one-tap 采用);
 //  • PD-L1 TPS 5 from the model with no stored place (looked up on demand);
