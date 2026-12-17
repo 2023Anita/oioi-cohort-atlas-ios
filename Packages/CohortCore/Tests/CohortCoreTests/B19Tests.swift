@@ -173,6 +173,17 @@ final class B19Tests: XCTestCase {
         let ke = try XCTUnwrap(ReviewEvidence.of(kq.review.first { $0.fieldKey == "serum_cea" }!, in: kctx))
         XCTAssertEqual(ke.consistency.state, .differs, "printed 1.O4 vs extracted 1.04 → yellow, both shown")
         XCTAssertFalse(ReviewBatch.isEligible(kq.review.first { $0.fieldKey == "serum_cea" }!, in: kctx, threshold: 0.8))
+        // A value read from an observation whose print keeps its unit ("36.8℃") agrees with it and may be batched.
+        var o = f
+        o.obs[0].valueRaw = "38.4°C"
+        let tv = FieldValue(projectId: pid, patientId: f.patients[0].id, fieldKey: "temp_max", value: "38.4", origin: .extracted,
+                            sourceFactId: o.obs[0].id, sourceDocumentId: "doc2", confidence: 0.9, reviewStatus: .pending, updatedBy: RuleFieldFiller.version)
+        o.values.append(tv)
+        let oq = build(o)
+        let octx = ReviewContext(fields: o.fields, values: o.values, labs: o.labs, observations: o.obs, events: [])
+        let tItem = try XCTUnwrap(oq.review.first { $0.subject == .value(tv.id) })
+        XCTAssertEqual(ReviewEvidence.of(tItem, in: octx)?.consistency.state, .same, "printed 38.4°C = value 38.4")
+        XCTAssertTrue(ReviewBatch.isEligible(tItem, in: octx, threshold: 0.8))
         // A model answer without a fact: source tag 大模型.
         let mv = FieldValue(projectId: pid, patientId: f.patients[0].id, fieldKey: "serum_cea", value: "1.75", origin: .extracted,
                             sourceDocumentId: "doc1", confidence: 0.78, reviewStatus: .pending, updatedBy: "medgemma-2")

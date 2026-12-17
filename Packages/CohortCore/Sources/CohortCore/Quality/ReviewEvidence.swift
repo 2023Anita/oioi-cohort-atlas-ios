@@ -95,7 +95,9 @@ extension ReviewEvidence {
                 var e = ReviewEvidence(documentId: o.sourceDocumentId ?? v.sourceDocumentId, page: o.sourcePage, box: o.sourceBox,
                                        tag: SourceTag.of(v, fact: o.method), confidence: min(v.confidence, o.confidence), value: raw, unit: unit,
                                        fromFact: (c.itemName(o.itemId, raw: ""), o.valueRaw, o.unit))
-                let toRow = ValueConsistency.check(extracted: raw, unit: unit, printed: o.valueRaw, printedUnit: o.unit, itemId: o.itemId)
+                // valueRaw keeps the printed unit ("36.8℃"): compare the number only, as the observation's own check does.
+                let printed = o.unit.isEmpty ? o.valueRaw : o.valueRaw.replacingOccurrences(of: o.unit, with: "").trimmingCharacters(in: .whitespaces)
+                let toRow = ValueConsistency.check(extracted: raw, unit: unit, printed: printed, printedUnit: o.unit, itemId: o.itemId)
                 e.consistency = toRow.isConsistent ? base.consistency : ValueConsistency(state: .differs, printed: o.valueRaw, printedUnit: o.unit)
                 return e
             }
