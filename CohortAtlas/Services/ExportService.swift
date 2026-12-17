@@ -7,14 +7,14 @@ import CohortStore
 
 enum ExportService {
     static func export(recipe: ExportRecipe, snapshot s: ProjectSnapshot, useVersion: Bool, dictionary: LabDictionary,
-                       openQCIssues: Int? = nil) throws -> URL {
+                       openQCIssues: Int? = nil, reviewTrace: ReviewTrace? = nil) throws -> URL {
         let ctx = s.derivationContext(dictionary: dictionary)
         let version = useVersion ? s.versions.first : nil
         let values = ExportPreparation.values(recipe: recipe, patients: s.patients, current: s.values, context: ctx,
                                               version: version, projectId: s.project.id, rules: s.rules)
         let input = ExportInput(project: s.project, fields: s.fields, patients: s.patients, values: values, version: version,
                                 appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
-                                context: ctx, rules: s.rules, openQCIssues: openQCIssues)
+                                context: ctx, rules: s.rules, openQCIssues: openQCIssues, reviewTrace: reviewTrace)
         let files = Exporter.bundle(recipe, input)
         let base = Exporter.safeFileName(s.project.name) + "_" + (version?.versionId ?? "draft")
         let zip = Zip.write(files.map { ZipEntry(name: base + "/" + $0.name, data: $0.data) })

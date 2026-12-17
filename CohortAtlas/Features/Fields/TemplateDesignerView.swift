@@ -32,6 +32,41 @@ enum TemplateDesignService {
     }
 }
 
+/// b19 (D #1): why a designer call stopped before answering.
+enum DesignStop: Error { case timeout, cancelled }
+
+/// b19 (D #1): one designer call with a watchdog (3 min) and 取消设计. The waiting card is released at once; the
+/// engine's own call is cancelled and left to end by itself (the next extraction waits for a free engine, b18).
+@MainActor
+final class DesignCall {
+    private var cont: CheckedContinuation<String, Error>?
+    private var work: Task<Void, Never>?
+    private var timer: Task<Void, Never>?
+
+    func run(seconds: Double, _ op: @escaping @MainActor () async throws -> String) async throws -> String {
+        try await withCheckedThrowingContinuation { (c: CheckedContinuation<String, Error>) in
+            cont = c
+            work = Task { @MainActor in
+                do { let s = try await op(); self.finish(.success(s)) } catch { self.finish(.failure(error)) }
+            }
+            let limit = AppModel.isUITest && ProcessInfo.processInfo.arguments.contains("-CA_B19_DESIGN_TIMEOUT") ? 0.2 : seconds
+            timer = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: UInt64(limit * 1_000_000_000))
+                if !Task.isCancelled { self.finish(.failure(DesignStop.timeout)) }
+            }
+        }
+    }
+
+    func cancel() { finish(.failure(DesignStop.cancelled)) }
+
+    private func finish(_ r: Result<String, Error>) {
+        guard let c = cont else { return }
+        cont = nil
+        timer?.cancel(); work?.cancel()
+        c.resume(with: r)
+    }
+}
+
 /// UI tests: open the designer in a given state (-CA_B16_SCREEN designer-*).
 struct TemplateDesignerPreset {
     var description = ""
@@ -72,6 +107,12 @@ struct TemplateDesignerView: View {
     @State private var risks: [TemplateRisk] = []
     @State private var confirmRisks = false
     @State private var loaded = false
+    /// b19 (D #1): phase, start time and the running call (取消设计 / 3-minute watchdog / 重试).
+    @State private var phase = ""
+    @State private var startedAt = Date()
+    @State private var call: DesignCall?
+    @State private var lastRun: (@MainActor () -> Void)?
+    @State private var estimate: Double?
 
     private var isNewProject: Bool { if case .newProject = mode { return true }; return false }
     private var projectId: String? { if case .project(let id) = mode { return id }; return nil }
@@ -167,7 +208,7 @@ struct TemplateDesignerView: View {
             } footer: {
                 disclaimer
             }
-            if let error { Section { Text(error).font(Theme.caption).foregroundStyle(Theme.critical) } }
+            errorSection
         }
     }
 
@@ -193,15 +234,67 @@ struct TemplateDesignerView: View {
     }
 
     private var generatingView: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 14) {
             ProgressView().controlSize(.large)
             Text(L("designer.generating")).font(Theme.headline)
+            // b19: phase and time used (live), the estimate from this device's measured speed, the watchdog.
+            TimelineView(.periodic(from: startedAt, by: 1)) { ctx in
+                Text(LF("designer.phase", phase, ExtractionText.duration(ctx.date.timeIntervalSince(startedAt))))
+                    .font(Theme.body.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.textPrimary)
+                    .accessibilityIdentifier("designer.phase")
+            }
+            Text(estimate.map { LF("designer.estimate", ExtractionText.duration($0)) } ?? L("designer.estimate.measuring"))
+                .font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                .accessibilityIdentifier("designer.estimate")
             Text(L("designer.generating.detail")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Text(LF("designer.limit", Int(TemplateDesignPrompt.watchdogSeconds / 60))).font(Theme.caption).foregroundStyle(Theme.textTertiary)
+            Button(L("designer.cancel")) { call?.cancel() }
+                .buttonStyle(.secondary)
+                .accessibilityIdentifier("designer.cancelRun")
         }
         .padding(Theme.gutter)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("designer.generatingView")
+    }
+
+    /// Error line, with 重试 after a timeout / failure of the last call.
+    @ViewBuilder private var errorSection: some View {
+        if let error {
+            Section {
+                Text(error).font(Theme.caption).foregroundStyle(Theme.critical).accessibilityIdentifier("designer.error")
+                if let lastRun {
+                    Button(L("designer.retry")) { lastRun() }.accessibilityIdentifier("designer.retry")
+                }
+            }
+        }
+    }
+
+    /// Run one designer call: phase + clock + watchdog; the duration is kept for the estimate and P50 (D #1, v2 #8).
+    private func runCall(units: Double, system: String, user: String, schema: [String: Any], maxTokens: Int) async throws -> String {
+        startedAt = Date()
+        phase = L("designer.phase.model")
+        var timing = model.designTiming
+        estimate = timing.estimate(units: units, secondsPerUnit: model.extraction.rates.secondsPerUnit)
+        let c = DesignCall()
+        call = c
+        defer { call = nil }
+        let answer = try await c.run(seconds: TemplateDesignPrompt.watchdogSeconds) {
+            try await TemplateDesignService.ask(system: system, user: user, schema: schema, maxTokens: maxTokens)
+        }
+        timing.record(Date().timeIntervalSince(startedAt))
+        model.designTiming = timing
+        phase = L("designer.phase.check")
+        return answer
+    }
+
+    private func stopMessage(_ e: Error, fallback: String) -> String {
+        switch e as? DesignStop {
+        case .timeout?: return L("designer.timeout")
+        case .cancelled?: return L("designer.cancelled")
+        default: return fallback
+        }
     }
 
     // MARK: draft
@@ -239,7 +332,7 @@ struct TemplateDesignerView: View {
                 Button { editing = newField() } label: { Label(L("designer.addField"), systemImage: "plus") }
                     .accessibilityIdentifier("designer.addField")
             }
-            if let error { Section { Text(error).font(Theme.caption).foregroundStyle(Theme.critical) } }
+            errorSection
         }
         .listStyle(.insetGrouped)
         // On the List only: put after safeAreaInset it would also name the bar's buttons (应用所选 lost its identifier).
@@ -505,17 +598,22 @@ struct TemplateDesignerView: View {
 
     private func generate() {
         let req = TemplateDesignRequest(description: description, studyType: studyType, outcomes: outcomes, language: AppLanguage.shared.code)
-        let p = TemplateDesignPrompt.design(req)
-        generating = true; error = nil
+        // b19 (D #1): start from the closest base; the model only lists changes (≤ 1 200 tokens).
+        let base = TemplateBase.pick(req)
+        let p = TemplateDesignPrompt.designChanges(req, base: base.fields)
+        generating = true; error = nil; lastRun = { generate() }
+        phase = L("designer.phase.base")
         Task { @MainActor in
             defer { generating = false }
             do {
-                let answer = try await TemplateDesignService.ask(system: p.system, user: p.user, schema: TemplateDesignPrompt.designSchema, maxTokens: 5_000)
-                let r = try TemplateDraftParser.parseDesign(answer)
+                let answer = try await runCall(units: TemplateDesignPrompt.workUnits(system: p.system, user: p.user), system: p.system, user: p.user,
+                                               schema: TemplateDesignPrompt.revisionSchema, maxTokens: TemplateDesignPrompt.answerTokenCap)
+                let r = try TemplateBase.draft(base: base.fields, answer: answer)
                 workspace = TemplateWorkspace(fields: r.fields, note: L("designer.version.draft"))
                 repairs = r.repairs
+                lastRun = nil
             } catch {
-                self.error = L("designer.error.generate")
+                self.error = stopMessage(error, fallback: L("designer.error.generate"))
             }
         }
     }
@@ -524,18 +622,20 @@ struct TemplateDesignerView: View {
         guard let ws = workspace else { return }
         let text = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
         let p = TemplateDesignPrompt.revise(fields: ws.current, instruction: text)
-        generating = true; error = nil
+        generating = true; error = nil; lastRun = { revise() }
         Task { @MainActor in
             defer { generating = false }
             do {
-                let answer = try await TemplateDesignService.ask(system: p.system, user: p.user, schema: TemplateDesignPrompt.revisionSchema, maxTokens: 2_500)
+                let answer = try await runCall(units: TemplateDesignPrompt.workUnits(system: p.system, user: p.user), system: p.system, user: p.user,
+                                               schema: TemplateDesignPrompt.revisionSchema, maxTokens: TemplateDesignPrompt.answerTokenCap)
                 let r = try TemplateDraftParser.parseRevision(answer, current: ws.current)
+                lastRun = nil
                 if r.changes.isEmpty { error = L("designer.error.noChanges"); return }
                 changes = r.changes
                 accepted = Set(r.changes.map(\.id))
                 repairs = r.repairs
             } catch {
-                self.error = L("designer.error.revise")
+                self.error = stopMessage(error, fallback: L("designer.error.revise"))
             }
         }
     }

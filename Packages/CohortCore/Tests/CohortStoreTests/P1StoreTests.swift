@@ -24,7 +24,11 @@ final class P1StoreTests: XCTestCase {
                     VALUES (?, ?, ?, ?, '胸水', ?, '', 'number', 'U/L', NULL, 'required', '', '', 'derived', 0, 500, 900010, 'pleuralFluid', 0, ?)
                     """, arguments: ["f\(i)", project.id, key, 1001 + i, key == "pf_ada" ? "胸水 ADA" : "备注", i])
             }
-            try FieldValue(projectId: project.id, patientId: patient.id, fieldKey: "pf_ada", value: "45.2").insert(db)
+            // b19: the row as that schema had it (fieldValue gained sourcePage / sourceBox in v12_b19).
+            try db.execute(sql: """
+                INSERT INTO fieldValue (id, projectId, patientId, fieldKey, instance, arrayIndex, value, origin, confidence, reviewStatus, updatedAt, updatedBy)
+                VALUES (?, ?, ?, ?, 0, 0, ?, 'manual', 1, 'accepted', ?, '')
+                """, arguments: [NewID.make(), project.id, patient.id, "pf_ada", "45.2", Date()])
             var learned = try XCTUnwrap(LabDictionary.builtInWithoutSynonymTable.item(id: 900001))
             learned.synonyms = ["癌胚抗原(电化学发光法)"]
             try learned.insert(db)

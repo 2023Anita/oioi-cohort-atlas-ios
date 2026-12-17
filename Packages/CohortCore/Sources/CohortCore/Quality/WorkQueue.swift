@@ -19,6 +19,12 @@ public enum WorkBucket: String, Sendable, Hashable, CaseIterable, Identifiable {
     public var id: String { rawValue }
 }
 
+/// b19: 待处理 narrowed to one patient or one record (opened from the read-only patient page / record page).
+public enum WorkFilter: Sendable, Hashable {
+    case patient(String)
+    case document(String)
+}
+
 /// What a queue item points at.
 public enum WorkSubject: Sendable, Hashable {
     /// A research value waiting for review (FieldValue id).
@@ -49,11 +55,24 @@ public struct WorkItem: Sendable, Hashable, Identifiable {
     /// QC findings folded into this item (their kinds, and the issues themselves for the explanation).
     public var findings: [QCIssue]
     public var severity: QCSeverity?
+    /// b19: the fact a research value was taken from, when it also waits for review (F1008 血清 CEA ← 化验项 癌胚抗原):
+    /// one card for both; confirming the value confirms the fact.
+    public var linked: WorkSubject?
 
     public init(id: String, bucket: WorkBucket, subject: WorkSubject, patientId: String? = nil, fieldKey: String? = nil,
-                documentId: String? = nil, confidence: Double? = nil, findings: [QCIssue] = [], severity: QCSeverity? = nil) {
+                documentId: String? = nil, confidence: Double? = nil, findings: [QCIssue] = [], severity: QCSeverity? = nil,
+                linked: WorkSubject? = nil) {
         self.id = id; self.bucket = bucket; self.subject = subject; self.patientId = patientId; self.fieldKey = fieldKey
         self.documentId = documentId; self.confidence = confidence; self.findings = findings; self.severity = severity
+        self.linked = linked
+    }
+
+    /// The lab / observation folded into this item.
+    public var linkedFactId: String? {
+        switch linked {
+        case .lab(let id)?, .observation(let id)?, .event(let id)?: return id
+        default: return nil
+        }
     }
 }
 
@@ -99,12 +118,42 @@ public struct WorkQueue: Sendable, Hashable {
     public var conflicts: [WorkItem]
     public var missingGroups: [WorkMissingGroup]
     public var conflictDetails: [String: WorkConflict]
+    /// b19: lab results waiting for review whose item no variable and no derivation rule uses (其他化验, folded, not in
+    /// the main queue or its count).
+    public var otherLabs: [WorkItem]
+    /// b19 (优化建议 v2 #5): observations (体温, 脉搏 …) waiting for review that no variable uses (未用的观察记录, an
+    /// audit list; each can still be reviewed with the same card).
+    public var unusedObservations: [WorkItem]
 
     public init(review: [WorkItem] = [], missing: [WorkItem] = [], conflicts: [WorkItem] = [],
-                missingGroups: [WorkMissingGroup] = [], conflictDetails: [String: WorkConflict] = [:]) {
+                missingGroups: [WorkMissingGroup] = [], conflictDetails: [String: WorkConflict] = [:],
+                otherLabs: [WorkItem] = [], unusedObservations: [WorkItem] = []) {
         self.review = review; self.missing = missing; self.conflicts = conflicts
         self.missingGroups = missingGroups; self.conflictDetails = conflictDetails
+        self.otherLabs = otherLabs; self.unusedObservations = unusedObservations
     }
+
+    /// b19: the queue narrowed to one patient or one record (病历详情 / 患者页 → "N 项待核对 →").
+    public func filtered(_ f: WorkFilter?) -> WorkQueue {
+        guard let f else { return self }
+        func keep(_ i: WorkItem) -> Bool {
+            switch f {
+            case .patient(let p): return i.patientId == p
+            case .document(let d): return i.documentId == d
+            }
+        }
+        var q = self
+        q.review = review.filter(keep); q.missing = missing.filter(keep); q.conflicts = conflicts.filter(keep)
+        q.otherLabs = otherLabs.filter(keep); q.unusedObservations = unusedObservations.filter(keep)
+        let gaps = Set(q.missing.compactMap(\.fieldKey))
+        q.missingGroups = missingGroups.filter { gaps.contains($0.fieldKey) }.map { g in
+            var g = g; g.patientIds = g.patientIds.filter { pid in q.missing.contains { $0.patientId == pid && $0.fieldKey == g.fieldKey } }; return g
+        }
+        return q
+    }
+
+    /// Items to review for one record (its own facts and the values read from it), for the record's banner.
+    public func reviewCount(_ f: WorkFilter) -> Int { filtered(f).review.count + filtered(f).conflicts.count }
 
     public static let empty = WorkQueue()
 
@@ -133,7 +182,7 @@ public struct WorkQueue: Sendable, Hashable {
     /// The item to do first (先处理).
     public var first: WorkItem? { items(nil).first }
 
-    public func item(id: String) -> WorkItem? { items(nil).first { $0.id == id } }
+    public func item(id: String) -> WorkItem? { (items(nil) + otherLabs + unusedObservations).first { $0.id == id } }
 
     /// 1-based position of an item in a list ("第 n / N 条").
     public func position(of id: String, in bucket: WorkBucket?) -> (n: Int, total: Int)? {
@@ -150,33 +199,58 @@ public struct WorkQueue: Sendable, Hashable {
     public static func build(fields: [FieldDefinition], patients: [Patient], values: [FieldValue], labs: [LabResult],
                              events: [ClinicalEvent], observations: [ClinicalObservation], qc: [QCIssue],
                              missing: [FieldMissingStat], conflicts: [WorkConflict] = [],
-                             hidden: Set<String> = []) -> WorkQueue {
+                             hidden: Set<String> = [], rules: [DerivationRule] = [], legacy: Bool = false) -> WorkQueue {
         let fieldByKey = Dictionary(fields.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
         let studyOrder = Dictionary(patients.map { ($0.id, $0.studyCode) }, uniquingKeysWith: { a, _ in a })
         var review: [WorkItem] = []
         // Review items, indexed so QC findings can be folded into them.
         var byFact: [String: Int] = [:]
         var byValue: [String: Int] = [:]   // "patient|field" → index (baseline slot)
+        // b19: items of the dictionary a variable or a derivation rule reads (a fact of any other item is not in the
+        // main queue: 其他化验 / 未用的观察记录). `legacy` = the b15–b18 queue, for before / after counts.
+        let used = Set(fields.filter { !$0.isDeprecated }.compactMap(\.labItemId)).union(rules.flatMap(\.labItemIds))
+        let pendingLabIds = Set(labs.filter { $0.reviewStatus == .pending && !hidden.contains($0.id) }.map(\.id))
+        let pendingObsIds = Set(observations.filter { $0.reviewStatus == .pending && !hidden.contains($0.id) }.map(\.id))
+        var factDoc: [String: String] = [:]
+        for l in labs where pendingLabIds.contains(l.id) { if let d = l.sourceDocumentId { factDoc[l.id] = d } }
+        for o in observations where pendingObsIds.contains(o.id) { if let d = o.sourceDocumentId { factDoc[o.id] = d } }
+        var folded = Set<String>()
         for v in values where v.reviewStatus == .pending && !hidden.contains(v.id) {
             guard let f = fieldByKey[v.fieldKey], !f.isDeprecated else { continue }
             byValue[v.patientId + "|" + v.fieldKey] = review.count
+            var linked: WorkSubject?
+            if !legacy, let fid = v.sourceFactId, !folded.contains(fid) {
+                if pendingLabIds.contains(fid) { linked = .lab(fid) } else if pendingObsIds.contains(fid) { linked = .observation(fid) }
+                if linked != nil { folded.insert(fid); byFact[fid] = review.count }
+            }
+            let doc = v.sourceDocumentId ?? v.sourceFactId.flatMap { factDoc[$0] }
             review.append(WorkItem(id: "value:" + v.id, bucket: .review, subject: .value(v.id), patientId: v.patientId,
-                                   fieldKey: v.fieldKey, documentId: v.sourceDocumentId, confidence: v.confidence))
+                                   fieldKey: v.fieldKey, documentId: doc, confidence: v.confidence, linked: linked))
         }
-        for l in labs where l.reviewStatus == .pending && !hidden.contains(l.id) {
+        var otherLabs: [WorkItem] = [], unusedObs: [WorkItem] = []
+        var byOther: [String: (Bool, Int)] = [:]   // fact id → (is lab, index in otherLabs / unusedObs)
+        for l in labs where l.reviewStatus == .pending && !hidden.contains(l.id) && !folded.contains(l.id) {
+            let item = WorkItem(id: "lab:" + l.id, bucket: .review, subject: .lab(l.id), patientId: l.patientId,
+                                documentId: l.sourceDocumentId, confidence: l.confidence)
+            if !legacy, !(l.itemId.map(used.contains) ?? false) {
+                byOther[l.id] = (true, otherLabs.count); otherLabs.append(item); continue
+            }
             byFact[l.id] = review.count
-            review.append(WorkItem(id: "lab:" + l.id, bucket: .review, subject: .lab(l.id), patientId: l.patientId,
-                                   documentId: l.sourceDocumentId, confidence: l.confidence))
+            review.append(item)
         }
         for e in events where e.reviewStatus == .pending && !hidden.contains(e.id) {
             byFact[e.id] = review.count
             review.append(WorkItem(id: "event:" + e.id, bucket: .review, subject: .event(e.id), patientId: e.patientId,
                                    documentId: e.sourceDocumentId, confidence: e.confidence))
         }
-        for o in observations where o.reviewStatus == .pending && !hidden.contains(o.id) {
+        for o in observations where o.reviewStatus == .pending && !hidden.contains(o.id) && !folded.contains(o.id) {
+            let item = WorkItem(id: "obs:" + o.id, bucket: .review, subject: .observation(o.id), patientId: o.patientId,
+                                documentId: o.sourceDocumentId, confidence: o.confidence)
+            if !legacy, !used.contains(o.itemId) {
+                byOther[o.id] = (false, unusedObs.count); unusedObs.append(item); continue
+            }
             byFact[o.id] = review.count
-            review.append(WorkItem(id: "obs:" + o.id, bucket: .review, subject: .observation(o.id), patientId: o.patientId,
-                                   documentId: o.sourceDocumentId, confidence: o.confidence))
+            review.append(item)
         }
 
         // Gaps (required, conditional and recommended variables; optional ones are not work).
@@ -205,6 +279,11 @@ public struct WorkQueue: Sendable, Hashable {
             if let fid = issue.factId, let i = byFact[fid] {
                 review[i].findings.append(issue)
                 review[i].severity = worse(review[i].severity, issue.severity)
+                continue
+            }
+            if let fid = issue.factId, let (isLab, i) = byOther[fid] {
+                if isLab { otherLabs[i].findings.append(issue); otherLabs[i].severity = worse(otherLabs[i].severity, issue.severity) }
+                else { unusedObs[i].findings.append(issue); unusedObs[i].severity = worse(unusedObs[i].severity, issue.severity) }
                 continue
             }
             if let k = issue.fieldKey {
@@ -273,7 +352,8 @@ public struct WorkQueue: Sendable, Hashable {
             return stable(x, y)
         }
         return WorkQueue(review: reviewSorted, missing: missingItems, conflicts: sync + qcConflicts,
-                         missingGroups: groups, conflictDetails: details)
+                         missingGroups: groups, conflictDetails: details,
+                         otherLabs: otherLabs.sorted(by: stable), unusedObservations: unusedObs.sorted(by: stable))
     }
 
     private static func worse(_ a: QCSeverity?, _ b: QCSeverity) -> QCSeverity {

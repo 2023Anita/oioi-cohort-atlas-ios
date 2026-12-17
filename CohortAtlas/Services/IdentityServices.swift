@@ -81,6 +81,11 @@ enum LinkageService {
             let probe = try linker.probe(lines: rawLines)
             let out = try linker.link(documentId: documentId, probe: probe, actor: model.reviewer)
             model.identityRevision += 1
+            // b19 (C): say where it was filed — the import summary lets it be changed.
+            if out.linked, let pid = out.decision.patientId, let code = model.patient(pid)?.studyCode {
+                let who = model.identityName(pid) ?? "—"
+                model.toast = LF("identity.autoFiled.named", code, who)
+            }
             return out
         } catch {
             model.errorMessage = IdentityText.error(error)

@@ -21,8 +21,11 @@ public struct TextLine: Sendable, Hashable {
     public var box: SourceBox?
     /// Lowest OCR confidence of the fragments on this line (1 for a PDF text layer).
     public var confidence: Double
-    public init(text: String, page: Int, box: SourceBox? = nil, confidence: Double = 1) {
-        self.text = text; self.page = page; self.box = box; self.confidence = confidence
+    /// b19: the cells / words the line was assembled from (OCR fragments, PDF text-layer word runs), left → right, when
+    /// known. SourceLocator uses them to put a value's highlight on its own cell and to read a grid's column header.
+    public var fragments: [TextFragment]?
+    public init(text: String, page: Int, box: SourceBox? = nil, confidence: Double = 1, fragments: [TextFragment]? = nil) {
+        self.text = text; self.page = page; self.box = box; self.confidence = confidence; self.fragments = fragments
     }
 }
 
@@ -199,6 +202,6 @@ public enum RowAssembler {
         let x0 = row.map(\.box.x).min()!, y0 = row.map(\.box.y).min()!
         let x1 = row.map { $0.box.x + $0.box.width }.max()!, y1 = row.map { $0.box.y + $0.box.height }.max()!
         return TextLine(text: text, page: page, box: SourceBox(x: x0, y: y0, width: x1 - x0, height: y1 - y0),
-                        confidence: row.map(\.confidence).min() ?? 1)
+                        confidence: row.map(\.confidence).min() ?? 1, fragments: row)
     }
 }

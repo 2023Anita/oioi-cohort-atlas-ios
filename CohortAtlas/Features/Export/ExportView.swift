@@ -52,6 +52,16 @@ struct ExportView: View {
                 }
             }
             ExportReviewStateSection(chosen: chosen, reviewedOnly: reviewedOnly, useVersion: useVersion && latest != nil)
+            // b19 (C, v2 #7): what an export never holds, and the review trace written into its README.
+            Section {
+                Label(L("export.noIdentity"), systemImage: "person.crop.circle.badge.xmark")
+                    .font(Theme.caption).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("export.noIdentity")
+                if let t = model.project.flatMap({ try? model.repository?.reviewTrace(projectId: $0.id) }), t.confirmed > 0 {
+                    Text(LF("export.reviewTrace", t.confirmed, t.withOriginal)).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                        .accessibilityIdentifier("export.reviewTrace")
+                }
+            }
             Section {
                 ForEach(fields) { f in
                     HStack {
@@ -187,7 +197,8 @@ struct ExportView: View {
         do {
             let r = recipe
             let url = try ExportService.export(recipe: r, snapshot: s, useVersion: useVersion, dictionary: model.labDictionary,
-                                               openQCIssues: model.qcIssues.count)
+                                               openQCIssues: model.qcIssues.count,
+                                               reviewTrace: try? model.repository?.reviewTrace(projectId: s.project.id))
             shareURL = url
             try model.repository?.logExport(projectId: s.project.id, recipe: r, versionId: url.deletingPathExtension().lastPathComponent, actor: model.reviewer)
             model.toast = L("export.ready")

@@ -78,12 +78,16 @@ final class B17UITests: XCTestCase {
             tab.tap()
         }
         Thread.sleep(forTimeInterval: 1)
-        XCTAssertTrue(bar.exists, "bar visible on another section")
-        // On the iPad simulator the five synthetic segments can finish while the sidebar switches section
-        // (demo-video 49791109046): the bar staying on the new section is the point, running or just done.
-        let now = label(bar)
-        XCTAssertTrue(now.contains("正在抽取") || now.contains("抽取完成"), "bar state while navigating: \(now)")
+        // b19 (v2 #6): no floating bar over other sections — the 收集 tab carries the progress, the row is on 收集.
         add(screenshot(app, "b17_04_navigate_while_extracting_\(device)"))
+        if isPad {
+            openSection(app, "documents", isPad: true)
+        } else {
+            byId(app, "tab.collect").tap()
+        }
+        XCTAssertTrue(bar.waitForExistence(timeout: 25), "progress row on 收集")
+        let now = label(bar)
+        XCTAssertTrue(now.contains("正在抽取") || now.contains("抽取完成"), "row state: \(now)")
 
         // Done: every segment quick + full.
         XCTAssertTrue(waitLabel(bar, contains: "抽取完成", timeout: 240), "all five finished: \(label(bar))")

@@ -191,6 +191,8 @@ final class ExtractionQueue {
                 let rf = RuleFieldFiller.fill(fields: fields.filter { !have.contains($0.key) }, pages: pages, ruleLabs: out.labs,
                                               derivationTargets: targets, patientId: patientId, projectId: projectId, documentId: input.documentId)
                 out.fieldValues += rf.values
+                // b19: every value gets its place on the page (from its fact, or found by label + value).
+                SourceAttach.locate(&out, pages: pages, fields: fields, dictionary: dictionary)
                 let d = c.now
                 let llm = fields.filter { !have.contains($0.key) && !rf.covered.contains($0.key) && $0.type != .text }
                 let plan = useModel ? ModelPlanner.plan(input: input, ruleOutput: out, llmFields: llm, fieldsByRules: Array(rf.covered)) : nil
@@ -326,7 +328,11 @@ final class ExtractionQueue {
         if failure != nil, let kind = metrics.errorKind { status = "error[\(kind.rawValue)]: " + (metrics.errorMessage ?? "") }
         // Answers that came back are merged even when other parts timed out or the rest was skipped.
         let merge = failure == nil && answered > 0
-        if merge { out.engine = "\(out.engine)+\(engine.versionTag)" }
+        if merge {
+            out.engine = "\(out.engine)+\(engine.versionTag)"
+            // b19: the model's values carry no coordinates — find them on the pages (or leave them unlocated).
+            SourceAttach.locate(&out, pages: input.pages, fields: st.project.fields, dictionary: st.dictionary)
+        }
         update(id) { $0.step = .saving }
         let ts = clock.now
         stages.totalSeconds = (ts - st.started).seconds

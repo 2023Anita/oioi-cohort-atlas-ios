@@ -21,8 +21,23 @@ struct PatientIdentityStatusRow: View {
         let admin = model.isIdentityAdmin
         let registered = admin && (model.linker?.isRegistered(patientId: patient.id) ?? false)
         Group {
-            if !admin {
-                KeyValueRow(key: L("identity.status.title"), value: L("identity.status.notHere"))
+            if model.project?.isDemo == true {
+                // b19 (C): demo data says why nothing shows.
+                KeyValueRow(key: L("identity.status.title"), value: L("identity.demo"))
+            } else if !admin {
+                // b19 (C): why this device shows no name, and how to become the identity admin.
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L("identity.notAdmin.title")).font(Theme.body.weight(.semibold)).foregroundStyle(Theme.textPrimary)
+                    Text(L("identity.notAdmin.detail")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if model.canEnableIdentity {
+                        Button(L("identity.notAdmin.enable")) { model.enableIdentityHere() }
+                            .font(Theme.body.weight(.semibold))
+                            .buttonStyle(.borderless)
+                            .accessibilityIdentifier("identity.enableHere")
+                    }
+                }
+                .padding(.vertical, 2)
             } else if registered {
                 KeyValueRow(key: L("identity.status.title"), value: L("identity.status.registered"))
             } else {
@@ -59,6 +74,48 @@ struct PatientIdentityStatusRow: View {
             model.toast = L("identity.register.done")
         } catch {
             model.errorMessage = IdentityText.error(error)
+        }
+    }
+}
+
+/// b19 (C, v2 #3): who the patient is, on the identity-admin device — full name + 住院号 by default, masked in privacy
+/// mode (one switch for screenshots / screen sharing / demos). Never in exports or sync.
+struct PatientIdentityHeader: View {
+    @Environment(AppModel.self) private var model
+    let patient: Patient
+
+    var body: some View {
+        if model.isIdentityAdmin && model.project?.isDemo != true {
+            VStack(alignment: .leading, spacing: 6) {
+                if let line = model.identityLine(patient.id) {
+                    Text(line).font(.system(.headline, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.textPrimary)
+                        .accessibilityIdentifier("patient.identity.line")
+                } else {
+                    Text(L("identity.noneRead")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                        .accessibilityIdentifier("patient.identity.none")
+                }
+                PrivacyModeToggle()
+            }
+            .padding(.vertical, 2)
+        }
+    }
+}
+
+/// b19 (v2 #3): 隐私模式 — names and admission numbers masked on every page.
+struct PrivacyModeToggle: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Toggle(isOn: Binding(get: { model.privacyMode }, set: { model.privacyMode = $0 })) {
+                Label(L("identity.privacy"), systemImage: model.privacyMode ? "eye.slash" : "eye")
+                    .font(Theme.body)
+            }
+            .tint(Theme.accent)
+            .accessibilityIdentifier("identity.privacy")
+            if model.privacyMode {
+                Text(L("identity.privacy.onNote")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }

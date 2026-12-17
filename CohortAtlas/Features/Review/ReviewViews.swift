@@ -211,6 +211,10 @@ struct ReviewWorkspace: View {
         let pending = Self.pending(labs: labs, observations: observations, values: values, events: events)
         ScrollViewReader { proxy in
         List {
+            // b19 (A): "N 项待核对 →" opens 待处理 narrowed to this record (the same 核对卡 with the original).
+            if !pending.isEmpty {
+                Section { PendingReviewBanner(filter: .document(doc.id), showNote: false) }
+            }
             if pending.isEmpty && !order.isEmpty {
                 // b11: this document is done — offer the next one in the queue (never opened by itself).
                 Section {

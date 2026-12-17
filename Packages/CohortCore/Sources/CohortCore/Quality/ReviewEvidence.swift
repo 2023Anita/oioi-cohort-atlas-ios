@@ -1,0 +1,253 @@
+// OiOi Cohort Atlas · b19 核对卡 (proposal-b14-fixes.md A / B, 优化建议 v2 #1 #2 #7).
+//
+//  • ReviewEvidence: what one card shows for a queue item — the source document, page and highlight (stored box, or
+//    found again by SourceLocator), where the value came from (规则 / 大模型 + confidence / 导入 / 手动 / 派生), the fact it
+//    was taken from (来自化验项：癌胚抗原 1.04 ng/mL) and whether the printed text agrees with the extracted value.
+//  • ReviewBatch: the items that may be confirmed together (按来源分级核对): read by the rules, highlighted on the
+//    original page, printed value = extracted value, no QC finding, confidence at or above the project threshold.
+//    Model values, values not found on the page, disagreeing values and anything QC flagged stay one by one.
+//  • SourceAttach: after an extraction, every value without a place gets one (copied from its fact, or located), and a
+//    model-corrected lab row whose printed text no longer shows the corrected number is located again.
+// Pure Swift, tested on Linux (B19Tests).
+
+import Foundation
+
+public struct ReviewEvidence: Sendable, Hashable {
+    public var documentId: String?
+    public var page: Int?
+    /// The highlight (nil = not located: the card shows the whole page and says so).
+    public var box: SourceBox?
+    public var tag: SourceTag
+    public var confidence: Double?
+    /// Extracted value as shown ("1.04", "<0.50", "阳性") and its unit.
+    public var value: String
+    public var unit: String
+    /// The fact a research value was taken from: its item name, value and unit ("癌胚抗原", "1.04", "ng/mL").
+    public var fromFact: (name: String, value: String, unit: String)?
+    /// What is printed at the highlight compared with the value (unknown until the page text is at hand).
+    public var consistency: ValueConsistency
+
+    public init(documentId: String?, page: Int?, box: SourceBox?, tag: SourceTag, confidence: Double?, value: String, unit: String,
+                fromFact: (name: String, value: String, unit: String)? = nil, consistency: ValueConsistency = ValueConsistency(state: .unknown)) {
+        self.documentId = documentId; self.page = page; self.box = box; self.tag = tag; self.confidence = confidence
+        self.value = value; self.unit = unit; self.fromFact = fromFact; self.consistency = consistency
+    }
+
+    public var isLocated: Bool { box != nil }
+
+    public static func == (a: ReviewEvidence, b: ReviewEvidence) -> Bool {
+        a.documentId == b.documentId && a.page == b.page && a.box == b.box && a.tag == b.tag && a.confidence == b.confidence
+            && a.value == b.value && a.unit == b.unit && a.fromFact?.name == b.fromFact?.name && a.fromFact?.value == b.fromFact?.value
+            && a.consistency == b.consistency
+    }
+    public func hash(into h: inout Hasher) { h.combine(documentId); h.combine(page); h.combine(box); h.combine(value); h.combine(tag) }
+}
+
+/// What the evidence builder needs from the project (the app passes its snapshot).
+public struct ReviewContext: Sendable {
+    public var fields: [FieldDefinition]
+    public var values: [FieldValue]
+    public var labs: [LabResult]
+    public var observations: [ClinicalObservation]
+    public var events: [ClinicalEvent]
+    public var dictionary: LabDictionary
+
+    public init(fields: [FieldDefinition], values: [FieldValue], labs: [LabResult], observations: [ClinicalObservation],
+                events: [ClinicalEvent], dictionary: LabDictionary = .builtIn) {
+        self.fields = fields; self.values = values; self.labs = labs; self.observations = observations; self.events = events
+        self.dictionary = dictionary
+    }
+
+    func field(_ k: String) -> FieldDefinition? { fields.first { $0.key == k } }
+    func value(_ id: String) -> FieldValue? { values.first { $0.id == id } }
+    func lab(_ id: String) -> LabResult? { labs.first { $0.id == id } }
+    func observation(_ id: String) -> ClinicalObservation? { observations.first { $0.id == id } }
+    func event(_ id: String) -> ClinicalEvent? { events.first { $0.id == id } }
+
+    func itemName(_ id: Int?, raw: String) -> String {
+        guard let id, let it = dictionary.item(id: id) else { return raw }
+        return it.nameZh.isEmpty ? it.name : it.nameZh
+    }
+}
+
+extension ReviewEvidence {
+    /// The card's evidence for a queue item, from stored data only (no page text): stored boxes, the method of the
+    /// fact, and the agreement between a research value and its fact (unit conversion included).
+    public static func of(_ item: WorkItem, in c: ReviewContext) -> ReviewEvidence? {
+        switch item.subject {
+        case .value(let id):
+            guard let v = c.value(id) else { return nil }
+            let f = c.field(v.fieldKey)
+            let unit = f?.type == .categorical ? "" : (f?.unit ?? "")
+            let raw = v.value ?? v.missing?.rawValue ?? ""
+            if let fid = v.sourceFactId, let l = c.lab(fid) {
+                let base = lab(l, in: c)
+                var e = ReviewEvidence(documentId: l.sourceDocumentId ?? v.sourceDocumentId, page: l.sourcePage, box: l.sourceBox,
+                                       tag: SourceTag.of(v, fact: l.method), confidence: min(v.confidence, l.confidence),
+                                       value: raw, unit: unit, fromFact: (c.itemName(l.itemId, raw: l.rawName), l.displayValue, l.unit))
+                // The value agrees with its lab row (same number, or the same in the variable's unit) and the row with its print.
+                let toRow = ValueConsistency.check(extracted: raw, unit: unit, printed: l.displayValue, printedUnit: l.unit, itemId: l.itemId)
+                e.consistency = toRow.isConsistent ? base.consistency : ValueConsistency(state: .differs, printed: l.valueRaw, printedUnit: l.unit)
+                return e
+            }
+            if let fid = v.sourceFactId, let o = c.observation(fid) {
+                let base = observation(o, in: c)
+                var e = ReviewEvidence(documentId: o.sourceDocumentId ?? v.sourceDocumentId, page: o.sourcePage, box: o.sourceBox,
+                                       tag: SourceTag.of(v, fact: o.method), confidence: min(v.confidence, o.confidence), value: raw, unit: unit,
+                                       fromFact: (c.itemName(o.itemId, raw: ""), o.valueRaw, o.unit))
+                let toRow = ValueConsistency.check(extracted: raw, unit: unit, printed: o.valueRaw, printedUnit: o.unit, itemId: o.itemId)
+                e.consistency = toRow.isConsistent ? base.consistency : ValueConsistency(state: .differs, printed: o.valueRaw, printedUnit: o.unit)
+                return e
+            }
+            return ReviewEvidence(documentId: v.sourceDocumentId, page: v.sourcePage, box: v.sourceBox, tag: SourceTag.of(v, fact: nil),
+                                  confidence: v.confidence, value: raw, unit: unit,
+                                  // Located by value + label at extraction: the printed number is the value.
+                                  consistency: v.sourceBox != nil ? ValueConsistency(state: .same, printed: raw) : ValueConsistency(state: .unknown))
+        case .lab(let id):
+            return c.lab(id).map { lab($0, in: c) }
+        case .observation(let id):
+            return c.observation(id).map { observation($0, in: c) }
+        case .event(let id):
+            guard let e = c.event(id) else { return nil }
+            return ReviewEvidence(documentId: e.sourceDocumentId, page: e.sourcePage, box: e.sourceBox, tag: .of(e.method),
+                                  confidence: e.confidence, value: e.name.isEmpty ? e.rawText : e.name, unit: "",
+                                  consistency: ValueConsistency(state: .unknown))
+        default:
+            return nil
+        }
+    }
+
+    static func lab(_ l: LabResult, in c: ReviewContext) -> ReviewEvidence {
+        // valueRaw = what OCR / the text layer read on the row; value = after parsing (and a model correction).
+        let cons = l.valueRaw.isEmpty ? ValueConsistency(state: .unknown)
+            : ValueConsistency.check(extracted: l.displayValue, unit: l.unit, printed: l.valueRaw, printedUnit: "", itemId: l.itemId)
+        return ReviewEvidence(documentId: l.sourceDocumentId, page: l.sourcePage, box: l.sourceBox, tag: .of(l.method),
+                              confidence: l.confidence, value: l.displayValue, unit: l.unit, consistency: cons)
+    }
+
+    static func observation(_ o: ClinicalObservation, in c: ReviewContext) -> ReviewEvidence {
+        let shown = o.value.map(Num.text) ?? o.valueText
+        let cons = o.valueRaw.isEmpty ? ValueConsistency(state: .unknown)
+            : ValueConsistency.check(extracted: (o.comparator == .eq ? "" : o.comparator.rawValue) + shown, unit: o.unit,
+                                     printed: o.valueRaw.replacingOccurrences(of: o.unit, with: ""), printedUnit: "", itemId: o.itemId)
+        return ReviewEvidence(documentId: o.sourceDocumentId, page: o.sourcePage, box: o.sourceBox, tag: .of(o.method),
+                              confidence: o.confidence, value: shown.isEmpty ? o.valueRaw : shown, unit: o.unit, consistency: cons)
+    }
+}
+
+// MARK: - 按来源分级核对 (优化建议 v2 #1)
+
+public enum ReviewBatch {
+    /// Queue items that may be confirmed in one go. Each must be read by the rules (a value: from a rule-read fact or a
+    /// rule-read label), be highlighted on its page, agree with what is printed there, carry no QC finding and reach
+    /// `threshold` confidence. Events (diagnoses, drugs) are always reviewed one by one.
+    public static func eligible(_ items: [WorkItem], in c: ReviewContext, threshold: Double) -> [WorkItem] {
+        items.filter { isEligible($0, in: c, threshold: threshold) }
+    }
+
+    public static func isEligible(_ item: WorkItem, in c: ReviewContext, threshold: Double) -> Bool {
+        guard item.bucket == .review, item.findings.isEmpty else { return false }
+        switch item.subject {
+        case .value, .lab, .observation: break
+        default: return false
+        }
+        guard let e = ReviewEvidence.of(item, in: c) else { return false }
+        guard e.tag == .rule || e.tag == .derived, e.isLocated, e.consistency.isConsistent, (e.confidence ?? 0) >= threshold else { return false }
+        // A derived value counts only when the fact it came from was read by the rules.
+        if case .value(let id) = item.subject, let v = c.value(id) {
+            if let fid = v.sourceFactId {
+                if let l = c.lab(fid) { return l.method == .rule }
+                if let o = c.observation(fid) { return o.method == .rule }
+                return false
+            }
+            return e.tag == .rule
+        }
+        return true
+    }
+}
+
+// MARK: - 原图定位 after extraction
+
+public enum SourceAttach {
+    /// Give every research value of an extraction a place on its page: from its source fact when it has one, otherwise
+    /// by SourceLocator (label + value). A lab row the model corrected keeps its row box only while the corrected number
+    /// is printed on that row; otherwise it is located again (and keeps no box when it cannot be found).
+    /// Returns how many values were located / left without a place.
+    @discardableResult
+    public static func locate(_ out: inout ExtractionOutput, pages: [PageText], fields: [FieldDefinition],
+                              dictionary: LabDictionary = .builtIn) -> (located: Int, notLocated: Int) {
+        let fieldByKey = Dictionary(fields.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        // Model-corrected lab rows.
+        for i in out.labs.indices where out.labs[i].method == .model {
+            let l = out.labs[i]
+            guard let v = l.value else { continue }
+            let literal = (l.comparator == .eq ? "" : l.comparator.rawValue) + Num.text(v)
+            if let box = l.sourceBox, let page = l.sourcePage, let line = SourceLocator.line(at: box, page: page, pages: pages),
+               SourceLocator.numbers(in: line.text).contains(where: { SourceLocator.same($0.value, v) }) { continue }
+            let q = LocateQuery(values: [literal], labels: SourceLocator.clean([l.rawName] + SourceLocator.labels(itemId: l.itemId, dictionary: dictionary)),
+                                preferPage: l.sourcePage, pairSecond: SourceLocator.isPairSecond(itemId: l.itemId))
+            if let loc = SourceLocator.locate(q, pages: pages) { out.labs[i].sourcePage = loc.page; out.labs[i].sourceBox = loc.box }
+        }
+        var located = 0, missed = 0
+        for i in out.fieldValues.indices {
+            let v = out.fieldValues[i]
+            guard v.isPresent, v.sourceBox == nil else { continue }
+            if let fid = v.sourceFactId {
+                if let l = out.labs.first(where: { $0.id == fid }), let b = l.sourceBox {
+                    out.fieldValues[i].sourcePage = l.sourcePage; out.fieldValues[i].sourceBox = b; located += 1; continue
+                }
+                if let o = out.observations.first(where: { $0.id == fid }), let b = o.sourceBox {
+                    out.fieldValues[i].sourcePage = o.sourcePage; out.fieldValues[i].sourceBox = b; located += 1; continue
+                }
+            }
+            guard let f = fieldByKey[v.fieldKey], f.type == .number || f.type == .integer, let raw = v.value else { missed += 1; continue }
+            var values = [raw]
+            // The same quantity in the lab item's own unit (a variable in mg/dL, a report in mmol/L).
+            if let item = f.labItemId, let it = dictionary.item(id: item), !f.unit.isEmpty, Units.normalize(it.unit) != Units.normalize(f.unit),
+               let x = Num.parse(raw), let c = Units.convert(x, from: f.unit, to: it.unit, itemId: item) { values.append(Num.text(c)) }
+            let q = LocateQuery(values: values, labels: SourceLocator.labels(field: f, dictionary: dictionary),
+                                pairSecond: SourceLocator.isPairSecond(itemId: f.labItemId))
+            if let loc = SourceLocator.locate(q, pages: pages) {
+                out.fieldValues[i].sourcePage = loc.page; out.fieldValues[i].sourceBox = loc.box; located += 1
+            } else { missed += 1 }
+        }
+        return (located, missed)
+    }
+}
+
+// MARK: - 核对留痕 (优化建议 v2 #7)
+
+/// Review trace of a project for the export README: how many facts and values a person confirmed, how many of those
+/// with the original page on screen, by how many reviewers, between when.
+public struct ReviewTrace: Sendable, Hashable, Codable {
+    public var confirmed: Int
+    public var withOriginal: Int
+    public var reviewers: Int
+    public var first: Date?
+    public var last: Date?
+
+    public init(confirmed: Int = 0, withOriginal: Int = 0, reviewers: Int = 0, first: Date? = nil, last: Date? = nil) {
+        self.confirmed = confirmed; self.withOriginal = withOriginal; self.reviewers = reviewers; self.first = first; self.last = last
+    }
+
+    /// Audit note written with every confirmation from the 核对卡.
+    public static func note(sawOriginal: Bool, batch: Bool) -> String {
+        "b19 review · " + (sawOriginal ? "original-viewed" : "original-not-viewed") + (batch ? " · batch" : "")
+    }
+
+    public static func from(_ audit: [AuditEntry]) -> ReviewTrace {
+        let rows = audit.filter { $0.action == .verify && $0.note.hasPrefix("b19 review") }
+        return ReviewTrace(confirmed: rows.count, withOriginal: rows.filter { $0.note.contains("original-viewed") }.count,
+                           reviewers: Set(rows.map(\.actor)).count, first: rows.map(\.at).min(), last: rows.map(\.at).max())
+    }
+
+    public var rate: Double? { confirmed == 0 ? nil : Double(withOriginal) / Double(confirmed) }
+
+    var readmeLine: String {
+        guard confirmed > 0 else { return "- Review trace: no value was confirmed from the review card yet." }
+        let pct = Int(((rate ?? 0) * 100).rounded())
+        return "- Review trace: \(confirmed) facts / values confirmed by \(reviewers) reviewer(s) on the review card, \(withOriginal) (\(pct) %) with the original page shown"
+            + (first.map { ", \(DayMath.iso($0, time: false))" } ?? "") + (last.map { " – \(DayMath.iso($0, time: false))" } ?? "")
+            + " (audit_log: action verify, note \"b19 review …\")."
+    }
+}

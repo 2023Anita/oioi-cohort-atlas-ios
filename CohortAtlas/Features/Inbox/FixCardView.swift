@@ -10,9 +10,17 @@ import SwiftUI
 import CohortCore
 import CohortStore
 
+// b19 (proposal B): the card shows the original first — the part of the page around the value with its place framed
+// (pinch to zoom, 看整页 keeps the highlight) — then the extracted value, its unit and where it came from (规则 /
+// 大模型 + confidence / 导入 / 手动 / 派生), "来自化验项：癌胚抗原 1.04 ng/mL" when a lab row was folded into the value
+// (confirming the value confirms it), and a yellow block with both values when the page and the value differ (no
+// one-tap 采用 then). iPhone: stacked; iPad: original left, value right. The text excerpt is a folded 识别文字.
+// Confirming keeps the value's provenance and writes a trace row (original shown or not).
+
 struct FixCardView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var hSize
     let request: FixCardRequest
     @State private var session: WorkSession
     @State private var text = ""
@@ -20,6 +28,15 @@ struct FixCardView: View {
     @State private var missing: MissingCode?
     @State private var invalid = false
     @FocusState private var inputFocused: Bool
+    /// b19: the original was on screen for this card (crop rendered or 看整页 opened).
+    @State private var sawOriginal = false
+    @State private var fullPage: SourceTarget?
+    /// b19: on-demand lookup result for a value with no stored place (nil = not looked up yet).
+    @State private var looked: SourceTarget?
+    @State private var looking = false
+    /// b19: which of two differing values the person chose (printed / extracted).
+    @State private var mismatchChoice: String?
+    @State private var recognizedOpen = false
 
     init(request: FixCardRequest) {
         self.request = request
@@ -32,16 +49,38 @@ struct FixCardView: View {
         VStack(spacing: 0) {
             topBar
             if let item = session.current {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        subjectCard(item)
-                        if let e = model.evidence(for: item) { evidenceCard(e) }
-                        content(item)
+                if hSize == .regular {
+                    // iPad: the original left, the value and its input right.
+                    HStack(alignment: .top, spacing: 16) {
+                        ScrollView { originalCard(item).padding(.top, 4) }
+                            .frame(maxWidth: .infinity)
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 12) {
+                                subjectCard(item)
+                                valueCard(item)
+                                content(item)
+                                recognizedCard(item)
+                            }
+                            .padding(.top, 4).padding(.bottom, 24)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .scrollDismissesKeyboard(.interactively)
                     }
-                    .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 24)
+                    .padding(.horizontal, 16)
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) {
+                            subjectCard(item)
+                            originalCard(item)
+                            valueCard(item)
+                            content(item)
+                            recognizedCard(item)
+                        }
+                        .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 24)
+                    }
+                    .scrollDismissesKeyboard(.interactively)
+                    .scrollBounceBehavior(.basedOnSize)
                 }
-                .scrollDismissesKeyboard(.interactively)
-                .scrollBounceBehavior(.basedOnSize)
                 actions(item)
             } else {
                 Spacer()
@@ -54,6 +93,9 @@ struct FixCardView: View {
         .accessibilityIdentifier("fix.card")
         .onAppear { loadState() }
         .onChange(of: session.index) { _, _ in loadState() }
+        .sheet(item: $fullPage) { t in
+            FullPageSheet(target: t).appLanguage().presentationDetents([.large]).onAppear { sawOriginal = true }
+        }
     }
 
     // MARK: top bar
@@ -98,6 +140,11 @@ struct FixCardView: View {
                         .padding(.horizontal, 10).padding(.vertical, 4).background(Theme.accentSoft, in: Capsule())
                         .accessibilityIdentifier("fix.patient")
                     Text(patientLine(p)).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                    // b19: who it is, on an identity-admin device (masked in privacy mode).
+                    if let who = model.identityName(p.id) {
+                        Text(who).font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                            .accessibilityIdentifier("fix.identity")
+                    }
                 }
                 Spacer(minLength: 4)
                 statusPill(item)
@@ -151,33 +198,177 @@ struct FixCardView: View {
             .padding(.horizontal, 8).padding(.vertical, 3).background(bg, in: Capsule())
     }
 
-    // MARK: evidence
+    // MARK: original (b19)
 
-    private func evidenceCard(_ e: WorkEvidence) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+    /// Where to look on the original for this card: the stored place, else the on-demand lookup, else the whole page.
+    private func storedTarget(_ item: WorkItem) -> SourceTarget? {
+        var docId: String?, page: Int?, box: SourceBox?
+        if case .gap(let pid, let key) = item.subject {
+            guard let f = model.field(key), let l = model.candidateLab(patientId: pid, field: f) else { return nil }
+            docId = l.sourceDocumentId; page = l.sourcePage; box = l.sourceBox
+        } else if let e = model.reviewEvidence(item) {
+            docId = e.documentId ?? item.documentId; page = e.page; box = e.box
+        } else {
+            docId = item.documentId
+        }
+        guard let d = model.document(docId), let url = DocumentPipeline.fileURL(d), FileManager.default.fileExists(atPath: url.path) else { return nil }
+        return SourceTarget(documentId: d.id, url: url, page: page ?? 1, box: box, located: box != nil)
+    }
+
+    @ViewBuilder private func originalCard(_ item: WorkItem) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Image(systemName: "doc.text").foregroundStyle(Theme.textSecondary)
-                Text(e.documentName + (e.page.map { " · " + LF("fix.page", $0) } ?? ""))
-                    .font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary).lineLimit(1).truncationMode(.middle)
+                Image(systemName: "doc.richtext").foregroundStyle(Theme.textSecondary)
+                Text(L("review.original.title")).font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                if let t = looked ?? storedTarget(item), let d = model.document(t.documentId) {
+                    Text(d.fileName + " · " + LF("fix.page", t.page)).font(Theme.caption).foregroundStyle(Theme.textTertiary)
+                        .lineLimit(1).truncationMode(.middle)
+                }
                 Spacer(minLength: 0)
             }
-            VStack(alignment: .leading, spacing: 3) {
-                ForEach(Array(e.snippet.lines.enumerated()), id: \.offset) { i, line in
-                    Text(line).font(.system(.footnote, design: .monospaced)).foregroundStyle(Theme.paperText)
-                        .lineLimit(2)
-                        .padding(.horizontal, 4).padding(.vertical, 1)
-                        .background(i == e.snippet.highlight ? Theme.mark : Color.clear, in: RoundedRectangle(cornerRadius: 4))
-                        .accessibilityIdentifier(i == e.snippet.highlight ? "fix.evidence.highlight" : "fix.evidence.line")
+            if let t = looked ?? storedTarget(item) {
+                if !t.located && looking {
+                    ProgressView(L("review.original.loading")).frame(maxWidth: .infinity, minHeight: 120)
+                } else {
+                    SourceCropView(target: t, onShown: { sawOriginal = true }, onFullPage: { fullPage = t })
                 }
+            } else {
+                Label(L("review.original.noFile"), systemImage: "doc.questionmark").font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                    .accessibilityIdentifier("fix.original.none")
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(12)
-            .background(Theme.paper, in: RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous).strokeBorder(Theme.hairline, lineWidth: Theme.hairlineWidth))
         }
         .card(padding: 14)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("fix.evidence")
+        .accessibilityIdentifier("fix.original")
+        .task(id: item.id) { await lookUp(item) }
+    }
+
+    /// A value with no stored place is looked up once (text layer words / OCR of the page that holds it).
+    private func lookUp(_ item: WorkItem) async {
+        looked = nil
+        guard let t = storedTarget(item), !t.located, let e = model.reviewEvidence(item), let d = model.document(t.documentId),
+              let q = SourceLookup.query(for: item, evidence: e, model: model) else { return }
+        looking = true
+        let loc = await SourceLookup.locate(q, document: d)
+        looking = false
+        guard session.current?.id == item.id else { return }
+        if let loc { looked = SourceTarget(documentId: t.documentId, url: t.url, page: loc.page, box: loc.box, located: true) }
+        else { looked = SourceTarget(documentId: t.documentId, url: t.url, page: e.page ?? 1, box: nil, located: false) }
+    }
+
+    /// The extracted value, its unit and source; the fact it came from; both values when the page differs.
+    @ViewBuilder private func valueCard(_ item: WorkItem) -> some View {
+        if let e = model.reviewEvidence(item), !e.value.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(L("review.extractedValue")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                    Spacer(minLength: 4)
+                    SourceTagPill(tag: e.tag, confidence: e.confidence)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(shownValue(e, item)).font(.system(.title2, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.textPrimary)
+                        .accessibilityIdentifier("fix.value")
+                    if !e.unit.isEmpty { Text(e.unit).font(Theme.body).foregroundStyle(Theme.textSecondary) }
+                }
+                if let f = e.fromFact {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Label(LF("review.fromFact", f.name, f.value + (f.unit.isEmpty ? "" : " " + f.unit)), systemImage: "testtube.2")
+                            .font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.accent)
+                        if item.linked != nil {
+                            Text(L("review.fromFact.note")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("fix.fromFact")
+                }
+                if e.consistency.state == .sameAfterConversion {
+                    Label(L("review.mismatch.conversion"), systemImage: "arrow.left.arrow.right").font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                }
+                if e.consistency.state == .differs { mismatchBlock(e, item) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .background(e.consistency.state == .differs ? Theme.cautionSoft : Theme.surface,
+                        in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+                .strokeBorder(e.consistency.state == .differs ? Theme.caution : Theme.hairline, lineWidth: e.consistency.state == .differs ? 1.5 : Theme.hairlineWidth))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(e.consistency.state == .differs ? "fix.valueCard.mismatch" : "fix.valueCard")
+        }
+    }
+
+    private func shownValue(_ e: ReviewEvidence, _ item: WorkItem) -> String {
+        if case .value(let id) = item.subject, let v = model.value(id), let f = model.field(v.fieldKey), let raw = v.value {
+            let s = model.shownValue(raw, field: f)
+            return f.unit.isEmpty ? s : String(s.dropLast(f.unit.count + 1))
+        }
+        return e.value
+    }
+
+    /// Page and value differ: both shown; the value is taken only after a choice (and the original was seen).
+    private func mismatchBlock(_ e: ReviewEvidence, _ item: WorkItem) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(L("review.mismatch.title"), systemImage: "exclamationmark.triangle.fill").font(Theme.caption.weight(.bold)).foregroundStyle(Theme.caution)
+            HStack(spacing: 8) {
+                choice(LF("review.mismatch.printed", e.consistency.printed + (e.consistency.printedUnit.isEmpty ? "" : " " + e.consistency.printedUnit)),
+                       value: ResultValueParser.parse(e.consistency.printed).value.map(Num.text) ?? e.consistency.printed,
+                       label: L("review.mismatch.usePrinted"), id: "printed")
+                choice(LF("review.mismatch.extracted", e.value + (e.unit.isEmpty ? "" : " " + e.unit)), value: e.value,
+                       label: L("review.mismatch.useExtracted"), id: "extracted")
+            }
+            if mismatchChoice == nil {
+                Text(L("review.mismatch.blocked")).font(Theme.caption).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("fix.mismatch")
+    }
+
+    private func choice(_ title: String, value: String, label: String, id: String) -> some View {
+        let on = mismatchChoice == id
+        return Button {
+            mismatchChoice = id
+            if case .value = session.current?.subject { text = value; missing = nil }
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(.subheadline, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.textPrimary)
+                Text(label).font(Theme.caption).foregroundStyle(on ? Theme.accent : Theme.textSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+            .background(on ? Theme.accentSoft : Theme.surface, in: RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous).strokeBorder(on ? Theme.accent : Theme.hairline, lineWidth: on ? 2 : 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("fix.mismatch.\(id)")
+    }
+
+    /// The text excerpt read from the page (text layer / OCR), folded: it is the record's own text, not a model output.
+    @ViewBuilder private func recognizedCard(_ item: WorkItem) -> some View {
+        if let e = model.evidence(for: item) {
+            DisclosureGroup(isExpanded: $recognizedOpen) {
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(Array(e.snippet.lines.enumerated()), id: \.offset) { i, line in
+                        Text(line).font(.system(.footnote, design: .monospaced)).foregroundStyle(Theme.paperText)
+                            .lineLimit(2)
+                            .padding(.horizontal, 4).padding(.vertical, 1)
+                            .background(i == e.snippet.highlight ? Theme.mark : Color.clear, in: RoundedRectangle(cornerRadius: 4))
+                            .accessibilityIdentifier(i == e.snippet.highlight ? "fix.evidence.highlight" : "fix.evidence.line")
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10)
+                .background(Theme.paper, in: RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous))
+            } label: {
+                Text(L("review.recognized")).font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .tint(Theme.textSecondary)
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("fix.evidence")
+        }
     }
 
     // MARK: content by kind
@@ -202,7 +393,7 @@ struct FixCardView: View {
         VStack(alignment: .leading, spacing: 10) {
             // b15 fix: the suggestion comes first (right under the original text it was read from), so it is on the
             // first screen and never hidden behind the buttons at the bottom (iPad sheet, small iPhones).
-            if let s = model.suggestion(for: item) { suggestionCard(s, f) }
+            if case .gap = item.subject, let s = model.suggestion(for: item) { suggestionCard(s, f) }
             if let table = f.codingTable, !table.codes.isEmpty {
                 FlowLayout(spacing: 8) {
                     ForEach(table.codes, id: \.code) { c in
@@ -287,7 +478,11 @@ struct FixCardView: View {
         .accessibilityIdentifier("fix.suggestion")
     }
 
-    private func factContent(_ item: WorkItem) -> some View {
+    @ViewBuilder private func factContent(_ item: WorkItem) -> some View {
+        if model.reviewEvidence(item) == nil { factFallback(item) }
+    }
+
+    private func factFallback(_ item: WorkItem) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(L("fix.extracted")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
             Text(factValue(item)).font(.system(.title2, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.textPrimary)
@@ -369,13 +564,15 @@ struct FixCardView: View {
                     .buttonStyle(.secondary).accessibilityIdentifier("fix.reject")
                 Button { decideFact(item, accept: true) } label: { Text(L("fix.acceptNext")).frame(maxWidth: .infinity) }
                     .buttonStyle(.primary).accessibilityIdentifier("fix.accept")
+                    // b19: page and value differ → no one-tap 采用 (choose after looking at the original).
+                    .disabled(isMismatch(item) && mismatchChoice != "extracted")
             }
             .editAction()
         default:
             if let k = item.fieldKey, let f = model.field(k), item.patientId != nil {
-                Button { saveValue(f, item) } label: { Text(L("fix.saveNext")).frame(maxWidth: .infinity) }
+                Button { saveValue(f, item) } label: { Text(L(isPendingAsIs(item, f) ? "fix.acceptNext" : "fix.saveNext")).frame(maxWidth: .infinity) }
                     .buttonStyle(.primary)
-                    .disabled(!canSave(f))
+                    .disabled(!canSave(f) || (isMismatch(item) && mismatchChoice == nil))
                     .editAction()
                     .accessibilityIdentifier("fix.save")
             } else {
@@ -402,6 +599,7 @@ struct FixCardView: View {
 
     private func loadState() {
         invalid = false
+        sawOriginal = false; mismatchChoice = nil; recognizedOpen = false; looked = nil
         guard let item = session.current else { return }
         text = ""; code = ""; missing = nil
         if let pid = item.patientId, let k = item.fieldKey, let v = model.currentValue(patientId: pid, fieldKey: k) {
@@ -438,36 +636,59 @@ struct FixCardView: View {
             if let m { missing = m } else { value = v }
         }
         let savedIndex = session.index
-        let ok = model.saveFix(patientId: pid, field: f, value: value, missing: missing) { [savedIndex] in
+        let undo: @MainActor () -> Void = { [savedIndex] in
             // 撤销: back to the card that was saved, showing the value as it was.
             session.index = savedIndex
             loadState()
         }
-        if ok { inputFocused = false; advance(from: item) }
+        // b19: the waiting value taken over as it is → confirmed with its provenance (and the folded lab row).
+        if isPendingAsIs(item, f), missing == nil, value == model.currentValue(patientId: pid, fieldKey: f.key)?.value {
+            if model.confirm(item, sawOriginal: sawOriginal, onUndo: undo) { inputFocused = false; advance(from: item) }
+            return
+        }
+        let ok = model.saveFix(patientId: pid, field: f, value: value, missing: missing, onUndo: undo)
+        if ok {
+            model.traceSave(patientId: pid, fieldKey: f.key, sawOriginal: sawOriginal)
+            inputFocused = false; advance(from: item)
+        }
     }
+
+    /// The card's value waits for review and the input still shows it unchanged.
+    private func isPendingAsIs(_ item: WorkItem, _ f: FieldDefinition) -> Bool {
+        guard case .value(let id) = item.subject, let v = model.value(id), v.reviewStatus == .pending, missing == nil else { return false }
+        let current = f.codingTable?.codes.isEmpty == false ? code : text.trimmingCharacters(in: .whitespaces)
+        return current == (v.value ?? "")
+    }
+
+    private func isMismatch(_ item: WorkItem) -> Bool { model.reviewEvidence(item)?.consistency.state == .differs }
 
     private func decideFact(_ item: WorkItem, accept: Bool) {
         let pid = model.project?.id ?? ""
         let savedIndex = session.index
         let undo: @MainActor () -> Void = { session.index = savedIndex; loadState() }
         var ok = false
-        switch item.subject {
-        case .lab(let id):
-            guard let l = model.lab(id) else { return }
-            ok = model.decide([.lab(l)], message: L(accept ? "undo.accepted" : "undo.rejected"), seconds: AppModel.fixUndoSeconds, onUndo: undo) {
-                try $0.review(labId: l.id, decision: accept ? .accept : .reject, actor: model.reviewer, projectId: pid)
+        if accept {
+            // b19: confirmed with a trace row (original shown or not), together with the fact folded into it.
+            ok = model.confirm(item, sawOriginal: sawOriginal, onUndo: undo)
+        } else {
+            switch item.subject {
+            case .lab(let id):
+                guard let l = model.lab(id) else { return }
+                ok = model.decide([.lab(l)], message: L("undo.rejected"), seconds: AppModel.fixUndoSeconds, onUndo: undo) {
+                    try $0.review(labId: l.id, decision: .reject, actor: model.reviewer, projectId: pid)
+                }
+            case .event(let id):
+                guard let e = model.event(id) else { return }
+                ok = model.decide([.event(e)], message: L("undo.rejected"), seconds: AppModel.fixUndoSeconds, onUndo: undo) {
+                    try $0.reviewEvent(id: e.id, accept: false, actor: model.reviewer, projectId: pid)
+                }
+            case .observation(let id):
+                guard let o = model.observation(id) else { return }
+                ok = model.decide([.observation(o)], message: L("undo.rejected"), seconds: AppModel.fixUndoSeconds, onUndo: undo) {
+                    try $0.reviewObservation(id: o.id, accept: false, actor: model.reviewer)
+                }
+            default: return
             }
-        case .event(let id):
-            guard let e = model.event(id) else { return }
-            ok = model.decide([.event(e)], message: L(accept ? "undo.accepted" : "undo.rejected"), seconds: AppModel.fixUndoSeconds, onUndo: undo) {
-                try $0.reviewEvent(id: e.id, accept: accept, actor: model.reviewer, projectId: pid)
-            }
-        case .observation(let id):
-            guard let o = model.observation(id) else { return }
-            ok = model.decide([.observation(o)], message: L(accept ? "undo.accepted" : "undo.rejected"), seconds: AppModel.fixUndoSeconds, onUndo: undo) {
-                try $0.reviewObservation(id: o.id, accept: accept, actor: model.reviewer)
-            }
-        default: return
         }
         if ok {
             if let p = item.patientId { model.recordLastWork(patientId: p, fieldKey: item.fieldKey) }

@@ -332,19 +332,24 @@ public struct FieldValue: Codable, Sendable, Hashable, Identifiable {
     /// Derivation rule (stable key + version) that produced the value; nil for imported / manual / extracted values.
     public var derivedByRuleKey: String?
     public var derivedByRuleVersion: Int?
+    /// b19: where the value is printed in its source document (page, box normalised to the page), found after extraction
+    /// by SourceLocator for a model or rule value without a fact, or copied from the source fact. nil = not located.
+    public var sourcePage: Int?
+    public var sourceBox: SourceBox?
 
     public init(id: String = NewID.make(), projectId: String, patientId: String, fieldKey: String, instance: Int = 0,
                 arrayIndex: Int = 0, value: String? = nil, missing: MissingCode? = nil, origin: CollectionMethod = .manual,
                 sourceFactId: String? = nil, sourceDocumentId: String? = nil, confidence: Double = 1,
                 reviewStatus: ReviewStatus = .accepted, updatedAt: Date = Date(), updatedBy: String = "",
                 factTime: Date? = nil, timeBasis: TimeBasis? = nil, timePrecision: TimePrecision? = nil,
-                derivedByRuleKey: String? = nil, derivedByRuleVersion: Int? = nil) {
+                derivedByRuleKey: String? = nil, derivedByRuleVersion: Int? = nil, sourcePage: Int? = nil, sourceBox: SourceBox? = nil) {
         self.id = id; self.projectId = projectId; self.patientId = patientId; self.fieldKey = fieldKey; self.instance = instance
         self.arrayIndex = arrayIndex; self.value = value; self.missing = missing; self.origin = origin
         self.sourceFactId = sourceFactId; self.sourceDocumentId = sourceDocumentId; self.confidence = confidence
         self.reviewStatus = reviewStatus; self.updatedAt = updatedAt; self.updatedBy = updatedBy
         self.factTime = factTime; self.timeBasis = timeBasis; self.timePrecision = timePrecision
         self.derivedByRuleKey = derivedByRuleKey; self.derivedByRuleVersion = derivedByRuleVersion
+        self.sourcePage = sourcePage; self.sourceBox = sourceBox
     }
 
     /// Has a real value (not empty, not a missing code).

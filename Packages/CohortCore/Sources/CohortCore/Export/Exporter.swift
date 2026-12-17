@@ -104,12 +104,14 @@ public struct ExportInput: Sendable {
     public var rules: [DerivationRule]
     /// b13 (P0-5): QC issues open at export time (the app's QC run), written into README and export_summary.json.
     public var openQCIssues: Int?
+    /// b19 (优化建议 v2 #7): who confirmed how much from the review card, and how much of it with the original page shown.
+    public var reviewTrace: ReviewTrace?
     public init(project: Project, fields: [FieldDefinition], patients: [Patient], values: [FieldValue],
                 version: DatasetVersion?, generatedAt: Date = Date(), appVersion: String = "",
-                context: DerivationContext? = nil, rules: [DerivationRule] = [], openQCIssues: Int? = nil) {
+                context: DerivationContext? = nil, rules: [DerivationRule] = [], openQCIssues: Int? = nil, reviewTrace: ReviewTrace? = nil) {
         self.project = project; self.fields = fields; self.patients = patients; self.values = values
         self.version = version; self.generatedAt = generatedAt; self.appVersion = appVersion
-        self.context = context; self.rules = rules; self.openQCIssues = openQCIssues
+        self.context = context; self.rules = rules; self.openQCIssues = openQCIssues; self.reviewTrace = reviewTrace
     }
 }
 
@@ -388,6 +390,8 @@ public enum Exporter {
         - Recipe: \(recipe.name) · \(shape) · \(recipe.fields.count) fields · \(input.patients.count) patients
         - Ethics approval (as entered by the project owner): \(input.project.ethicsApprovalRef.isEmpty ? "not entered" : input.project.ethicsApprovalRef)
         \(review?.readmeLines ?? "")
+        \(input.reviewTrace?.readmeLine ?? "")
+        - Identity: no names, ID numbers, medical record or admission numbers are in this export (study codes only).
 
         ## Files
 

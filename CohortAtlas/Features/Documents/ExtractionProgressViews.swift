@@ -70,14 +70,15 @@ enum ExtractionText {
     static func secs(_ v: Double?) -> String { v.map { String(format: "%.1f s", $0) } ?? "—" }
 }
 
-/// The bar: overall progress + current step + remaining time; tap → detail.
+/// b19 (优化建议 v2 #6): the progress is a row at the top of 收集 (and a badge on the 收集 tab), never a floating bar
+/// over the content. Overall progress + current step + remaining time; tap → detail; when done, 去核对 opens 待处理.
 struct ExtractionStatusBar: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let q = model.extraction
-        if !q.jobs.isEmpty && (q.isActive || !q.barDismissed) {
-            HStack(spacing: 10) {
+        if !q.jobs.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
                 Button { q.showDetail = true } label: {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 8) {
@@ -89,6 +90,8 @@ struct ExtractionStatusBar: View {
                             if q.isActive {
                                 Text(ExtractionText.eta(q)).font(Theme.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
                                     .accessibilityIdentifier("extract.bar.eta")
+                            } else {
+                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(Theme.textTertiary)
                             }
                         }
                         if let c = q.current, q.isActive {
@@ -102,21 +105,35 @@ struct ExtractionStatusBar: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("extract.bar")
-                if !q.isActive {
-                    Button { withAnimation { q.barDismissed = true } } label: {
-                        Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSecondary)
-                            .frame(width: 28, height: 28)
+                if !q.isActive && model.workQueue.review.count > 0 {
+                    Button { model.openInbox(filter: nil) } label: {
+                        Label(L("extract.row.review"), systemImage: "tray").font(Theme.body.weight(.semibold))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(L("extract.bar.close"))
-                    .accessibilityIdentifier("extract.bar.close")
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityIdentifier("extract.row.review")
                 }
             }
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            .frame(maxWidth: 560)
-            .barSurface()
-            .padding(.horizontal, 16)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("extract.row")
+        }
+    }
+}
+
+/// b19: 收集 tab badge while records are being read ("2/5").
+struct ExtractionTabBadge: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        let q = model.extraction
+        if q.isActive && !q.jobs.isEmpty {
+            Text("\(q.finishedCount)/\(q.jobs.count)")
+                .font(.system(size: 10, weight: .bold)).monospacedDigit()
+                .foregroundStyle(.white)
+                .padding(.horizontal, 5).frame(minWidth: 19, minHeight: 17)
+                .background(Theme.accentFill, in: Capsule())
+                .fixedSize()
+                .accessibilityIdentifier("tab.collect.badge")
         }
     }
 }

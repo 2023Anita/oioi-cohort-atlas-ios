@@ -81,6 +81,12 @@ struct AppTabBar: View {
                                         .alignmentGuide(.top) { d in d.height * 0.6 }
                                         .accessibilityIdentifier("tab.inbox.badge")
                                 }
+                                // b19 (v2 #6): reading progress on 收集 instead of a floating bar.
+                                if t == .collect {
+                                    ExtractionTabBadge()
+                                        .alignmentGuide(.leading) { _ in -15 }
+                                        .alignmentGuide(.top) { d in d.height * 0.6 }
+                                }
                             }
                         Text(t.title).font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
                     }

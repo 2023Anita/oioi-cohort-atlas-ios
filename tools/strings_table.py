@@ -1791,3 +1791,10 @@ from strings_b18 import B18 as _B18
 for _k, _v in _B18.items():
     T[_k] = tuple(_v[:4])
     B16_HANT[_k] = _v[4]
+
+# b19 (核对统一 / 核对卡看原图 / 患者身份与隐私模式 / 按住院分组 / 抽取进度 / 模板设计看门狗 / 批量确认): five-language rows,
+# zh-Hant via the same table (replaces designer.generating.detail).
+from strings_b19 import B19 as _B19
+for _k, _v in _B19.items():
+    T[_k] = tuple(_v[:4])
+    B16_HANT[_k] = _v[4]

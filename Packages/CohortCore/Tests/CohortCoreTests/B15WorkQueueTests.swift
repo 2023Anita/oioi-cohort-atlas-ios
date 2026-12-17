@@ -33,8 +33,10 @@ final class B15WorkQueueTests: XCTestCase {
         let f = fixture()
         let stats = MissingAnalysis.analyze(fields: f.fields, patients: f.patients, values: f.values)
         let qc = QCEngine.run(fields: f.fields, values: f.values, labs: f.labs, config: QCConfig(), patients: f.patients) + extraQC
+        // b19: the ALT row's item is used by no variable, so the b19 queue keeps it under 其他化验; these b15 checks run on
+        // the b15 queue (`legacy`), B19Tests cover the b19 folding.
         let q = WorkQueue.build(fields: f.fields, patients: f.patients, values: f.values, labs: f.labs, events: [], observations: [],
-                                qc: qc, missing: stats, conflicts: conflicts)
+                                qc: qc, missing: stats, conflicts: conflicts, legacy: true)
         return (q, f.patients, qc)
     }
 

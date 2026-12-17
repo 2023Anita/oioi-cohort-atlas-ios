@@ -115,7 +115,8 @@ extension DocumentPipeline {
             PageText(page: p.page, lines: p.lines.map { l in
                 let (t, n) = Deidentifier.scrub(l.text, known: ordered)
                 redactions += n
-                return TextLine(text: t, page: l.page, box: l.box, confidence: l.confidence)
+                let frs = l.fragments?.map { f in TextFragment(text: Deidentifier.scrub(f.text, known: ordered).0, box: f.box, confidence: f.confidence) }
+                return TextLine(text: t, page: l.page, box: l.box, confidence: l.confidence, fragments: frs)
             }, source: p.source)
         }
         return PreparedPDF(pdfData: pdfData, pages: pages, rawPages: raw, redactions: redactions)
@@ -141,7 +142,7 @@ extension DocumentPipeline {
         }
         let pages = r.enumerated().map { i, n -> PageText in
             let pt = p.pages[n - 1]
-            return PageText(page: i + 1, lines: pt.lines.map { TextLine(text: $0.text, page: i + 1, box: $0.box, confidence: $0.confidence) },
+            return PageText(page: i + 1, lines: pt.lines.map { TextLine(text: $0.text, page: i + 1, box: $0.box, confidence: $0.confidence, fragments: $0.fragments) },
                             source: pt.source)
         }
         let raw = Array(p.rawPages[(r.lowerBound - 1)...(r.upperBound - 1)])

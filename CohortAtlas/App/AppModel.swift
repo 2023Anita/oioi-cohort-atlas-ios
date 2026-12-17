@@ -68,6 +68,10 @@ final class AppModel {
     /// b15 fix: the 修正卡 sheet is on screen (the open request above is kept until it has stayed up).
     var inboxCardShown = false
     var inboxBucket: WorkBucket?
+    /// b19: 待处理 narrowed to one patient / record (opened from the read-only patient page or record page).
+    var inboxFilter: WorkFilter?
+    /// b19: bumped when privacy mode changes (names / admission numbers masked).
+    var privacyRevision = 0
     /// b15: bumped when the 继续上次 place changes.
     var lastWorkRevision = 0
     /// b7: what this device may do in the selected project (viewer / removed member = read-only).
@@ -312,8 +316,10 @@ final class AppModel {
     }
 
     func select(_ projectId: String?) {
+        if projectId != selectedProjectId { inboxFilter = nil }
         selectedProjectId = projectId
         reload()
+        autoEnableIdentityIfOwner()   // b19 (proposal C)
     }
 
     func reload() {
@@ -338,7 +344,8 @@ final class AppModel {
             // b15: one queue, recomputed with every reload (a save, an import, a sync), so 今天 / 待处理 / the badge agree.
             let conflicts = (try? repo.workConflicts(projectId: id)) ?? []
             workQueue = WorkQueue.build(fields: s.fields, patients: s.patients, values: s.values, labs: s.labs, events: s.events,
-                                        observations: s.observations, qc: qcIssues, missing: missingStats, conflicts: conflicts)
+                                        observations: s.observations, qc: qcIssues, missing: missingStats, conflicts: conflicts,
+                                        rules: s.rules)
             activity = (try? repo.projectActivity(projectId: id)) ?? []
         } catch {
             snapshot = nil

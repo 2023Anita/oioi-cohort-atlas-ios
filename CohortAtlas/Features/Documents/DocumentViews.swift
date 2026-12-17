@@ -30,6 +30,8 @@ struct DocumentListView: View {
         let docs = (model.snapshot?.documents ?? []).filter { !model.isPendingDelete($0.id) }
         List(selection: Binding<String?>(get: { if case .document(let id) = detail { id } else { nil } }, set: { detail = $0.map(DetailSelection.document) })) {
             if model.readOnly { ReadOnlyBanner() }
+            // b19 (v2 #6): reading progress as the first row of 收集 (no floating bar over the content).
+            if !model.extraction.jobs.isEmpty { Section { ExtractionStatusBar() } }
             // b10: files waiting for a patient (待归档), assigned in one go.
             let inbox = docs.filter { $0.patientId == nil }.count
             if inbox > 0 {

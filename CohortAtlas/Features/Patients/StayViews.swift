@@ -132,10 +132,40 @@ struct PatientStaySections: View {
                     }
                 }
             }
+            // b19 (v2 #4): the records filed under this admission and what is still missing.
+            admissionRecordsRow(node)
         } header: {
-            Text(LF("stays.encounter", node.interval.sequence,
-                    node.encounter.department.isEmpty ? (node.stays.first?.transfer.department ?? "—") : node.encounter.department))
+            HStack(spacing: 6) {
+                Text(LF("stays.encounter", node.interval.sequence,
+                        node.encounter.department.isEmpty ? (node.stays.first?.transfer.department ?? "—") : node.encounter.department))
+                // b19: 住院号 of this admission on the identity-admin device (masked in privacy mode).
+                if let n = model.admissionNumber(patientId: patient.id, encounterId: node.encounter.id) {
+                    Text("· " + LF("admission.number", n)).monospacedDigit().accessibilityIdentifier("admission.number")
+                }
+            }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("admission.\(node.interval.sequence)")
+    }
+
+    /// "资料 3 份 · 缺：出院小结" (or 都有) for one admission.
+    private func admissionRecordsRow(_ node: EncounterNode) -> some View {
+        let docs = (model.snapshot?.documents ?? []).filter { $0.patientId == patient.id && $0.encounterId == node.encounter.id }
+        let kinds = Set(docs.map(\.kind))
+        var need: [String] = []
+        if !kinds.contains(.admissionNote) && !kinds.contains(.inpatientRecord) { need.append(L("admission.need.admission")) }
+        if !kinds.contains(.labReport) && !kinds.contains(.inpatientRecord) { need.append(L("admission.need.lab")) }
+        if !kinds.contains(.dischargeSummary) && !kinds.contains(.inpatientRecord) { need.append(L("admission.need.discharge")) }
+        return HStack(spacing: 8) {
+            Image(systemName: need.isEmpty ? "checkmark.circle" : "doc.badge.ellipsis")
+                .foregroundStyle(need.isEmpty ? Theme.success : Theme.caution)
+            Text(LF("admission.docs", docs.count)).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+            Text(need.isEmpty ? L("admission.complete") : LF("admission.missing", need.joined(separator: "、")))
+                .font(Theme.caption).foregroundStyle(need.isEmpty ? Theme.textSecondary : Theme.caution)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("admission.records")
     }
 
     private func stayLabel(_ s: StayNode) -> some View {

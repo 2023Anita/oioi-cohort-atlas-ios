@@ -600,6 +600,7 @@ public struct ScriptedTemplateModel: Sendable {
     public init() {}
 
     public func respond(system: String, user: String) -> String {
+        if user.contains(TemplateDesignPrompt.baseMarker) { return designChanges(user) }
         if system.contains("\"changes\"") { return revision(user) }
         return design(user)
     }

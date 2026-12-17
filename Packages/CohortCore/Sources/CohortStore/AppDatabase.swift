@@ -338,11 +338,18 @@ public final class AppDatabase: Sendable {
         m.registerMigration("v11_b17") { db in
             try db.alter(table: "extractionRun") { t in t.add(column: "stages", .jsonText) }
         }
+        // v12 · b19: where a research value is printed in its source document (原图定位 for model values).
+        m.registerMigration("v12_b19") { db in
+            try db.alter(table: "fieldValue") { t in
+                t.add(column: "sourcePage", .integer)
+                t.add(column: "sourceBox", .jsonText)
+            }
+        }
         return m
     }
 
     /// Name of the newest migration (recorded in frozen releases).
-    public static let schemaVersion = "v11_b17"
+    public static let schemaVersion = "v12_b19"
 
     static func migrateV6(_ db: Database) throws {
         try db.alter(table: "fieldDefinition") { t in

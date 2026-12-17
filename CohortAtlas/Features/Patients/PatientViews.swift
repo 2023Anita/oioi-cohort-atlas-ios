@@ -19,13 +19,23 @@ struct PatientListView: View {
         let completeness = Dictionary(uniqueKeysWithValues: MissingAnalysis.patientCompleteness(
             fields: s?.fields.filter { $0.requirement != .optional } ?? [], patients: s?.patients ?? [], values: s?.values ?? [])
             .map { ($0.patientId, $0.completeness) })
-        let patients = (s?.patients ?? []).filter { query.isEmpty || $0.studyCode.localizedCaseInsensitiveContains(query) || $0.sourceRecordId == query }
+        // b19 (C): on the identity-admin device the list also finds a patient by name / 住院号.
+        let byIdentity = model.identitySearch(query)
+        let patients = (s?.patients ?? []).filter { query.isEmpty || $0.studyCode.localizedCaseInsensitiveContains(query) || $0.sourceRecordId == query
+            || byIdentity.contains($0.id) }
+        let names = model.identityDisplays
         List(selection: Binding<String?>(get: { if case .patient(let id) = detail { id } else { nil } }, set: { detail = $0.map(DetailSelection.patient) })) {
             if model.readOnly { ReadOnlyBanner() }
             ForEach(patients) { p in
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
-                        MonoText(text: p.studyCode, weight: .medium)
+                        HStack(spacing: 6) {
+                            MonoText(text: p.studyCode, weight: .medium)
+                            if let d = names[p.id], let who = model.identityLine(p.id, display: d) {
+                                Text(who).font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                                    .accessibilityIdentifier("patients.identity")
+                            }
+                        }
                         Text(patientSubtitle(p)).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                     }
                     Spacer()
@@ -43,7 +53,7 @@ struct PatientListView: View {
         }
         .listStyle(.insetGrouped)
         .recordDrop(model: model)
-        .searchable(text: $query, prompt: L("patients.search"))
+        .searchable(text: $query, prompt: model.isIdentityAdmin ? L("patients.search.identity") : L("patients.search"))
         .navigationTitle(L("section.patients"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -86,6 +96,8 @@ struct PatientDetailView: View {
     @Environment(AppModel.self) private var model
     let patientId: String
     @State private var editingField: FieldDefinition?
+    /// b19 (A): a value is changed on the same 核对卡 as in 待处理.
+    @State private var card: FixCardRequest?
     /// b15: one pulse of the focused row's highlight after the scroll.
     @State private var pulse = false
 
@@ -96,8 +108,14 @@ struct PatientDetailView: View {
             let focus: PatientFocus? = model.patientFocus?.patientId == p.id ? model.patientFocus : nil
             ScrollViewReader { proxy in
             List {
+                // b19 (A): the page is read-only — "N 项待核对 →" opens 待处理 narrowed to this patient.
+                Section {
+                    PendingReviewBanner(filter: .patient(p.id))
+                }
                 Section {
                     ReadOnlyBanner()
+                    // b19 (C): who it is, on the identity-admin device (full by default, privacy mode masks it).
+                    PatientIdentityHeader(patient: p)
                     KeyValueRow(key: L("patients.studyCode"), value: p.studyCode, mono: true)
                     KeyValueRow(key: L("patients.sex"), value: L("sex.\(p.sex.rawValue)"))
                     if let y = p.birthYear { KeyValueRow(key: L("patients.birthYearLabel"), value: String(y), mono: true) }
@@ -116,7 +134,7 @@ struct PatientDetailView: View {
                     Section(group.isEmpty ? L("fields.ungrouped") : group) {
                         ForEach(fields) { f in
                             let focused = focus?.fieldKey == f.key
-                            Button { editingField = f } label: { valueRow(f, values.filter { $0.fieldKey == f.key }) }
+                            Button { openCard(p, f) } label: { valueRow(f, values.filter { $0.fieldKey == f.key }) }
                                 .buttonStyle(.plain)
                                 .editAction()
                                 .id(PatientFocus.anchor(fieldKey: f.key))
@@ -151,6 +169,14 @@ struct PatientDetailView: View {
                 }
             }
             .recordDrop(model: model, patientId: p.id)
+            .sheet(item: $card) { r in
+                FixCardView(request: r)
+                    .appLanguage()
+                    .presentationDetents([.large])
+                    .presentationSizing(.page)
+                    .presentationDragIndicator(.visible)
+                    .glassSheetBackground()
+            }
             .sheet(item: $editingField) { f in
                 ValueEditor(patient: p, field: f, current: values.first { $0.fieldKey == f.key && $0.instance == 0 && $0.arrayIndex == 0 })
                     .appLanguage()
@@ -163,6 +189,12 @@ struct PatientDetailView: View {
         } else {
             EmptyStateView(symbol: "person", title: L("detail.empty.title"), message: "")
         }
+    }
+
+    /// b19 (A): 修改 on the patient page opens the same 核对卡 as 待处理 (the queue's item, or one on the stored value).
+    private func openCard(_ p: Patient, _ f: FieldDefinition) {
+        let item = model.cardItem(patientId: p.id, fieldKey: f.key)
+        card = FixCardRequest(items: [item], start: item.id, context: p.studyCode, bucket: nil)
     }
 
     /// Scroll the focused variable into the middle, then pulse its highlight once.

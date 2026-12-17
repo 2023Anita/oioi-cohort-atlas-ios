@@ -139,7 +139,9 @@ enum DocumentPipeline {
             PageText(page: p.page, lines: p.lines.map { l in
                 let (t, n) = Deidentifier.scrub(l.text, known: known)
                 redactions += n
-                return TextLine(text: t, page: l.page, box: l.box, confidence: l.confidence)
+                // b19: the cells / words keep their boxes (原图定位), scrubbed like the line.
+                let frs = l.fragments?.map { f in TextFragment(text: Deidentifier.scrub(f.text, known: known).0, box: f.box, confidence: f.confidence) }
+                return TextLine(text: t, page: l.page, box: l.box, confidence: l.confidence, fragments: frs)
             }, source: p.source)
         }
         return (pages, redactions, raw)
@@ -150,13 +152,44 @@ enum DocumentPipeline {
         let bounds = page.bounds(for: .mediaBox)
         guard bounds.width > 0, bounds.height > 0,
               let selection = page.selection(for: bounds) else { return [] }
+        let pageString = (page.string ?? "") as NSString
         return selection.selectionsByLine().compactMap { sel in
             guard let text = sel.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
             let r = sel.bounds(for: page)
             let box = SourceBox(x: (r.minX - bounds.minX) / bounds.width, y: 1 - (r.maxY - bounds.minY) / bounds.height,
                                 width: r.width / bounds.width, height: r.height / bounds.height)
-            return TextLine(text: text, page: index, box: box, confidence: 1)
+            return TextLine(text: text, page: index, box: box, confidence: 1,
+                            fragments: wordRuns(sel, page: page, pageString: pageString, bounds: bounds))
         }
+    }
+
+    /// b19: the line's words (runs of non-space characters) with their own boxes, from the characters' bounds — so a
+    /// value's highlight sits on its own word and a grid column header can be read (SourceLocator).
+    static func wordRuns(_ sel: PDFSelection, page: PDFPage, pageString: NSString, bounds: CGRect) -> [TextFragment]? {
+        guard sel.numberOfTextRanges(on: page) > 0 else { return nil }
+        let range = sel.range(at: 0, on: page)
+        guard range.location != NSNotFound, range.length > 0, range.location + range.length <= pageString.length else { return nil }
+        var out: [TextFragment] = []
+        var text = ""
+        var rect = CGRect.null
+        func flush() {
+            let t = text.trimmingCharacters(in: .whitespaces)
+            if !t.isEmpty, !rect.isNull, rect.width > 0 {
+                out.append(TextFragment(text: t, box: SourceBox(x: (rect.minX - bounds.minX) / bounds.width,
+                                                                y: 1 - (rect.maxY - bounds.minY) / bounds.height,
+                                                                width: rect.width / bounds.width, height: rect.height / bounds.height)))
+            }
+            text = ""; rect = .null
+        }
+        for i in range.location..<(range.location + range.length) {
+            let ch = pageString.substring(with: NSRange(location: i, length: 1))
+            if ch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { flush(); continue }
+            text += ch
+            let b = page.characterBounds(at: i)
+            if b.width > 0 || b.height > 0 { rect = rect.union(b) }
+        }
+        flush()
+        return out.isEmpty ? nil : out
     }
 
     /// Render a page for OCR (long side ≈ 2400 px — enough for 8-pt report text).
@@ -229,6 +262,7 @@ enum ExtractionRunner {
                                       derivationTargets: Set(project.rules.map(\.targetFieldKey)), patientId: patientId,
                                       projectId: project.project.id, documentId: document.id)
         out.fieldValues += rf.values
+        SourceAttach.locate(&out, pages: pages, fields: fields, dictionary: dictionary)   // b19
         stages.ruleFieldSeconds = (clock.now - tRules).seconds
         stages.fieldsByRules = rf.covered.count
         stages.quickReadySeconds = (clock.now - t0).seconds
@@ -267,7 +301,11 @@ enum ExtractionRunner {
                 modelMetrics = metrics
                 stages.prefixReuse = prefix
                 stages.modelLoadSeconds = metrics.loadSeconds
-                if failure == nil { merged.engine = "\(out.engine)+\(model.versionTag)"; out = merged; modelStatus = ModelWatchdog.status(ends, skippedByUser: false) }
+                if failure == nil {
+                    merged.engine = "\(out.engine)+\(model.versionTag)"
+                    SourceAttach.locate(&merged, pages: pages, fields: fields, dictionary: dictionary)   // b19
+                    out = merged; modelStatus = ModelWatchdog.status(ends, skippedByUser: false)
+                }
                 else { modelStatus = "error: \(failure!.localizedDescription)" }
                 if let kind = metrics.errorKind { modelStatus = "error[\(kind.rawValue)]: " + (metrics.errorMessage ?? "") }
                 modelSeconds = (clock.now - tm).seconds

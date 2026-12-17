@@ -270,7 +270,11 @@ final class P2SyncStoreTests: XCTestCase {
             try project.insert(db); try patient.insert(db)
             try ProjectSettings(projectId: project.id).insert(db)
             try FieldDefinition(projectId: project.id, key: "age", fieldNumber: 1001, label: "年龄", type: .integer).insert(db)
-            try FieldValue(projectId: project.id, patientId: patient.id, fieldKey: "age", value: "61").insert(db)
+            // b19: the row as that schema had it (fieldValue gained sourcePage / sourceBox in v12_b19).
+            try db.execute(sql: """
+                INSERT INTO fieldValue (id, projectId, patientId, fieldKey, instance, arrayIndex, value, origin, confidence, reviewStatus, updatedAt, updatedBy)
+                VALUES (?, ?, ?, ?, 0, 0, ?, 'manual', 1, 'accepted', ?, '')
+                """, arguments: [NewID.make(), project.id, patient.id, "age", "61", Date()])
         }
         let repo = CohortRepository(try AppDatabase(queue))
         try queue.read { db in

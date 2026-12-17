@@ -23,15 +23,21 @@ struct InboxView: View {
     @State private var expanded: Set<String> = []
     /// b15 fix: the newest open request (an older retry loop stops when a newer one starts).
     @State private var openToken = 0
+    /// b19 (v2 #1): the batch sheet's items.
+    @State private var batch: BatchRequest?
+
+    struct BatchRequest: Identifiable { let id = UUID(); let items: [WorkItem] }
 
     var body: some View {
-        let q = model.workQueue
+        // b19: narrowed to one patient / record when opened from its page (InboxFilterBar shows it, 显示全部 clears it).
+        let q = model.shownQueue
         ScrollView {
             // b15 fix: the header's 共 N 条 repeated 全部 N — the segments carry the one number. They stay pinned on an
             // opaque canvas band while the list scrolls, so no see-through copy slides under the status bar.
             LazyVStack(alignment: .leading, spacing: 12, pinnedViews: [.sectionHeaders]) {
               Section {
                 ReadOnlyBanner()
+                InboxFilterBar()
                 if q.total == 0 {
                     EmptyStateView(symbol: "checkmark.seal", title: L("work.empty.title"), message: L("work.empty.message"))
                         .frame(maxWidth: .infinity)
@@ -43,6 +49,10 @@ struct InboxView: View {
                 if bucket == nil || bucket == .conflict, !q.conflicts.isEmpty { conflictSection(q) }
                 if bucket == nil || bucket == .missing, !q.missingGroups.isEmpty { missingSection(q) }
                 if bucket == nil || bucket == .review, !q.review.isEmpty { reviewSection(q) }
+                // b19 (A, v2 #5): lab items and observations no variable uses, and excluded observations (恢复).
+                if bucket == nil || bucket == .review {
+                    OtherFactsSection { item, list in open(item, in: list, bucket: .review, context: L("inbox.otherLabs")) }
+                }
               } header: {
                 segments(q)
                     .padding(.vertical, 8)
@@ -77,6 +87,9 @@ struct InboxView: View {
                 .presentationSizing(.page)
                 .presentationDragIndicator(.visible)
                 .glassSheetBackground()
+        }
+        .sheet(item: $batch) { r in
+            BatchConfirmSheet(items: r.items).appLanguage().presentationDetents([.large])
         }
         .onAppear { bucket = model.inboxBucket; openRequested() }
         .onChange(of: model.inboxOpenItem) { _, _ in openRequested() }
@@ -282,6 +295,8 @@ struct InboxView: View {
     private func reviewSection(_ q: WorkQueue) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             header(L("work.bucket.review"), q.review.count, dot: Theme.cautionDot)
+            // b19 (v2 #1): rule-read, located, agreeing items confirmed together after a look at their highlights.
+            BatchConfirmRow { batch = BatchRequest(items: model.batchItems) }
             VStack(spacing: 0) {
                 ForEach(Array(q.review.prefix(400).enumerated()), id: \.element.id) { i, item in
                     if i > 0 { Divider().overlay(Theme.hairline).padding(.leading, 16) }
@@ -295,8 +310,15 @@ struct InboxView: View {
     }
 
     private func reviewRow(_ item: WorkItem) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Circle().fill(color(item.severity)).frame(width: 8, height: 8).padding(.top, 6)
+        // b19 (v2 #2): the page and the value differ → the row is marked yellow (decided on the card, never in one tap).
+        let differs = model.reviewEvidence(item)?.consistency.state == .differs
+        return HStack(alignment: .top, spacing: 10) {
+            if differs {
+                Image(systemName: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(Theme.caution).padding(.top, 3)
+                    .accessibilityIdentifier("inbox.row.mismatch")
+            } else {
+                Circle().fill(color(item.severity)).frame(width: 8, height: 8).padding(.top, 6)
+            }
             VStack(alignment: .leading, spacing: 3) {
                 Text(model.workTitle(item)).font(Theme.body.weight(.semibold)).foregroundStyle(Theme.textPrimary).lineLimit(2)
                 Text(model.workReason(item)).font(Theme.caption).foregroundStyle(Theme.textSecondary).lineLimit(2)
@@ -308,6 +330,7 @@ struct InboxView: View {
             Image(systemName: "chevron.right").font(.caption).foregroundStyle(Theme.textTertiary).padding(.top, 3)
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(differs ? Theme.cautionSoft : Color.clear)
         .contentShape(Rectangle())
     }
 

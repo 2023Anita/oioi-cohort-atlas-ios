@@ -65,6 +65,12 @@ public struct IdentityFingerprinter: Sendable {
         if let n = f.name { p.name = fingerprint(.name, n) }
         p.admitDay = f.admitDay
         p.dischargeDay = f.dischargeDay
+        // b19 (proposal C): the name and hospital numbers as read, for the identity-admin device's own screens. They live
+        // only inside the encrypted vault file of that device (like the original file names since b13) — never in the
+        // research database, an export, a sync package or a backup of the database.
+        let display = IdentityDisplay(name: f.name, admissionNumbers: f.admissionNumber.map { [$0] } ?? [],
+                                      medicalRecordNumber: f.medicalRecordNumber)
+        p.display = display.isEmpty ? nil : display
         return p
     }
 
@@ -95,6 +101,8 @@ public struct IdentityProbe: Codable, Sendable, Hashable {
     /// record. Never the ID itself.
     public var derivedSex: Sex?
     public var derivedBirthYear: Int?
+    /// b19: name / 住院号 / 病案号 as read (vault only; see IdentityDisplay).
+    public var display: IdentityDisplay?
     public init() {}
     public var hasAnyFingerprint: Bool { nationalId != nil || medicalRecordNumber != nil || auxiliary != nil || admissionNumber != nil }
     public var fingerprints: [String] { [nationalId, medicalRecordNumber, auxiliary, admissionNumber, name].compactMap { $0 } }
@@ -139,7 +147,62 @@ public struct AdmissionPrint: Codable, Sendable, Hashable {
     public var fingerprint: String
     /// The admission (Encounter) it belongs to, once known.
     public var encounterId: String?
-    public init(fingerprint: String, encounterId: String?) { self.fingerprint = fingerprint; self.encounterId = encounterId }
+    /// b19: the 住院号 as read (vault only), shown on the identity-admin device's patient page per admission.
+    public var number: String?
+    public init(fingerprint: String, encounterId: String?, number: String? = nil) {
+        self.fingerprint = fingerprint; self.encounterId = encounterId; self.number = number
+    }
+}
+
+/// b19 (proposal C, 优化建议 v2 #3): who a patient is, as read from their records or the master table — kept only in the
+/// encrypted 身份对照表 of an identity-admin device, shown there (full by default, masked in privacy mode), never stored in
+/// the research database and never exported or synced.
+public struct IdentityDisplay: Codable, Sendable, Hashable {
+    public var name: String?
+    public var admissionNumbers: [String]
+    public var medicalRecordNumber: String?
+
+    public init(name: String? = nil, admissionNumbers: [String] = [], medicalRecordNumber: String? = nil) {
+        self.name = name; self.admissionNumbers = admissionNumbers; self.medicalRecordNumber = medicalRecordNumber
+    }
+
+    public var isEmpty: Bool { name == nil && admissionNumbers.isEmpty && medicalRecordNumber == nil }
+
+    /// Merge what a further record showed (a newer name spelling wins; numbers accumulate in order).
+    public func merged(_ o: IdentityDisplay?) -> IdentityDisplay {
+        guard let o else { return self }
+        var d = self
+        if let n = o.name { d.name = n }
+        for a in o.admissionNumbers where !d.admissionNumbers.contains(a) { d.admissionNumbers.append(a) }
+        if let m = o.medicalRecordNumber { d.medicalRecordNumber = m }
+        return d
+    }
+
+    /// 张三 → 张*, 欧阳娜娜 → 欧***; Latin names keep the first letter of each part.
+    public static func maskName(_ n: String) -> String {
+        let chars = Array(n)
+        guard let first = chars.first else { return "" }
+        if chars.allSatisfy({ $0.isASCII }) {
+            return n.split(separator: " ").map { p in (p.first.map(String.init) ?? "") + String(repeating: "*", count: max(1, p.count - 1)) }.joined(separator: " ")
+        }
+        return String(first) + String(repeating: "*", count: max(1, chars.count - 1))
+    }
+
+    /// SY9000777 → ******777 (last three kept).
+    public static func maskNumber(_ s: String) -> String {
+        let c = Array(s)
+        guard c.count > 3 else { return String(repeating: "*", count: c.count) }
+        return String(repeating: "*", count: c.count - 3) + String(c.suffix(3))
+    }
+
+    /// Search by name or number (an identity-admin device's patient list): case-insensitive containment, spaces ignored.
+    public func matches(_ query: String) -> Bool {
+        let q = TextNorm.halfWidth(query).filter { !$0.isWhitespace }.lowercased()
+        guard !q.isEmpty else { return false }
+        let hay = ([name ?? "", medicalRecordNumber ?? ""] + admissionNumbers).map { TextNorm.halfWidth($0).filter { !$0.isWhitespace }.lowercased() }
+        let traditional = q.map { String($0) }.joined()
+        return hay.contains { $0.contains(q) || $0.contains(traditional) }
+    }
 }
 
 /// One patient's row: research ID ↔ fingerprints.
@@ -153,6 +216,8 @@ public struct PatientIdentity: Codable, Sendable, Hashable {
     /// Name fingerprints (kind "nam") seen for this patient. Optional so tables written before the name check
     /// still open; nil / empty = no stored name → an admission-number hit without other confirmation stays a suggestion.
     public var names: [String]?
+    /// b19: name and numbers as read, for this device's screens (nil for rows registered before b19 or from a typed ID).
+    public var display: IdentityDisplay?
     public var registeredAt: Date
     public init(patientId: String, studyCode: String, registeredAt: Date = Date()) {
         self.patientId = patientId; self.studyCode = studyCode; self.registeredAt = registeredAt
@@ -254,12 +319,15 @@ public struct IdentityVault: Codable, Sendable, Hashable {
         if let a = probe.auxiliary, !row.auxiliary.contains(a) { row.auxiliary.append(a) }
         if let n = probe.name, !(row.names ?? []).contains(n) { row.names = (row.names ?? []) + [n] }
         if let adm = probe.admissionNumber {
+            let number = probe.display?.admissionNumbers.first
             if let i = row.admissions.firstIndex(where: { $0.fingerprint == adm }) {
                 if row.admissions[i].encounterId == nil { row.admissions[i].encounterId = encounterId }
+                if row.admissions[i].number == nil { row.admissions[i].number = number }
             } else {
-                row.admissions.append(AdmissionPrint(fingerprint: adm, encounterId: encounterId))
+                row.admissions.append(AdmissionPrint(fingerprint: adm, encounterId: encounterId, number: number))
             }
         }
+        if let d = probe.display { row.display = (row.display ?? IdentityDisplay()).merged(d) }
         patients[patientId] = row
         return r
     }
@@ -290,6 +358,19 @@ public struct IdentityVault: Codable, Sendable, Hashable {
     }
 
     public var registeredCount: Int { patients.values.filter(\.hasPrimary).count }
+
+    /// b19: who a patient is on this device (nil when nothing was read for them).
+    public func display(patientId: String) -> IdentityDisplay? { patients[patientId]?.display }
+
+    /// b19: the 住院号 read for one admission of a patient.
+    public func admissionNumber(patientId: String, encounterId: String) -> String? {
+        patients[patientId]?.admissions.first { $0.encounterId == encounterId }?.number
+    }
+
+    /// b19: patients whose name or number matches (identity-admin search).
+    public func search(_ query: String) -> [String] {
+        patients.values.filter { $0.display?.matches(query) == true }.map(\.patientId)
+    }
 }
 
 // MARK: - decision
