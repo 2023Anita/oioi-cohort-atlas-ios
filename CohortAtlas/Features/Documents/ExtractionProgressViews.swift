@@ -199,7 +199,8 @@ struct ExtractionProgressView: View {
                     .accessibilityIdentifier("extract.diag")
                     .accessibilityAddTraits(diagOpen ? .isSelected : [])
                     if diagOpen {
-                        if let j = q.modelJob {
+                        // Only while a part is running (between parts the limit of the next part is not known yet).
+                        if let j = q.modelJob, j.callPhase != nil, j.callLimit > 0 {
                             LiveCallRow(job: j)
                                 .accessibilityElement(children: .combine)
                                 .accessibilityIdentifier("extract.diag.live")
