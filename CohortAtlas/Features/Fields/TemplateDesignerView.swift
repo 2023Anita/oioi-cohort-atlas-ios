@@ -24,7 +24,9 @@ enum TemplateDesignService {
 
     static func ask(system: String, user: String, schema: [String: Any], maxTokens: Int) async throws -> String {
         if scripted {
-            try? await Task.sleep(nanoseconds: 300_000_000)
+            // b19 UI tests: a slow stand-in shows the phase / time / cancel view (-CA_B19_DESIGN_SLOW).
+            let slow = ProcessInfo.processInfo.arguments.contains("-CA_B19_DESIGN_SLOW")
+            try? await Task.sleep(nanoseconds: slow ? 8_000_000_000 : 300_000_000)
             return ScriptedTemplateModel().respond(system: system, user: user)
         }
         guard let engine = ModelManager.shared.loadableEngine() else { throw TemplateDesignError.unreadable }

@@ -48,6 +48,18 @@ final class B19Tests: XCTestCase {
         XCTAssertNil(SourceLocator.locate(LocateQuery(values: ["20"], labels: ["采样时间"]), pages: pages))
     }
 
+    /// An item code between the name and the value ("CYFRA21-1", "CA125", "(LYMPH#)") is part of the name; a real
+    /// number between them still blocks the match.
+    func testLocateAcrossItemCodes() throws {
+        func line(_ t: String, _ y: Double) -> TextFragment { TextFragment(text: t, box: SourceBox(x: 0.1, y: y, width: 0.6, height: 0.02)) }
+        let page = PageText(page: 1, lines: RowAssembler.rows([line("2 细胞角蛋白19片段 CYFRA21-1 101.50 ng/mL", 0.2),
+                                                                line("淋巴细胞绝对值(LYMPH#) 2.71 ×10^9/L 1.1-3.2", 0.3),
+                                                                line("癌胚抗原 5.2 3.8 ng/mL", 0.4)], page: 1), source: .pdfText)
+        XCTAssertNotNil(SourceLocator.locate(LocateQuery(values: ["101.50"], labels: ["细胞角蛋白19片段"]), pages: [page]))
+        XCTAssertNotNil(SourceLocator.locate(LocateQuery(values: ["2.71"], labels: ["淋巴细胞绝对值"]), pages: [page]))
+        XCTAssertNil(SourceLocator.locate(LocateQuery(values: ["3.8"], labels: ["癌胚抗原"]), pages: [page]), "another number in between")
+    }
+
     func testLocateGridColumnAndPressurePair() throws {
         let pages = [gridPage()]
         let t = try XCTUnwrap(SourceLocator.locate(LocateQuery(values: ["38.4"], labels: SourceLocator.labels(itemId: 910001)), pages: pages))

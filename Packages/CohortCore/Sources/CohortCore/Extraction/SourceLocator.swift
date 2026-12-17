@@ -278,10 +278,27 @@ public enum SourceLocator {
                 guard parts.count == 2, isLabelGap(String(parts[0])), parts[1].trimmingCharacters(in: .whitespaces) == "/" else { continue }
                 return (l.start, n.end)
             }
-            guard numbersBetween.isEmpty, isLabelGap(gap) else { continue }
+            // Digits inside an item code between the name and its value ("细胞角蛋白19片段 CYFRA21-1 101.50",
+            // "糖类抗原125 CA125 1884.0", "淋巴细胞绝对值(LYMPH#) 2.71") are part of the code, not another value.
+            let realBetween = numbersBetween.filter { !isInCode(f.chars, $0) }
+            guard realBetween.isEmpty, isLabelGap(withoutCodes(gap)) else { continue }
             return (l.start, n.end)
         }
         return nil
+    }
+
+    /// A number glued to the letters of an item code ("CYFRA21-1", "CA125", "CA19-9", "LYMPH#").
+    static func isInCode(_ chars: [Character], _ n: NumberToken) -> Bool {
+        guard n.comparator == .eq else { return false }
+        var i = n.start - 1
+        // Walk back over the code: digits, "-", letters; it must start with an ASCII letter right before a digit run.
+        while i >= 0, chars[i].isASCII, chars[i].isNumber || chars[i] == "-" { i -= 1 }
+        return i >= 0 && chars[i].isASCII && chars[i].isLetter
+    }
+
+    /// The gap with item codes removed (ASCII words that start with a letter: "CYFRA21-1", "(LYMPH#)", "CA125").
+    static func withoutCodes(_ gap: String) -> String {
+        gap.replacingOccurrences(of: #"[(（]?[A-Za-z][A-Za-z0-9#%+\-]*[)）]?"#, with: " ", options: .regularExpression)
     }
 
     /// Text allowed between a label and its number.

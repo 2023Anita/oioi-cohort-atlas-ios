@@ -42,8 +42,10 @@ final class B19LocateEvalTests: XCTestCase {
                 total += 1
                 guard !q.boxes.isEmpty else { noGold += 1; continue }
                 evaluable += 1
-                var labels = SourceLocator.labels(itemId: q.appItem)
-                if labels.isEmpty { labels = SourceLocator.clean([q.label, q.abbr]) }
+                // As in the app: the printed row name (LabResult.rawName) plus the labels of the dictionary item the row was
+                // mapped to at extraction (the gold item, else what LabDictionary.match finds for the name).
+                let item = q.appItem ?? LabDictionary.builtIn.match(q.label)?.item.id
+                let labels = SourceLocator.clean([q.label, q.abbr] + SourceLocator.labels(itemId: item))
                 let query = LocateQuery(values: [q.value], labels: labels, pairSecond: SourceLocator.isPairSecond(itemId: q.appItem))
                 var k = byKind[q.kind] ?? [0, 0, 0, 0, 0], t = byType[d.type] ?? [0, 0, 0, 0, 0]
                 k[0] += 1; t[0] += 1

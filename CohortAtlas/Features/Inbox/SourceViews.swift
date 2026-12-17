@@ -12,7 +12,8 @@ import CohortCore
 import CohortStore
 
 /// Where to look on the original for one card.
-struct SourceTarget: Hashable {
+struct SourceTarget: Hashable, Identifiable {
+    var id: String { "\(documentId)#\(page)#\(box?.text ?? "-")" }
     var documentId: String
     var url: URL
     var page: Int

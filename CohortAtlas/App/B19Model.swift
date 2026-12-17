@@ -195,6 +195,8 @@ extension AppModel {
     func autoEnableIdentityIfOwner() {
         guard let p = project, !p.isDemo, canEnableIdentity, !isIdentityAdmin else { return }
         if AppModel.isUITest && !ProcessInfo.processInfo.arguments.contains("-CA_B19_AUTOID") { return }
+        // Hosted unit tests build their own identity tables.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return }
         let key = "ca.identity.autoEnabled.\(p.id)"
         guard !UserDefaults.standard.bool(forKey: key) else { return }
         UserDefaults.standard.set(true, forKey: key)
