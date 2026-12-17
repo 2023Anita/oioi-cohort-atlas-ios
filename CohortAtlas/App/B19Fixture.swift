@@ -52,11 +52,18 @@ extension AppModel {
             let linker = IdentityLinker(repository: repo, vaults: store, projectId: p.id)
             // (Outside UI tests selecting the project already made this device the identity admin.)
             if !linker.isActive {
-                try store.create(projectId: p.id, owner: IdentityAdmin(deviceId: device.deviceId, displayName: "负责人（本机）", isOwner: true))
+                _ = try? store.create(projectId: p.id, owner: IdentityAdmin(deviceId: device.deviceId, displayName: "负责人（本机）", isOwner: true))
             }
             UserDefaults.standard.set(true, forKey: "ca.identity.autoEnabled.\(p.id)")
             let nid = Self.syntheticNationalId(birth: "19620415", seq: 233, male: true)
-            _ = try linker.createPatient(typedNationalId: nid, actor: "UI 测试")
+            // Unsigned hosted tests have no keychain: then the patient is added without an identity table.
+            let withIdentity = (try? linker.createPatient(typedNationalId: nid, actor: "UI 测试")) != nil
+            var plainPatient: Patient?
+            if !withIdentity {
+                let pt = Patient(projectId: p.id, studyCode: "R-0001", sex: .male, dateShiftDays: 0)
+                try repo.addPatient(pt, actor: "UI 测试")
+                plainPatient = pt
+            }
 
             let header = ["合成人民医院 检验报告单（SYNTHETIC）", "姓名：周沐阳  性别：男  住院号：ZY202611023", "入院日期：2026-11-02   标本：血清"]
             let extra = ["体温 36.8℃   脉搏 78 次/分   体温(复测) 38.2℃", "PD-L1（22C3）：TPS 5%"]
@@ -83,13 +90,15 @@ extension AppModel {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             try pdf.write(to: dir.appendingPathComponent("\(id).pdf"))
             let lines = header + Self.b19Rows.map { "\($0.0)   \($0.1)   \($0.2)   \($0.3)" } + extra
-            let doc0 = Document(id: id, projectId: p.id, fileName: "检验报告单_2026-11-03.pdf", storedPath: "Files/\(id).pdf", kind: .labReport,
+            let doc0 = Document(id: id, projectId: p.id, patientId: plainPatient?.id, fileName: "检验报告单_2026-11-03.pdf", storedPath: "Files/\(id).pdf", kind: .labReport,
                                 pageCount: 1, sha256: SyncCrypto.sha256Hex(pdf), ocrText: lines.map { Deidentifier.scrub($0).text }.joined(separator: "\n"),
                                 textSource: .pdfText)
             try repo.addDocument(doc0, actor: "UI 测试")
             let probeLines = lines + ["身份证号：\(nid)"]
-            _ = try linker.link(documentId: id, probe: try linker.probe(lines: probeLines), actor: "UI 测试")
-            for (docId, _, _) in try linker.admissionsToConfirm() { _ = try linker.confirmNewAdmission(documentId: docId, actor: "UI 测试") }
+            if withIdentity {
+                _ = try linker.link(documentId: id, probe: try linker.probe(lines: probeLines), actor: "UI 测试")
+                for (docId, _, _) in try linker.admissionsToConfirm() { _ = try linker.confirmNewAdmission(documentId: docId, actor: "UI 测试") }
+            }
 
             reload()
             guard let doc = snapshot?.documents.first(where: { $0.id == id }), let pid = doc.patientId else { return }

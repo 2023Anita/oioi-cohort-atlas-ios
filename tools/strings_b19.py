@@ -93,4 +93,11 @@ B19 = {
     'designer.phase.model': ('大模型正在列出改动', 'The model is listing changes', 'モデルが変更点を作成中', 'Das Modell listet Änderungen', '大模型正在列出改動'),
     'designer.phase.check': ('正在检查改动', 'Checking the changes', '変更を確認中', 'Änderungen werden geprüft', '正在檢查改動'),
     'inbox.excludedObs': ('已排除的观察记录 %lld', 'Excluded observations %lld', '除外した観察記録 %lld', 'Verworfene Beobachtungen %lld', '已排除的觀察記錄 %lld'),
+    # 抽检 of a batch (user 2026-12-17 18:15)
+    'audit.position': ('抽检 %1$lld/%2$lld', 'Spot check %1$lld/%2$lld', '抜き取り確認 %1$lld/%2$lld', 'Stichprobe %1$lld/%2$lld', '抽檢 %1$lld/%2$lld'),
+    'audit.context': ('全部无误才整批确认 %lld 项', 'All correct → the batch of %lld is confirmed', 'すべて正しければ %lld 件をまとめて確定', 'Alles richtig → %lld werden gemeinsam bestätigt', '全部無誤才整批確認 %lld 項'),
+    'audit.passed': ('抽检 %1$lld 张无误，已整批确认 %2$lld 项', 'Spot check of %1$lld passed — %2$lld confirmed', '抜き取り %1$lld 件に誤りなし。%2$lld 件を確定しました', 'Stichprobe von %1$lld ohne Fehler – %2$lld bestätigt', '抽檢 %1$lld 張無誤，已整批確認 %2$lld 項'),
+    'audit.failed': ('抽检发现改动，其余 %lld 项退回逐条核对', 'The spot check found a change — the other %lld go back to one-by-one review', '抜き取りで変更あり。残り %lld 件は個別確認に戻します', 'Die Stichprobe fand eine Änderung – die übrigen %lld werden einzeln geprüft', '抽檢發現改動，其餘 %lld 項退回逐條核對'),
+    'batch.auditNote': ('先随机抽检 10%（3–5 张）逐张看，全部无误才整批确认；任一张改动或不采用，整批退回逐条核对', 'First a random 10 % (3–5 cards) one by one; only if all are right is the batch confirmed — one change or rejection sends it back to one-by-one review', 'まず 10 %（3〜5 件）を無作為に 1 件ずつ確認。すべて正しければまとめて確定、1 件でも変更・不採用なら個別確認に戻します', 'Zuerst eine Zufallsstichprobe von 10 % (3–5 Karten); nur wenn alle stimmen, wird gemeinsam bestätigt – eine Änderung oder Ablehnung schickt alles zur Einzelprüfung', '先隨機抽檢 10%（3–5 張）逐張看，全部無誤才整批確認；任一張改動或不採用，整批退回逐條核對'),
+    'export.audit': ('抽检：%1$lld 批，共抽 %2$lld 张，错误 %3$lld 张（错误率 %4$@）', 'Spot checks: %1$lld batch(es), %2$lld cards, %3$lld wrong (error rate %4$@)', '抜き取り：%1$lld 回、%2$lld 件、誤り %3$lld 件（誤り率 %4$@）', 'Stichproben: %1$lld Charge(n), %2$lld Karten, %3$lld falsch (Fehlerquote %4$@)', '抽檢：%1$lld 批，共抽 %2$lld 張，錯誤 %3$lld 張（錯誤率 %4$@）'),
 }

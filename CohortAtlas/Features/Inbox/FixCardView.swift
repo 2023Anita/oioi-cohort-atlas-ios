@@ -37,6 +37,8 @@ struct FixCardView: View {
     /// b19: which of two differing values the person chose (printed / extracted).
     @State private var mismatchChoice: String?
     @State private var recognizedOpen = false
+    /// b19 抽检: sample cards taken as extracted so far.
+    @State private var auditPassed: Set<String> = []
 
     init(request: FixCardRequest) {
         self.request = request
@@ -108,17 +110,19 @@ struct FixCardView: View {
                 .accessibilityIdentifier("fix.close")
             Spacer(minLength: 4)
             VStack(spacing: 2) {
-                Text(LF("fix.position", session.n, session.total)).font(Theme.headline).monospacedDigit().foregroundStyle(Theme.textPrimary)
+                // b19: a batch's spot check reads 抽检 1/3.
+                Text(request.audit != nil ? LF("audit.position", session.n, session.total) : LF("fix.position", session.n, session.total))
+                    .font(Theme.headline).monospacedDigit().foregroundStyle(request.audit != nil ? Theme.accent : Theme.textPrimary)
                     .accessibilityIdentifier("fix.position")
                 Text(request.context).font(Theme.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
             }
             Spacer(minLength: 4)
             HStack(spacing: 0) {
                 Button { go(-1) } label: { Image(systemName: "chevron.up").frame(width: 44, height: 44) }
-                    .disabled(session.step(-1, open: openIds) == nil)
+                    .disabled(request.audit != nil || session.step(-1, open: openIds) == nil)
                     .accessibilityLabel(L("fix.prev")).accessibilityIdentifier("fix.prev")
                 Button { go(1) } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }
-                    .disabled(session.step(1, open: openIds) == nil)
+                    .disabled(request.audit != nil || session.step(1, open: openIds) == nil)
                     .accessibilityLabel(L("fix.next")).accessibilityIdentifier("fix.next")
             }
             .font(.system(size: 16, weight: .semibold))
@@ -643,13 +647,18 @@ struct FixCardView: View {
         }
         // b19: the waiting value taken over as it is → confirmed with its provenance (and the folded lab row).
         if isPendingAsIs(item, f), missing == nil, value == model.currentValue(patientId: pid, fieldKey: f.key)?.value {
-            if model.confirm(item, sawOriginal: sawOriginal, onUndo: undo) { inputFocused = false; advance(from: item) }
+            if model.confirm(item, sawOriginal: sawOriginal, batch: request.audit != nil, onUndo: request.audit != nil ? nil : undo) {
+                inputFocused = false
+                if request.audit != nil { auditTaken(item) } else { advance(from: item) }
+            }
             return
         }
         let ok = model.saveFix(patientId: pid, field: f, value: value, missing: missing, onUndo: undo)
         if ok {
             model.traceSave(patientId: pid, fieldKey: f.key, sawOriginal: sawOriginal)
-            inputFocused = false; advance(from: item)
+            inputFocused = false
+            // 抽检: a changed card sends the whole batch back to one-by-one review.
+            if request.audit != nil { auditFailed() } else { advance(from: item) }
         }
     }
 
@@ -669,7 +678,8 @@ struct FixCardView: View {
         var ok = false
         if accept {
             // b19: confirmed with a trace row (original shown or not), together with the fact folded into it.
-            ok = model.confirm(item, sawOriginal: sawOriginal, onUndo: undo)
+            ok = model.confirm(item, sawOriginal: sawOriginal, batch: request.audit != nil, onUndo: request.audit != nil ? nil : undo)
+            if ok && request.audit != nil { auditTaken(item); return }
         } else {
             switch item.subject {
             case .lab(let id):
@@ -692,8 +702,37 @@ struct FixCardView: View {
         }
         if ok {
             if let p = item.patientId { model.recordLastWork(patientId: p, fieldKey: item.fieldKey) }
+            // 抽检: a card not taken sends the whole batch back to one-by-one review.
+            if !accept && request.audit != nil { auditFailed(); return }
             advance(from: item)
         }
+    }
+
+    // MARK: 抽检 (2026-12-17 18:15)
+
+    /// A spot-check card taken as extracted; after the last one the rest of the batch is confirmed together.
+    private func auditTaken(_ item: WorkItem) {
+        guard let a = request.audit else { return }
+        auditPassed.insert(item.id)
+        if auditPassed.count < a.sample.count, let i = session.items.firstIndex(where: { !auditPassed.contains($0.id) }) {
+            withAnimation(.snappy) { session.index = i }
+            return
+        }
+        let sampled = Set(a.sample.map(\.id))
+        let rest = a.all.filter { !sampled.contains($0.id) }
+        model.logBatchAudit(samples: a.sample.count, errors: 0, batch: a.all.count)
+        if model.confirmBatch(rest) {
+            model.toast = LF("audit.passed", a.sample.count, a.all.count)
+        }
+        dismiss()
+    }
+
+    /// A spot-check card changed or not taken: nothing more is confirmed in one go.
+    private func auditFailed() {
+        guard let a = request.audit else { return }
+        model.logBatchAudit(samples: auditPassed.count + 1, errors: 1, batch: a.all.count)
+        model.toast = LF("audit.failed", a.all.count - auditPassed.count - 1)
+        dismiss()
     }
 
     /// Close the card, then navigate (the sheet must be gone before the page changes underneath it).

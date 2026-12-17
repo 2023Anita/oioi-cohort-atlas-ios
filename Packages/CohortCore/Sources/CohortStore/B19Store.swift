@@ -63,11 +63,19 @@ extension CohortRepository {
         }
     }
 
+    /// One spot check of a batch (抽检): how many cards were checked, how many were changed / not taken, the batch size.
+    public func logReviewAudit(projectId: String, actor: String, samples: Int, errors: Int, batch: Int) throws {
+        try writer.write { db in
+            try AuditEntry(projectId: projectId, actor: actor, action: .verify, entity: "reviewBatch", entityId: NewID.make(),
+                           note: ReviewTrace.auditNote(samples: samples, errors: errors, batch: batch)).insert(db)
+        }
+    }
+
     /// The review trace of a project (export README, 核对留痕).
     public func reviewTrace(projectId: String) throws -> ReviewTrace {
         let rows = try writer.read { db in
             try AuditEntry.filter(Column("projectId") == projectId && Column("action") == AuditAction.verify.rawValue
-                                  && Column("note").like("b19 review%")).fetchAll(db)
+                                  && (Column("note").like("b19 review%") || Column("note").like("b19 audit%"))).fetchAll(db)
         }
         return ReviewTrace.from(rows)
     }

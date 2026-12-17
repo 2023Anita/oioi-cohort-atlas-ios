@@ -87,4 +87,25 @@ final class B19HostedTests: XCTestCase {
         XCTAssertFalse(masked.contains("ZY202611023"), masked)
         XCTAssertTrue(m.identitySearch("ZY2026110").contains(pid), "search by 住院号")
     }
+
+    /// 抽检: the batch of 3 is checked whole (3–5 cards, 10 %); all taken → the batch is confirmed, the trace says 批量+抽检.
+    func testSpotCheckThenBatch() throws {
+        let m = try fixture()
+        let r = try XCTUnwrap(m.batchAuditRequest())
+        let a = try XCTUnwrap(r.audit)
+        XCTAssertEqual(a.all.count, 3)
+        XCTAssertEqual(a.sample.count, 3, "at least 3 cards (all of a batch of 3)")
+        XCTAssertEqual(r.items.map(\.id), a.sample.map(\.id))
+        for it in a.sample { XCTAssertTrue(m.confirm(it, sawOriginal: true, batch: true)) }
+        m.logBatchAudit(samples: a.sample.count, errors: 0, batch: a.all.count)
+        XCTAssertTrue(m.confirmBatch([]))
+        XCTAssertTrue(m.batchItems.isEmpty)
+        let pid = try XCTUnwrap(m.project?.id)
+        let t = try XCTUnwrap(try m.repository?.reviewTrace(projectId: pid))
+        XCTAssertEqual(t.auditSessions, 1)
+        XCTAssertEqual(t.auditSamples, 3)
+        XCTAssertEqual(t.auditErrors, 0)
+        XCTAssertGreaterThanOrEqual(t.batchConfirmed, 3)
+        XCTAssertEqual(t.oneByOne, 0)
+    }
 }

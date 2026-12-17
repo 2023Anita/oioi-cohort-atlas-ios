@@ -60,6 +60,12 @@ struct ExportView: View {
                 if let t = model.project.flatMap({ try? model.repository?.reviewTrace(projectId: $0.id) }), t.confirmed > 0 {
                     Text(LF("export.reviewTrace", t.confirmed, t.withOriginal)).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                         .accessibilityIdentifier("export.reviewTrace")
+                    if t.auditSamples > 0 {
+                        Text(LF("export.audit", t.auditSessions, t.auditSamples, t.auditErrors,
+                                String(format: "%.1f%%", (t.auditErrorRate ?? 0) * 100)))
+                            .font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                            .accessibilityIdentifier("export.audit")
+                    }
                 }
             }
             Section {

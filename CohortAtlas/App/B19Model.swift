@@ -97,26 +97,44 @@ extension AppModel {
 
     /// Confirm one item as extracted (value + folded fact), with the 已确认 · 撤销 bar.
     @discardableResult
-    func confirm(_ item: WorkItem, sawOriginal: Bool, onUndo: (@MainActor () -> Void)? = nil) -> Bool {
+    func confirm(_ item: WorkItem, sawOriginal: Bool, batch: Bool = false, onUndo: (@MainActor () -> Void)? = nil) -> Bool {
         guard let pid = project?.id else { return false }
         let targets = reviewTargets(item)
         guard !targets.isEmpty else { return false }
         let ok = decide(undoSnapshot(targets), message: L("undo.accepted"), seconds: AppModel.fixUndoSeconds, onUndo: onUndo) { repo in
-            try repo.confirmReview(targets, projectId: pid, actor: self.reviewer, sawOriginal: sawOriginal, batch: false)
+            try repo.confirmReview(targets, projectId: pid, actor: self.reviewer, sawOriginal: sawOriginal, batch: batch)
         }
         if ok, let p = item.patientId { recordLastWork(patientId: p, fieldKey: item.fieldKey) }
         return ok
     }
 
-    /// Confirm the chosen batch items together (one undo for all).
+    /// Confirm the rest of a batch together once its spot check passed (one undo for all; trace 批量+抽检).
     @discardableResult
     func confirmBatch(_ items: [WorkItem]) -> Bool {
-        guard let pid = project?.id, !items.isEmpty else { return false }
+        guard let pid = project?.id else { return false }
+        if items.isEmpty { return true }
         let targets = items.flatMap(reviewTargets)
         return decide(undoSnapshot(targets), message: LF("batch.done", items.count)) { repo in
-            // The batch sheet shows each item's highlighted original.
+            // Confirmed after a spot check of its cards with the original shown.
             try repo.confirmReview(targets, projectId: pid, actor: self.reviewer, sawOriginal: true, batch: true)
         }
+    }
+
+    // MARK: 抽检 (2026-12-17 18:15)
+
+    /// The spot-check cards of a batch: 10 % at random, 3–5 cards (all of a smaller batch).
+    func batchAuditRequest() -> FixCardRequest? {
+        let all = batchItems
+        guard !all.isEmpty else { return nil }
+        let sample = ReviewAudit.sample(all)
+        return FixCardRequest(items: sample, start: sample.first?.id, context: LF("audit.context", all.count), bucket: .review,
+                              audit: BatchAudit(all: all, sample: sample))
+    }
+
+    /// Record one spot check in the audit log (export README: 抽检数 / 抽检错误率).
+    func logBatchAudit(samples: Int, errors: Int, batch: Int) {
+        guard let pid = project?.id else { return }
+        try? repository?.logReviewAudit(projectId: pid, actor: reviewer, samples: samples, errors: errors, batch: batch)
     }
 
     /// A trace row for a value typed / changed on the card.

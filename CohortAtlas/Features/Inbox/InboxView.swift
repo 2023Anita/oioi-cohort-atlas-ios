@@ -14,6 +14,14 @@ struct FixCardRequest: Identifiable {
     /// Subtitle under "第 n / N 条" (e.g. 缺失 · 按变量逐个补录).
     let context: String
     let bucket: WorkBucket?
+    /// b19 (2026-12-17 18:15): the cards are the spot check of a batch (抽检 n/N); all taken as extracted → the whole
+    /// batch is confirmed; one changed or not taken → the batch goes back to one-by-one review.
+    var audit: BatchAudit? = nil
+}
+
+struct BatchAudit {
+    let all: [WorkItem]
+    let sample: [WorkItem]
 }
 
 struct InboxView: View {
@@ -23,10 +31,6 @@ struct InboxView: View {
     @State private var expanded: Set<String> = []
     /// b15 fix: the newest open request (an older retry loop stops when a newer one starts).
     @State private var openToken = 0
-    /// b19 (v2 #1): the batch sheet's items.
-    @State private var batch: BatchRequest?
-
-    struct BatchRequest: Identifiable { let id = UUID(); let items: [WorkItem] }
 
     var body: some View {
         // b19: narrowed to one patient / record when opened from its page (InboxFilterBar shows it, 显示全部 clears it).
@@ -87,9 +91,6 @@ struct InboxView: View {
                 .presentationSizing(.page)
                 .presentationDragIndicator(.visible)
                 .glassSheetBackground()
-        }
-        .sheet(item: $batch) { r in
-            BatchConfirmSheet(items: r.items).appLanguage().presentationDetents([.large])
         }
         .onAppear { bucket = model.inboxBucket; openRequested() }
         .onChange(of: model.inboxOpenItem) { _, _ in openRequested() }
@@ -296,7 +297,8 @@ struct InboxView: View {
         VStack(alignment: .leading, spacing: 8) {
             header(L("work.bucket.review"), q.review.count, dot: Theme.cautionDot)
             // b19 (v2 #1): rule-read, located, agreeing items confirmed together after a look at their highlights.
-            BatchConfirmRow { batch = BatchRequest(items: model.batchItems) }
+            // 抽检 first: 10 % of the batch (3–5 cards) on the usual card; all taken as extracted → the batch is confirmed.
+            BatchConfirmRow { card = model.batchAuditRequest() }
             VStack(spacing: 0) {
                 ForEach(Array(q.review.prefix(400).enumerated()), id: \.element.id) { i, item in
                     if i > 0 { Divider().overlay(Theme.hairline).padding(.leading, 16) }

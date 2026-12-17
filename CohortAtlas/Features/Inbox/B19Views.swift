@@ -1,7 +1,7 @@
 // OiOi Cohort Atlas · b19 views around the one review queue (proposal-b14-fixes.md A, 优化建议 v2 #1 #2 #5):
 //  • PendingReviewBanner: "N 项待核对 →" on the read-only patient page / record page — opens 待处理 narrowed to it;
 //  • InboxFilterBar: 只看 DEMO-004 · 显示全部 on 待处理 while it is narrowed;
-//  • BatchConfirmSheet: rule-read, located, agreeing items with their highlighted original, confirmed together;
+//  • BatchConfirmRow: rule-read, located, agreeing items — 抽检 10 % (3–5 cards) on the usual card, then all together;
 //  • OtherFactsSection: 其他化验 / 未用的观察记录 (not in the main count, each reviewable with the same card) and
 //    已排除 observations with who excluded them and 恢复.
 
@@ -107,6 +107,8 @@ struct BatchConfirmRow: View {
                         Text(LF("batch.title", n)).font(Theme.headline).foregroundStyle(Theme.textPrimary)
                         Text(L("batch.subtitle")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
+                        Text(L("batch.auditNote")).font(Theme.caption).foregroundStyle(Theme.accent)
+                            .fixedSize(horizontal: false, vertical: true)
                         let rest = model.shownQueue.review.count - n
                         if rest > 0 {
                             Text(LF("batch.oneByOne", rest)).font(Theme.caption).foregroundStyle(Theme.textTertiary)
@@ -124,78 +126,6 @@ struct BatchConfirmRow: View {
             .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.accent.opacity(0.35), lineWidth: 1))
             .accessibilityIdentifier("batch.open")
         }
-    }
-}
-
-/// The batch: each item with its highlighted original (thumbnail), value and source; untick to leave it for one-by-one.
-struct BatchConfirmSheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    let items: [WorkItem]
-    @State private var chosen: Set<String> = []
-    @State private var loaded = false
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
-                        row(item).accessibilityIdentifier("batch.item.\(i)")
-                    }
-                } footer: {
-                    Text(L("batch.sheet.footer"))
-                }
-            }
-            .listStyle(.insetGrouped)
-            .navigationTitle(L("batch.sheet.title"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L("common.cancel")) { dismiss() }.accessibilityIdentifier("batch.cancel") }
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                Button {
-                    let pick = items.filter { chosen.contains($0.id) }
-                    if model.confirmBatch(pick) { dismiss() }
-                } label: { Text(LF("batch.confirm", chosen.count)).frame(maxWidth: .infinity) }
-                    .buttonStyle(.primary)
-                    .disabled(chosen.isEmpty)
-                    .editAction()
-                    .accessibilityIdentifier("batch.confirm")
-                    .padding(.horizontal, 16).padding(.vertical, 10)
-                    .background(.bar)
-            }
-            .onAppear { if !loaded { chosen = Set(items.map(\.id)); loaded = true } }
-        }
-    }
-
-    private func row(_ item: WorkItem) -> some View {
-        let on = chosen.contains(item.id)
-        let e = model.reviewEvidence(item)
-        return VStack(alignment: .leading, spacing: 8) {
-            Button {
-                if on { chosen.remove(item.id) } else { chosen.insert(item.id) }
-            } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? Theme.accent : Theme.textTertiary)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(model.workTitle(item)).font(Theme.body.weight(.semibold)).foregroundStyle(Theme.textPrimary).lineLimit(2)
-                        if let e {
-                            Text(e.value + (e.unit.isEmpty ? "" : " " + e.unit)).font(.system(.subheadline, weight: .semibold)).monospacedDigit()
-                                .foregroundStyle(Theme.textPrimary)
-                        }
-                    }
-                    Spacer(minLength: 4)
-                    if let e { SourceTagPill(tag: e.tag, confidence: e.confidence) }
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(on ? .isSelected : [])
-            if let t = model.sourceTarget(item) {
-                SourceCropView(target: t, compact: true)
-            }
-        }
-        .padding(.vertical, 4)
     }
 }
 

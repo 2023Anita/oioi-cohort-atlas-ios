@@ -3326,6 +3326,41 @@
         }
       }
     },
+    "audit.context": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles richtig → %lld werden gemeinsam bestätigt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All correct → the batch of %lld is confirmed"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべて正しければ %lld 件をまとめて確定"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部无误才整批确认 %lld 项"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部無誤才整批確認 %lld 項"
+          }
+        }
+      }
+    },
     "audit.create": {
       "extractionState": "manual",
       "localizations": {
@@ -3501,6 +3536,41 @@
         }
       }
     },
+    "audit.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Stichprobe fand eine Änderung – die übrigen %lld werden einzeln geprüft"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The spot check found a change — the other %lld go back to one-by-one review"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抜き取りで変更あり。残り %lld 件は個別確認に戻します"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抽检发现改动，其余 %lld 项退回逐条核对"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抽檢發現改動，其餘 %lld 項退回逐條核對"
+          }
+        }
+      }
+    },
     "audit.freeze": {
       "extractionState": "manual",
       "localizations": {
@@ -3567,6 +3637,76 @@
           "stringUnit": {
             "state": "translated",
             "value": "匯入"
+          }
+        }
+      }
+    },
+    "audit.passed": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stichprobe von %1$lld ohne Fehler – %2$lld bestätigt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spot check of %1$lld passed — %2$lld confirmed"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抜き取り %1$lld 件に誤りなし。%2$lld 件を確定しました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抽检 %1$lld 张无误，已整批确认 %2$lld 项"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抽檢 %1$lld 張無誤，已整批確認 %2$lld 項"
+          }
+        }
+      }
+    },
+    "audit.position": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stichprobe %1$lld/%2$lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spot check %1$lld/%2$lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抜き取り確認 %1$lld/%2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抽检 %1$lld/%2$lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抽檢 %1$lld/%2$lld"
           }
         }
       }
@@ -4656,37 +4796,37 @@
         }
       }
     },
-    "batch.confirm": {
+    "batch.auditNote": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld ausgewählte bestätigen"
+            "value": "Zuerst eine Zufallsstichprobe von 10 % (3–5 Karten); nur wenn alle stimmen, wird gemeinsam bestätigt – eine Änderung oder Ablehnung schickt alles zur Einzelprüfung"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm %lld selected"
+            "value": "First a random 10 % (3–5 cards) one by one; only if all are right is the batch confirmed — one change or rejection sends it back to one-by-one review"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "選択した %lld 件を確定"
+            "value": "まず 10 %（3〜5 件）を無作為に 1 件ずつ確認。すべて正しければまとめて確定、1 件でも変更・不採用なら個別確認に戻します"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认所选 %lld 项"
+            "value": "先随机抽检 10%（3–5 张）逐张看，全部无误才整批确认；任一张改动或不采用，整批退回逐条核对"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "確認所選 %lld 項"
+            "value": "先隨機抽檢 10%（3–5 張）逐張看，全部無誤才整批確認；任一張改動或不採用，整批退回逐條核對"
           }
         }
       }
@@ -4757,76 +4897,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "其餘 %lld 項逐條核對（大模型、未定位或不一致）"
-          }
-        }
-      }
-    },
-    "batch.sheet.footer": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jede Markierung ansehen; Unsicheres abwählen und einzeln prüfen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Look at each highlight; untick anything you are unsure of to review it on its own."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ハイライトを確認し、不確かなものはチェックを外して個別に確認します。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "逐项看高亮缩略图；不确定的取消勾选，留待逐条核对。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "逐項看高亮縮圖；不確定的取消勾選，留待逐條核對。"
-          }
-        }
-      }
-    },
-    "batch.sheet.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gemeinsam bestätigen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confirm together"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "まとめて確定"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "批量确认"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "批量確認"
           }
         }
       }
@@ -18652,6 +18722,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "全選"
+          }
+        }
+      }
+    },
+    "export.audit": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stichproben: %1$lld Charge(n), %2$lld Karten, %3$lld falsch (Fehlerquote %4$@)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spot checks: %1$lld batch(es), %2$lld cards, %3$lld wrong (error rate %4$@)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抜き取り：%1$lld 回、%2$lld 件、誤り %3$lld 件（誤り率 %4$@）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抽检：%1$lld 批，共抽 %2$lld 张，错误 %3$lld 张（错误率 %4$@）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抽檢：%1$lld 批，共抽 %2$lld 張，錯誤 %3$lld 張（錯誤率 %4$@）"
           }
         }
       }

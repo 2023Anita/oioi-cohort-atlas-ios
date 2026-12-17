@@ -268,4 +268,29 @@ final class B19Tests: XCTestCase {
         XCTAssertEqual(t.rate, 0.5)
         XCTAssertTrue(t.readmeLine.contains("50 %"))
     }
+
+    /// 抽检: 10 % of the batch, at least 3 and at most 5 cards; the trace counts batch / one-by-one and the spot checks.
+    func testBatchSpotCheckSizeAndTrace() {
+        XCTAssertEqual([1, 2, 3, 12, 30, 31, 45, 200].map(ReviewAudit.sampleSize), [1, 2, 3, 3, 3, 4, 5, 5])
+        let items = (0..<40).map { WorkItem(id: "v\($0)", bucket: .review, subject: .value("v\($0)")) }
+        let s = ReviewAudit.sample(items)
+        XCTAssertEqual(s.count, 4)
+        XCTAssertEqual(Set(s.map(\.id)).count, 4)
+        XCTAssertTrue(Set(s.map(\.id)).isSubset(of: Set(items.map(\.id))))
+        let pid = "p"
+        let a = [AuditEntry(projectId: pid, actor: "王", action: .verify, entity: "fieldValue", entityId: "v1", note: ReviewTrace.note(sawOriginal: true, batch: true)),
+                 AuditEntry(projectId: pid, actor: "王", action: .verify, entity: "fieldValue", entityId: "v2", note: ReviewTrace.note(sawOriginal: true, batch: false)),
+                 AuditEntry(projectId: pid, actor: "王", action: .verify, entity: "reviewBatch", entityId: "b1", note: ReviewTrace.auditNote(samples: 3, errors: 0, batch: 12)),
+                 AuditEntry(projectId: pid, actor: "王", action: .verify, entity: "reviewBatch", entityId: "b2", note: ReviewTrace.auditNote(samples: 2, errors: 1, batch: 30))]
+        let t = ReviewTrace.from(a)
+        XCTAssertEqual(t.confirmed, 2)
+        XCTAssertEqual(t.batchConfirmed, 1)
+        XCTAssertEqual(t.oneByOne, 1)
+        XCTAssertEqual(t.auditSessions, 2)
+        XCTAssertEqual(t.auditSamples, 5)
+        XCTAssertEqual(t.auditErrors, 1)
+        XCTAssertEqual(t.auditErrorRate ?? 0, 0.2, accuracy: 1e-9)
+        XCTAssertTrue(t.readmeLine.contains("Spot checks: 2 batch(es), 5 cards"), t.readmeLine)
+        XCTAssertTrue(t.readmeLine.contains("error rate 20.0 %"), t.readmeLine)
+    }
 }

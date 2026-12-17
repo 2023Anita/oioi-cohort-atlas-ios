@@ -225,29 +225,77 @@ public struct ReviewTrace: Sendable, Hashable, Codable {
     public var reviewers: Int
     public var first: Date?
     public var last: Date?
+    /// b19 (2026-12-17 18:15): confirmations by 批量+抽检 vs 逐条, and the spot checks behind the batches.
+    public var batchConfirmed: Int = 0
+    public var oneByOne: Int = 0
+    public var auditSessions: Int = 0
+    public var auditSamples: Int = 0
+    public var auditErrors: Int = 0
 
-    public init(confirmed: Int = 0, withOriginal: Int = 0, reviewers: Int = 0, first: Date? = nil, last: Date? = nil) {
+    public init(confirmed: Int = 0, withOriginal: Int = 0, reviewers: Int = 0, first: Date? = nil, last: Date? = nil,
+                batchConfirmed: Int = 0, oneByOne: Int = 0, auditSessions: Int = 0, auditSamples: Int = 0, auditErrors: Int = 0) {
         self.confirmed = confirmed; self.withOriginal = withOriginal; self.reviewers = reviewers; self.first = first; self.last = last
+        self.batchConfirmed = batchConfirmed; self.oneByOne = oneByOne
+        self.auditSessions = auditSessions; self.auditSamples = auditSamples; self.auditErrors = auditErrors
     }
 
-    /// Audit note written with every confirmation from the 核对卡.
+    /// Audit note written with every confirmation from the 核对卡: "批量+抽检" (batch) or "逐条" (one-by-one).
     public static func note(sawOriginal: Bool, batch: Bool) -> String {
-        "b19 review · " + (sawOriginal ? "original-viewed" : "original-not-viewed") + (batch ? " · batch" : "")
+        "b19 review · " + (sawOriginal ? "original-viewed" : "original-not-viewed") + (batch ? " · batch+audit" : " · one-by-one")
+    }
+
+    /// Audit note of one spot check of a batch: cards checked, cards changed / not taken, batch size.
+    public static func auditNote(samples: Int, errors: Int, batch: Int) -> String {
+        "b19 audit · samples=\(samples) · errors=\(errors) · batch=\(batch)"
     }
 
     public static func from(_ audit: [AuditEntry]) -> ReviewTrace {
         let rows = audit.filter { $0.action == .verify && $0.note.hasPrefix("b19 review") }
-        return ReviewTrace(confirmed: rows.count, withOriginal: rows.filter { $0.note.contains("original-viewed") }.count,
-                           reviewers: Set(rows.map(\.actor)).count, first: rows.map(\.at).min(), last: rows.map(\.at).max())
+        var t = ReviewTrace(confirmed: rows.count, withOriginal: rows.filter { $0.note.contains("original-viewed") }.count,
+                            reviewers: Set(rows.map(\.actor)).count, first: rows.map(\.at).min(), last: rows.map(\.at).max())
+        t.batchConfirmed = rows.filter { $0.note.contains("batch") }.count
+        t.oneByOne = rows.count - t.batchConfirmed
+        for a in audit where a.note.hasPrefix("b19 audit") {
+            func num(_ key: String) -> Int {
+                guard let r = a.note.range(of: key + "=") else { return 0 }
+                return Int(a.note[r.upperBound...].prefix { $0.isNumber }) ?? 0
+            }
+            t.auditSessions += 1; t.auditSamples += num("samples"); t.auditErrors += num("errors")
+        }
+        return t
     }
 
     public var rate: Double? { confirmed == 0 ? nil : Double(withOriginal) / Double(confirmed) }
+    /// Share of spot-checked cards that were changed or not taken (nil before the first spot check).
+    public var auditErrorRate: Double? { auditSamples == 0 ? nil : Double(auditErrors) / Double(auditSamples) }
 
-    var readmeLine: String {
+    public var readmeLine: String {
         guard confirmed > 0 else { return "- Review trace: no value was confirmed from the review card yet." }
         let pct = Int(((rate ?? 0) * 100).rounded())
-        return "- Review trace: \(confirmed) facts / values confirmed by \(reviewers) reviewer(s) on the review card, \(withOriginal) (\(pct) %) with the original page shown"
+        var s = "- Review trace: \(confirmed) facts / values confirmed by \(reviewers) reviewer(s) on the review card, \(withOriginal) (\(pct) %) with the original page shown"
             + (first.map { ", \(DayMath.iso($0, time: false))" } ?? "") + (last.map { " – \(DayMath.iso($0, time: false))" } ?? "")
-            + " (audit_log: action verify, note \"b19 review …\")."
+            + "; \(oneByOne) one by one, \(batchConfirmed) in spot-checked batches (audit_log: action verify, note \"b19 review …\")."
+        if auditSessions > 0 {
+            let err = String(format: "%.1f", (auditErrorRate ?? 0) * 100)
+            s += "\n- Spot checks: \(auditSessions) batch(es), \(auditSamples) cards checked at random (10 %, 3–5 per batch), \(auditErrors) changed or not taken (error rate \(err) %); a batch is confirmed only when every checked card was taken as extracted."
+        }
+        return s
+    }
+}
+
+/// 抽检 of a batch (2026-12-17 18:15): 10 % of the batch at random, at least 3 and at most 5 cards (all when fewer).
+public enum ReviewAudit {
+    public static func sampleSize(_ n: Int) -> Int {
+        guard n > 0 else { return 0 }
+        return min(n, min(5, max(3, Int((Double(n) * 0.1).rounded(.up)))))
+    }
+
+    public static func sample<G: RandomNumberGenerator>(_ items: [WorkItem], using g: inout G) -> [WorkItem] {
+        Array(items.shuffled(using: &g).prefix(sampleSize(items.count)))
+    }
+
+    public static func sample(_ items: [WorkItem]) -> [WorkItem] {
+        var g = SystemRandomNumberGenerator()
+        return sample(items, using: &g)
     }
 }

@@ -1,6 +1,6 @@
 // b19 UI tests (CI ios-ui on main, demo-video only=B19UITests; screenshots are evidence) on the b19 fixture
 // (-CA_UITEST_FIXTURE b19: one synthetic patient 周沐阳 on an identity-admin device, one lab report page):
-//  • 待处理: 一键确认 3 项 (CEA, ALT, 入院体温: rule-read, located, agreeing) with the highlighted thumbnails; the 肌酐 row is yellow and its
+//  • 待处理: 一键确认 3 项 (CEA, ALT, 入院体温: rule-read, located, agreeing) — 抽检 1/3 … 3/3 on the usual card first; the 肌酐 row is yellow and its
 //    card shows 原文 77 / 抽取 7.7 and keeps 保存 off until one is chosen; the CEA card shows the original with the
 //    value framed and 来自化验项：癌胚抗原;
 //  • the patient page is read-only: N 项待核对 → opens 待处理 narrowed to the patient; full name + 住院号 by default,
@@ -63,15 +63,25 @@ final class B19UITests: XCTestCase {
         add(screenshot(app, "b19_03_card_original_highlight_\(device)"))
         closeCard(app)
 
-        // Batch: thumbnails, confirm both.
+        // Batch: 抽检 first (3 of 3 here) on the usual card, then the batch is confirmed.
         let open = byId(app, "batch.open")
         XCTAssertTrue(open.waitForExistence(timeout: 10))
         open.tap()
-        XCTAssertTrue(byId(app, "batch.item.0").waitForExistence(timeout: 15), "batch sheet")
-        Thread.sleep(forTimeInterval: 2)
-        add(screenshot(app, "b19_04_batch_sheet_\(device)"))
-        byId(app, "batch.confirm").tap()
-        XCTAssertTrue(app.buttons["undo.button"].waitForExistence(timeout: 10), "one undo for the batch")
+        let pos = byId(app, "fix.position")
+        XCTAssertTrue(pos.waitForExistence(timeout: 15), "spot-check card")
+        XCTAssertTrue(label(pos).contains("抽检 1/3"), label(pos))
+        Thread.sleep(forTimeInterval: 1.5)
+        add(screenshot(app, "b19_04_audit_card_\(device)"))
+        for k in 1...3 {
+            XCTAssertTrue(label(pos).contains("抽检 \(k)/3"), "card \(k): \(label(pos))")
+            let save = byId(app, "fix.save")
+            XCTAssertTrue(save.waitForExistence(timeout: 10) && save.isEnabled, "采用 on card \(k)")
+            save.tap()
+            Thread.sleep(forTimeInterval: 1.2)
+        }
+        XCTAssertFalse(byId(app, "fix.card").waitForExistence(timeout: 3) && byId(app, "fix.card").isHittable, "card closed after the spot check")
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: byId(app, "batch.open"))
+        waitForExpectations(timeout: 10)   // the whole batch was confirmed
         add(screenshot(app, "b19_05_batch_done_\(device)"))
     }
 
