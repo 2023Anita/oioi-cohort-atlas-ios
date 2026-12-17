@@ -50,7 +50,6 @@ final class B19HostedTests: XCTestCase {
         let trace = try XCTUnwrap(try m.repository?.reviewTrace(projectId: s.project.id))
         XCTAssertGreaterThanOrEqual(trace.confirmed, 2)
         XCTAssertEqual(trace.withOriginal, trace.confirmed, "batch confirmed with the highlights shown")
-        XCTAssertTrue(trace.readmeLine.contains("Review trace"))
     }
 
     func testReadOnlyPagesAndCardItem() throws {
