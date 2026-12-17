@@ -248,7 +248,7 @@ final class ExtractionQueue {
         if let t = testModel { engine = t } else if Self.simulated { engine = SimulatedExtractionModel.shared } else { engine = ModelManager.shared.engine() }
         if modelSkipped(id) {
             // 跳过大模型 tapped before this record's model step began.
-            skipFull(id, st: st, stages: stages, model: model)
+            skipFull(id, st: st, output: out, stages: stages, model: model)
             return
         }
         guard let engine else {
@@ -377,11 +377,11 @@ final class ExtractionQueue {
     var modelJob: ExtractionJobProgress? { jobs.first { $0.step == .model } }
 
     /// Model step of a record skipped before it began: the quick result (already saved) stays; the run is recorded.
-    private func skipFull(_ id: String, st: JobState, stages: ExtractionStages, model: AppModel) {
+    private func skipFull(_ id: String, st: JobState, output: ExtractionOutput, stages: ExtractionStages, model: AppModel) {
         var stages = stages
         stages.totalSeconds = (ContinuousClock.now - st.started).seconds
         stages.modelSkippedByUser = true
-        let run = makeRun(st, output: st.output ?? ExtractionOutput(), stages: stages, modelStatus: "skipped: user", metrics: nil)
+        let run = makeRun(st, output: output, stages: stages, modelStatus: "skipped: user", metrics: nil)
         model.perform({ try $0.saveExtractionRun(run) })
         update(id) { $0.stages = stages; $0.step = .done; $0.modelSkippedByUser = true }
         remember(st.document.fileName, stages)
