@@ -15,6 +15,41 @@ main" and the b11, b10, b9 sections below.
 **b8 = polish + extractor generalisation + guide video (branch polish-b8).** See "b8" below. Internal TestFlight only;
 no App Review, no external testing, no release.
 
+## b18 — 大模型看门狗 (2026-12-17, branch b18-model-hang from main 214143b — not merged, not tagged, no TestFlight)
+
+Device bug on build 13 (iPhone, MedGemma 2 E4B LiteRT-LM GPU): the extraction page stayed on "大模型 第 N/M 块"
+forever (once at part 4/4 of the first record, after a restart at part 1/9 of another, app in the foreground).
+`ExtractionQueue.full()` awaited `engine.generate(call)` without any limit, and LiteRT-LM's `sendMessage` is a blocking
+native call (`SendMessageAsync` + `WaitUntilDone`).
+
+- **Watchdog** (`Services/ModelCallGuard.swift`, logic in `CohortCore/Extraction/ModelWatchdog.swift`): each call runs in
+  its own task; the guard returns on the first of answer / time limit / 跳过大模型 / back from a suspension, never
+  awaiting the stuck call. Limit = measured seconds per work unit × 4 within 90 s … 240 s (UserDefaults
+  `ca.model.timeoutFloor` / `ca.model.timeoutCeiling`; no measured rate → 240 s); loading the engine has its own 300 s.
+  Over the limit: `Conversation.cancel()` (LiteRT-LM 0.20.1 → `litert_lm_conversation_cancel_process`), part skipped,
+  answers of the other parts merged, the next records go on; run status `partial: 1 timeout`.
+- **Stuck engine**: `MedGemmaEngine` counts calls whose native sendMessage has not returned; after a cancel a new call
+  waits 20 s for it, then throws `ModelBusyError` (part skipped at once, "大模型无响应") — never a second 4.7 GB engine
+  beside a stuck one. Once the cancelled call is back the engine is dropped and reloaded on next use.
+- **Prefix reuse** (`ca.model.prefixReuse`, b17 Conversation.clone) is **off by default**, and turned off for the rest of
+  the session after any timeout or error; the switch stays in the diagnostics.
+- **Background**: no model call starts while the app is in the background (phase 等待回到前台; rules and saving go on,
+  `UIApplication.beginBackgroundTask` asks for time). A call that ran through ≥ 5 s in the background is cancelled when
+  the app is active again and the part is retried once.
+- **跳过大模型** on the progress page (这份病历 / 全部): the running call is cancelled within half a second, the quick result
+  stays pending review, the run is recorded `skipped: user`.
+- **Diagnostics**: the running part shows its phase (加载模型 / 准备中 / 读入 / 生成 / 等待回到前台 — 读入 vs 生成 estimated
+  from the measured prefill speed, the runtime does not report it during a synchronous call), seconds waited and limit;
+  each finished part lists how it ended (完成 / 超时，已跳过 / 后台被挂起，回到前台后重试 / 已跳过大模型 / 大模型无响应 / 出错),
+  its time and limit; timeouts and retries. Stored in `ExtractionStages` (new optional keys, b17 runs still decode).
+- Tests: core `B18WatchdogTests` (limits, bounds, phase estimate, suspension rule, status, old stages decode); hosted
+  `B18HostedTests` (stand-in model: hung part times out and the rest goes on; skip all; skip one record; suspended call
+  retried once; no model call in the background); UI `B18UITests` (`-CA_B18_HANG n`, `-CA_B18_HANG_ALL`,
+  `-ca.model.timeoutCeiling 12`; screenshots via demo-video only=B18UITests).
+- Not confirmed on a device: which of (a) the clone + constrained-JSON path, (b) GPU work suspended in the background,
+  (c) a LiteRT-LM GPU stall unrelated to both, caused the hang; whether `Conversation.cancel()` unblocks a stalled GPU
+  call (if not, the engine stays busy until the app restarts — the parts are then skipped at once).
+
 ## b17 — 抽取提速 (2026-12-16, branch b17-extract-speed from main 8ced484 — not merged, not tagged, no TestFlight)
 
 - **No modal overlay**: `Services/ExtractionQueue.swift` runs extraction in the background; a bar above the tab bar (iPad:

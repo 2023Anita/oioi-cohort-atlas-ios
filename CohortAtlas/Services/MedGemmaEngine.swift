@@ -37,10 +37,44 @@ protocol OnDeviceModel: Sendable {
     /// b16: one constrained-JSON answer (template designer: field dictionary drafts and change lists). No patient data
     /// is ever passed here.
     func complete(system: String, user: String, schemaJSON: String?, maxTokens: Int) async throws -> String
+    /// b18: what the running call is doing (loading / preparing / prefill / generating), readable from any thread.
+    var monitor: ModelCallMonitor { get }
+    /// b18: cancel the running call (watchdog timeout, 跳过大模型, suspension). Returns at once; the native call may
+    /// come back later. The engine refuses new calls (ModelBusyError) while a cancelled call is still running.
+    func cancelCurrent() async
 }
 
 #if COHORT_MEDGEMMA
 @preconcurrency import LiteRTLM
+
+/// The conversation of the running call, so the watchdog can cancel it from outside the blocking native call.
+final class ConversationSlot: @unchecked Sendable {
+    private let lock = NSLock()
+    private var conversation: Conversation?
+    private var cancelled = false
+
+    var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
+
+    /// Remember the conversation about to run; false when the call was already cancelled (do not start it).
+    func attach(_ c: Conversation) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        conversation = c
+        return !cancelled
+    }
+
+    func cancel() {
+        lock.lock()
+        cancelled = true
+        let c = conversation
+        lock.unlock()
+        try? c?.cancel()            // LiteRT-LM 0.20.1 Conversation.cancel() → litert_lm_conversation_cancel_process
+    }
+
+    func clear() { lock.lock(); conversation = nil; lock.unlock() }
+}
+#endif
+
+#if COHORT_MEDGEMMA
 
 /// What one model call reported (Sendable copy of LiteRT-LM's BenchmarkInfo).
 struct CallStats: Sendable {
@@ -63,7 +97,19 @@ actor MedGemmaEngine: OnDeviceModel {
     /// kept (KV memory); dropped at the end of a document. Off with UserDefaults "ca.model.prefixReuse" = false.
     private var base: (key: String, conversation: Conversation)?
     private var prefixMode = "fresh"
-    static var prefixReuseEnabled: Bool { UserDefaults.standard.object(forKey: "ca.model.prefixReuse") as? Bool ?? true }
+    /// b18: off by default (build 13 hung on a device with it on; unconfirmed whether it was the cause). The switch stays
+    /// in the diagnostics; it is also turned off for the rest of the session after any timeout or error.
+    static var prefixReuseEnabled: Bool { UserDefaults.standard.object(forKey: "ca.model.prefixReuse") as? Bool ?? false }
+    private var reuseOffThisSession = false
+
+    /// b18 watchdog support.
+    nonisolated let monitor = ModelCallMonitor()
+    private var current: ConversationSlot?
+    /// Model calls whose native sendMessage has not returned yet (> 0 after a cancel = stuck call).
+    private var inFlight = 0
+    /// A cancelled call was running: drop the engine (and its GPU state) once that call is back, reload on next use.
+    private var resetWhenIdle = false
+    private var lastPrefillTPS: Double?
 
     init(modelPath: String) { self.modelPath = modelPath }
 
@@ -91,8 +137,19 @@ actor MedGemmaEngine: OnDeviceModel {
         ExperimentalFlags.enableBenchmark = true
     }
 
-    /// Drop the engine (memory warning / model deleted).
-    func unload() { base = nil; engine = nil }
+    /// Drop the engine (memory warning / model deleted). Kept while a call is still running natively (its conversation
+    /// holds the engine anyway); dropped once it is back.
+    func unload() {
+        base = nil
+        if inFlight > 0 { resetWhenIdle = true } else { engine = nil }
+    }
+
+    func cancelCurrent() {
+        reuseOffThisSession = true
+        base = nil
+        if inFlight > 0 { resetWhenIdle = true }
+        current?.cancel()
+    }
 
     func runMetrics() -> ModelRunMetrics { metrics }
 
@@ -118,7 +175,7 @@ actor MedGemmaEngine: OnDeviceModel {
 
     private func ask(system: String, user: String, schemaJSON: String?, maxTokens: Int) async throws -> String {
         let e = try await loaded()
-        let (answer, stats) = try await Self.run(e, system: system, user: user, schemaJSON: schemaJSON, maxTokens: maxTokens)
+        let (answer, stats) = try await Self.run(e, system: system, user: user, schemaJSON: schemaJSON, maxTokens: maxTokens, slot: nil, monitor: nil, prefillTPS: nil)
         metrics.addCall(prefillTokens: stats.prefillTokens, prefillTokensPerSecond: stats.prefillTPS, decodeTokens: stats.decodeTokens,
                         decodeTokensPerSecond: stats.decodeTPS, timeToFirstToken: stats.ttft)
         let fp = MemoryProbe.footprint()
@@ -159,25 +216,36 @@ actor MedGemmaEngine: OnDeviceModel {
     /// nothing non-Sendable crosses from this actor to the engine (Swift 6 strict concurrency).
     /// Constrained JSON decoding first; if the runtime / model refuses the schema, ask without it (the answer is
     /// validated by ModelFacts / LLMExtraction either way).
-    private nonisolated static func run(_ e: Engine, system: String, user: String, schemaJSON: String?, maxTokens: Int) async throws -> (String, CallStats) {
+    /// b18: a `slot` lets the watchdog cancel the blocking sendMessage; a cancelled call never falls back to another
+    /// request. `monitor` gets the phase (preparing → prefill; generating is estimated from `prefillTPS`).
+    private nonisolated static func run(_ e: Engine, system: String, user: String, schemaJSON: String?, maxTokens: Int,
+                                        slot: ConversationSlot?, monitor: ModelCallMonitor?, prefillTPS: Double?) async throws -> (String, CallStats) {
+        let chars = system.count + user.count
         if let schemaJSON {
             do {
+                monitor?.set(.preparing)
                 let config = ConversationConfig(systemMessage: Message(system),
                                                 samplerConfig: try SamplerConfig(topK: 1, topP: 1.0, temperature: 0.0),
                                                 thinkingConfig: ThinkingConfig(enableThinking: false, thinkingTokenBudget: 0),
                                                 enableResponseFormat: true)
                 let conv = try await e.createConversation(with: config)
                 let format = try ResponseFormat.json(schema: schemaJSON)
+                if let slot, !slot.attach(conv) { throw CancellationError() }
+                monitor?.set(.prefill, promptCharacters: chars, prefillTokensPerSecond: prefillTPS)
                 let r = try await conv.sendMessage(Message(user), maxOutputTokens: maxTokens, responseFormat: format)
                 return (r.toString, stats(conv))
             } catch {
+                if slot?.isCancelled == true { throw error }
                 // fall through to the unconstrained request
             }
         }
+        monitor?.set(.preparing)
         let config = ConversationConfig(systemMessage: Message(system),
                                         samplerConfig: try SamplerConfig(topK: 1, topP: 1.0, temperature: 0.0),
                                         thinkingConfig: ThinkingConfig(enableThinking: false, thinkingTokenBudget: 0))
         let conv = try await e.createConversation(with: config)
+        if let slot, !slot.attach(conv) { throw CancellationError() }
+        monitor?.set(.prefill, promptCharacters: chars, prefillTokensPerSecond: prefillTPS)
         let r = try await conv.sendMessage(Message(user), maxOutputTokens: maxTokens)
         return (r.toString, stats(conv))
     }
@@ -207,13 +275,47 @@ actor MedGemmaEngine: OnDeviceModel {
     }
 
     func generate(_ call: ModelCall) async throws -> String {
+        // b18: an earlier call was cancelled but its native sendMessage has not come back: wait a little, then refuse
+        // (never load a second engine beside a stuck one — memory).
+        if inFlight > 0 {
+            let deadline = Date().addingTimeInterval(ModelWatchdog.busyGrace)
+            while inFlight > 0 && Date() < deadline { try? await Task.sleep(for: .milliseconds(250)) }
+            if inFlight > 0 { throw ModelBusyError() }
+        }
+        if resetWhenIdle { base = nil; engine = nil; resetWhenIdle = false }
+        monitor.set(engine == nil ? .loading : .preparing)
         let e = try await loaded()
         let key = (call.schemaJSON == nil ? "u|" : "c|") + call.system
-        let reuse = Self.prefixReuseEnabled
-        let current = reuse && base?.key == key ? base?.conversation : nil
-        if base?.key != key { base = nil }         // only the current step's base stays in memory
-        let r = try await Self.runReusing(e, base: current, reuse: reuse, system: call.system, user: call.user,
-                                          schemaJSON: call.schemaJSON, maxTokens: call.maxTokens)
+        let reuse = Self.prefixReuseEnabled && !reuseOffThisSession
+        let baseConversation = reuse && base?.key == key ? base?.conversation : nil
+        if base?.key != key || !reuse { base = nil }         // only the current step's base stays in memory
+        let slot = ConversationSlot()
+        current = slot
+        inFlight += 1
+        let r: ReuseResult
+        do {
+            r = try await Self.runReusing(e, base: baseConversation, reuse: reuse, system: call.system, user: call.user,
+                                          schemaJSON: call.schemaJSON, maxTokens: call.maxTokens, slot: slot, monitor: monitor,
+                                          prefillTPS: lastPrefillTPS)
+        } catch {
+            inFlight -= 1
+            slot.clear()
+            if current === slot { current = nil }
+            reuseOffThisSession = true
+            if slot.isCancelled { base = nil }
+            if inFlight == 0 && resetWhenIdle { base = nil; engine = nil; resetWhenIdle = false }
+            throw error
+        }
+        inFlight -= 1
+        slot.clear()
+        if current === slot { current = nil }
+        if slot.isCancelled {
+            // Answer came back after the watchdog gave up: discard it (the caller has moved on).
+            base = nil
+            if inFlight == 0 && resetWhenIdle { engine = nil; resetWhenIdle = false }
+            throw CancellationError()
+        }
+        if let tps = r.stats.prefillTPS, tps > 0 { lastPrefillTPS = tps }
         if let b = r.newBase { base = (key, b) }
         if r.cloned { prefixMode = "clone" }
         metrics.addCall(prefillTokens: r.stats.prefillTokens, prefillTokensPerSecond: r.stats.prefillTPS, decodeTokens: r.stats.decodeTokens,
@@ -230,9 +332,11 @@ actor MedGemmaEngine: OnDeviceModel {
     /// keeps only the system prompt. Any failure of the clone path falls back to the b16 path (fresh conversation,
     /// constrained JSON first, then unconstrained).
     private nonisolated static func runReusing(_ e: Engine, base: Conversation?, reuse: Bool, system: String, user: String,
-                                               schemaJSON: String?, maxTokens: Int) async throws -> ReuseResult {
+                                               schemaJSON: String?, maxTokens: Int, slot: ConversationSlot, monitor: ModelCallMonitor,
+                                               prefillTPS: Double?) async throws -> ReuseResult {
         if reuse, let schemaJSON {
             do {
+                monitor.set(.preparing)
                 let b: Conversation
                 if let base { b = base } else {
                     let config = ConversationConfig(systemMessage: Message(system),
@@ -243,13 +347,17 @@ actor MedGemmaEngine: OnDeviceModel {
                 }
                 let conv = try b.clone()
                 let format = try ResponseFormat.json(schema: schemaJSON)
+                if !slot.attach(conv) { throw CancellationError() }
+                monitor.set(.prefill, promptCharacters: user.count, prefillTokensPerSecond: prefillTPS)
                 let r = try await conv.sendMessage(Message(user), maxOutputTokens: maxTokens, responseFormat: format)
                 return ReuseResult(answer: r.toString, stats: stats(conv), newBase: b, cloned: true)
             } catch {
+                if slot.isCancelled { throw error }
                 // fall through to a fresh conversation
             }
         }
-        let (answer, st) = try await run(e, system: system, user: user, schemaJSON: schemaJSON, maxTokens: maxTokens)
+        let (answer, st) = try await run(e, system: system, user: user, schemaJSON: schemaJSON, maxTokens: maxTokens,
+                                         slot: slot, monitor: monitor, prefillTPS: prefillTPS)
         return ReuseResult(answer: answer, stats: st, newBase: nil, cloned: false)
     }
 }

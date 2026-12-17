@@ -2,6 +2,9 @@
 // (iPad) while records are extracted in the background, and a detail sheet with the overall progress, each record
 // (admission segment) with its step (读页 n/N → 规则 → 大模型 第 k/N 块), quick → full state and the remaining time
 // (估算中 until enough is measured), plus a diagnostics section with the measured stage timings.
+// b18: the running part shows its phase (加载模型 / 准备 / 读入 / 生成 / 等待回到前台) and the seconds waited; 跳过大模型
+// (this record / all) ends the model step and keeps the quick result; diagnostics list each part's end (完成 / 超时 /
+// 回前台重试 / 已跳过 / 无响应), its time limit and the number of timeouts and retries.
 
 import SwiftUI
 import CohortCore
@@ -13,13 +16,44 @@ enum ExtractionText {
         case .reading: return LF("extract.step.reading", j.pagesRead, j.pageCount)
         case .rules: return L("extract.step.rules")
         case .quickReady: return L("extract.step.quickReady")
-        case .model: return LF("extract.step.model", min(j.modelTotal, j.modelDone + 1), max(1, j.modelTotal))
+        case .model:
+            let k = min(j.modelTotal, j.modelDone + 1), n = max(1, j.modelTotal)
+            if let p = j.callPhase { return LF("extract.step.modelLive", k, n, phase(p), duration(j.callWaited)) }
+            return LF("extract.step.model", k, n)
         case .saving: return L("extract.step.saving")
         case .done:
             if j.error != nil { return L("extract.step.doneModelFailed") }
             if !j.usesModel { return L("extract.step.doneQuick") }
-            return j.modelSkippedReason == nil ? L("extract.step.doneFull") : L("extract.step.doneRulesOnly")
+            if j.modelSkippedByUser { return L("extract.step.doneModelSkipped") }
+            if j.modelSkippedReason != nil { return L("extract.step.doneRulesOnly") }
+            let skipped = j.timeouts + j.busyParts
+            if skipped > 0 {
+                let answered = (j.stages.modelCallEnds ?? []).contains(.ok)
+                return answered ? LF("extract.step.donePartial", skipped) : L("extract.step.doneModelTimeout")
+            }
+            return L("extract.step.doneFull")
         case .failed: return L("extract.step.failed")
+        }
+    }
+
+    @MainActor static func phase(_ p: ModelCallPhase) -> String {
+        switch p {
+        case .waitingForeground: return L("extract.phase.waitingForeground")
+        case .loading: return L("extract.phase.loading")
+        case .preparing: return L("extract.phase.preparing")
+        case .prefill: return L("extract.phase.prefill")
+        case .generating: return L("extract.phase.generating")
+        }
+    }
+
+    @MainActor static func end(_ e: ModelCallEnd) -> String {
+        switch e {
+        case .ok: return L("extract.end.ok")
+        case .timeout: return L("extract.end.timeout")
+        case .suspended: return L("extract.end.suspended")
+        case .skipped: return L("extract.end.skipped")
+        case .busy: return L("extract.end.busy")
+        case .error: return L("extract.end.error")
         }
     }
 
@@ -91,7 +125,7 @@ struct ExtractionStatusBar: View {
 struct ExtractionProgressView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("ca.model.prefixReuse") private var prefixReuse = true
+    @AppStorage("ca.model.prefixReuse") private var prefixReuse = false
     @State private var diagOpen = false
 
     var body: some View {
@@ -118,6 +152,24 @@ struct ExtractionProgressView: View {
                     .padding(.vertical, 4)
                 } footer: {
                     Text(L("extract.detail.footer"))
+                }
+
+                // b18: 跳过大模型 — this record's model step, or every record's; the quick results stay for review.
+                if q.isActive && q.canSkipModel {
+                    Section {
+                        if let j = q.modelJob {
+                            Button { q.skipModel(j.id) } label: {
+                                Label(L("extract.skip.current"), systemImage: "forward.end")
+                            }
+                            .accessibilityIdentifier("extract.skip.current")
+                        }
+                        Button { q.skipModelForAll() } label: {
+                            Label(L("extract.skip.all"), systemImage: "forward.end.alt")
+                        }
+                        .accessibilityIdentifier("extract.skip.all")
+                    } footer: {
+                        Text(L("extract.skip.footer"))
+                    }
                 }
 
                 Section(L("extract.detail.records")) {
@@ -147,6 +199,11 @@ struct ExtractionProgressView: View {
                     .accessibilityIdentifier("extract.diag")
                     .accessibilityAddTraits(diagOpen ? .isSelected : [])
                     if diagOpen {
+                        if let j = q.modelJob {
+                            LiveCallRow(job: j)
+                                .accessibilityElement(children: .combine)
+                                .accessibilityIdentifier("extract.diag.live")
+                        }
                         Toggle(L("extract.diag.prefixReuse"), isOn: $prefixReuse)
                             .font(Theme.body)
                         if q.recentStages.isEmpty {
@@ -163,7 +220,7 @@ struct ExtractionProgressView: View {
                             .font(Theme.caption).foregroundStyle(Theme.textSecondary)
                     }
                 } footer: {
-                    Text(L("extract.diag.footer"))
+                    Text(L("extract.diag.footer") + "\n" + L("extract.diag.phaseNote"))
                 }
             }
             .navigationTitle(L("extract.title"))
@@ -204,7 +261,10 @@ private struct JobRow: View {
 
     private var fullState: Chip.Mode {
         switch job.step {
-        case .done: return job.modelSkippedReason == nil && job.error == nil ? .done : .skipped
+        case .done:
+            if job.modelSkippedByUser || job.modelSkippedReason != nil || job.error != nil { return .skipped }
+            if job.timeouts + job.busyParts > 0 && !(job.stages.modelCallEnds ?? []).contains(.ok) { return .skipped }
+            return .done
         case .model, .saving: return .running
         case .failed: return .skipped
         default: return .waiting
@@ -259,10 +319,31 @@ private struct StageTable: View {
                 row(LF("extract.diag.model", s.modelCallSeconds.count), ExtractionText.secs(s.modelSeconds))
                 if let l = s.modelLoadSeconds { row(L("extract.diag.load"), ExtractionText.secs(l)) }
                 if let p = s.prefixReuse { row(L("extract.diag.prefix"), p) }
+                if (s.modelTimeouts ?? 0) > 0 || (s.modelRetries ?? 0) > 0 || s.modelSkippedByUser == true {
+                    row(LF("extract.diag.timeouts", s.modelTimeouts ?? 0, s.modelRetries ?? 0), s.modelSkippedByUser == true ? L("extract.end.skipped") : "")
+                }
+                if let ends = s.modelCallEnds, !ends.isEmpty {
+                    // Each part: how it ended, its time and its limit.
+                    let limits = s.modelCallLimits ?? []
+                    ForEach(Array(callRows(ends, limits: limits).enumerated()), id: \.offset) { _, r in
+                        row(r.0, r.1)
+                    }
+                }
             }
             row(L("extract.diag.total"), ExtractionText.secs(s.totalSeconds))
         }
         .padding(.vertical, 2)
+    }
+
+    /// One line per attempt: 第 k 块 · 完成 → "12.3 s / 上限 96 s". A retried part lists its suspended attempt first.
+    @MainActor private func callRows(_ ends: [ModelCallEnd], limits: [Double]) -> [(String, String)] {
+        let secs = s.modelAttemptSeconds ?? [], parts = s.modelAttemptParts ?? Array(ends.indices)
+        return ends.enumerated().map { i, e in
+            let part = i < parts.count ? parts[i] : i
+            var value = i < secs.count && e != .busy ? ExtractionText.secs(secs[i]) : ""
+            if part < limits.count { value += (value.isEmpty ? "" : " / ") + LF("extract.diag.limit", Int(limits[part].rounded())) }
+            return (LF("extract.diag.call", part + 1) + " · " + ExtractionText.end(e), value)
+        }
     }
 
     private func row(_ k: String, _ v: String) -> some View {
@@ -271,5 +352,23 @@ private struct StageTable: View {
             Spacer(minLength: 8)
             Text(v).font(Theme.caption.monospacedDigit()).foregroundStyle(Theme.textPrimary)
         }
+    }
+}
+
+/// b18 diagnostics: the part running now — phase, seconds waited, time limit, timeouts and retries so far.
+private struct LiveCallRow: View {
+    let job: ExtractionJobProgress
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(job.title).font(Theme.caption.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+            Text(LF("extract.diag.live", min(job.modelTotal, job.modelDone + 1), max(1, job.modelTotal),
+                    job.callPhase.map { ExtractionText.phase($0) } ?? "—",
+                    ExtractionText.duration(job.callWaited), Int(job.callLimit.rounded())))
+                .font(Theme.caption.monospacedDigit()).foregroundStyle(Theme.textPrimary)
+            Text(LF("extract.diag.timeouts", job.timeouts + job.busyParts, job.retries))
+                .font(Theme.caption).foregroundStyle(Theme.textSecondary)
+        }
+        .padding(.vertical, 2)
     }
 }

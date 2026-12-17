@@ -613,6 +613,19 @@ public struct ExtractionStages: Codable, Sendable, Hashable {
     public var fieldsToModel = 0
     /// "clone" (system-prompt prefix reused), "fresh" (new conversation per call) or nil (no model).
     public var prefixReuse: String?
+    /// b18 (optional so runs stored by b17 still decode): how each planned model call ended, in call order (a part
+    /// retried after a suspension lists .suspended, then its retry's end), model calls over their time limit,
+    /// retries after the app was suspended, and whether the person skipped the model.
+    public var modelCallEnds: [ModelCallEnd]?
+    public var modelTimeouts: Int?
+    public var modelRetries: Int?
+    public var modelSkippedByUser: Bool?
+    /// Time limit used for each model call (seconds), in call order.
+    public var modelCallLimits: [Double]?
+    /// Seconds of each attempt, aligned with modelCallEnds.
+    public var modelAttemptSeconds: [Double]?
+    /// Part (call) index of each attempt, aligned with modelCallEnds (a retried part appears twice).
+    public var modelAttemptParts: [Int]?
     public init() {}
 
     public var secondsPerPageRead: Double? { pages > 0 && readSeconds > 0 ? readSeconds / Double(pages) : nil }
@@ -638,6 +651,16 @@ public struct ExtractionJobProgress: Sendable, Hashable, Identifiable {
     public var modelSkippedReason: String?
     public var stages = ExtractionStages()
     public var error: String?
+    /// b18: the running model call — its phase, seconds waited so far (the app's watchdog ticks it) and time limit.
+    public var callPhase: ModelCallPhase?
+    public var callWaited: Double = 0
+    public var callLimit: Double = 0
+    /// Parts skipped because they ran over their limit / the engine stayed busy; retries after a suspension.
+    public var timeouts = 0
+    public var busyParts = 0
+    public var retries = 0
+    /// The person tapped 跳过大模型 (this record or all).
+    public var modelSkippedByUser = false
 
     public init(id: String, title: String, pageCount: Int, usesModel: Bool) {
         self.id = id; self.title = title; self.pageCount = max(1, pageCount); self.usesModel = usesModel
@@ -700,7 +723,7 @@ public enum ExtractionETA {
                 total += Double(pagesLeft) * spp
             }
             if !j.quickReady { total += Double(j.pageCount) * ruleSecondsPerPage }
-            guard j.usesModel, j.modelSkippedReason == nil else { continue }
+            guard j.usesModel, j.modelSkippedReason == nil, !j.modelSkippedByUser else { continue }
             let unitsLeft: Double
             if j.unitsTotal > 0 { unitsLeft = max(0, j.unitsTotal - j.unitsDone) }
             else {

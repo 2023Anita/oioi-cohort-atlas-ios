@@ -245,20 +245,29 @@ enum ExtractionRunner {
                 await model.beginExtraction()
                 var failure: (any Error)?
                 var merged = out
+                // b18: each call under the watchdog (no measured rate here → the ceiling); a part over its limit is skipped.
+                let bounds = ModelWatchdog.bounds()
+                var ends: [ModelCallEnd] = []
                 for call in plan.calls {
                     let tc = clock.now
-                    do {
-                        let answer = try await model.generate(call)
+                    let limit = ModelWatchdog.limit(units: call.workUnits, secondsPerUnit: nil, floor: bounds.floor, ceiling: bounds.ceiling)
+                    let outcome = await ModelCallGuard.run(call, engine: model, limit: limit)
+                    ends.append(outcome.end)
+                    if case .answer(let answer) = outcome {
                         ModelPlanner.apply(answer, call: call, input: input, fields: llm, out: &merged, projectId: project.project.id,
                                            modelVersion: model.versionTag, dictionary: dictionary)
-                    } catch { failure = error; break }
+                    } else if case .failed(let error) = outcome, !(error is ModelBusyError) {
+                        failure = error; break
+                    }
                     stages.modelCallSeconds.append((clock.now - tc).seconds)
                 }
+                stages.modelCallEnds = ends
+                stages.modelTimeouts = ends.filter { $0 == .timeout || $0 == .busy }.count
                 let (metrics, prefix) = await model.finishExtraction(error: failure)
                 modelMetrics = metrics
                 stages.prefixReuse = prefix
                 stages.modelLoadSeconds = metrics.loadSeconds
-                if failure == nil { merged.engine = "\(out.engine)+\(model.versionTag)"; out = merged; modelStatus = "ok" }
+                if failure == nil { merged.engine = "\(out.engine)+\(model.versionTag)"; out = merged; modelStatus = ModelWatchdog.status(ends, skippedByUser: false) }
                 else { modelStatus = "error: \(failure!.localizedDescription)" }
                 if let kind = metrics.errorKind { modelStatus = "error[\(kind.rawValue)]: " + (metrics.errorMessage ?? "") }
                 modelSeconds = (clock.now - tm).seconds

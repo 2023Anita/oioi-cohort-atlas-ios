@@ -1785,3 +1785,9 @@ from strings_b17 import B17 as _B17
 for _k, _v in _B17.items():
     T[_k] = tuple(_v[:4])
     B16_HANT[_k] = _v[4]
+
+# b18 (大模型看门狗 / 跳过大模型): five-language rows, zh-Hant via the same table.
+from strings_b18 import B18 as _B18
+for _k, _v in _B18.items():
+    T[_k] = tuple(_v[:4])
+    B16_HANT[_k] = _v[4]

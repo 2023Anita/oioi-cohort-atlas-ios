@@ -12,6 +12,11 @@
 // timings are stored with each run (ExtractionRun.stages) and listed in the diagnostics section.
 // iOS 26: a BGContinuedProcessingTask keeps the work going when the person leaves the app (system progress UI).
 // The model never computes statistics: it copies values a record states; ModelPlanner.apply validates them.
+// b18 (device hang, build 13): every model call runs under ModelCallGuard — a time limit per call (measured speed × 4,
+// 90 s … 4 min), a part over its limit is cancelled and skipped while the other parts and records go on; no model call
+// starts while the app is in the background (UIApplication background time keeps the rest going), and a call that was
+// suspended there is retried once when the app is back; 跳过大模型 (this record / all) ends the model step at once and
+// keeps the quick result for review. Phase, seconds waited and time limit of the running part are published.
 
 import Foundation
 import Observation
@@ -19,6 +24,9 @@ import CohortCore
 import CohortStore
 #if canImport(BackgroundTasks)
 @preconcurrency import BackgroundTasks
+#endif
+#if canImport(UIKit)
+import UIKit
 #endif
 
 @MainActor
@@ -36,6 +44,25 @@ final class ExtractionQueue {
     @ObservationIgnored private var pending: [(Document, ProjectSnapshot, LabDictionary, Bool)] = []
     @ObservationIgnored private var worker: Task<Void, Never>?
     @ObservationIgnored private var states: [String: JobState] = [:]
+
+    // b18: skip / background / tests.
+    /// Records whose model step the person skipped; `skipAllModel` covers every record of this run.
+    @ObservationIgnored private var skipModelIds: Set<String> = []
+    private(set) var skipAllModel = false
+    private(set) var inBackground = false
+    @ObservationIgnored private(set) var backgroundEpoch = 0
+    @ObservationIgnored private var backgroundSince: Date?
+    @ObservationIgnored private(set) var lastBackgroundSeconds: Double = 0
+    #if canImport(UIKit)
+    @ObservationIgnored private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
+    #endif
+    /// Hosted tests: a stand-in model (used instead of ModelManager's), the watchdog's bounds, the suspension
+    /// threshold, and whether system background APIs may be used.
+    @ObservationIgnored var testModel: (any OnDeviceModel)?
+    @ObservationIgnored var timeoutBounds: (floor: Double, ceiling: Double)?
+    @ObservationIgnored var suspendThreshold = ModelWatchdog.suspendThreshold
+    @ObservationIgnored var tickInterval: Duration = .milliseconds(500)
+    @ObservationIgnored var systemBackgroundAllowed = !AppModel.isUITest && ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
 
     /// What the full step needs from the quick step (kept in memory between the two).
     private struct JobState {
@@ -73,8 +100,8 @@ final class ExtractionQueue {
     /// Queue records of one project (each must belong to a patient). Returns at once; work runs in the background.
     func enqueue(_ docs: [Document], model: AppModel) {
         guard let s = model.snapshot else { return }
-        let useModel = Self.simulated || ModelManager.shared.enabled
-        if !isActive { jobs.removeAll { $0.isFinished } ; barDismissed = false }
+        let useModel = testModel != nil || Self.simulated || ModelManager.shared.enabled
+        if !isActive { jobs.removeAll { $0.isFinished } ; barDismissed = false; skipAllModel = false; skipModelIds.removeAll() }
         for d in docs where !jobs.contains(where: { $0.id == d.id && !$0.isFinished }) {
             guard d.patientId != nil else { model.errorMessage = L("documents.needsPatient"); continue }
             jobs.removeAll { $0.id == d.id }
@@ -83,7 +110,7 @@ final class ExtractionQueue {
         }
         guard worker == nil, !pending.isEmpty else { return }
         running = true
-        ExtractionBackground.begin(queue: self)
+        if systemBackgroundAllowed { ExtractionBackground.begin(queue: self) }
         worker = Task { @MainActor [weak self] in
             await self?.drain(model: model)
         }
@@ -112,7 +139,10 @@ final class ExtractionQueue {
         saveRates()
         running = false
         worker = nil
-        ExtractionBackground.end(success: !jobs.contains { $0.step == .failed })
+        skipAllModel = false
+        skipModelIds.removeAll()
+        if systemBackgroundAllowed { ExtractionBackground.end(success: !jobs.contains { $0.step == .failed }) }
+        endBackgroundTime()
         model.toast = jobs.contains { $0.step == .failed } ? L("extract.toast.someFailed") : L("documents.extracted")
     }
 
@@ -215,7 +245,12 @@ final class ExtractionQueue {
         let clock = ContinuousClock()
         var stages = jobs.first { $0.id == id }?.stages ?? ExtractionStages()
         let engine: (any OnDeviceModel)?
-        if Self.simulated { engine = SimulatedExtractionModel.shared } else { engine = ModelManager.shared.engine() }
+        if let t = testModel { engine = t } else if Self.simulated { engine = SimulatedExtractionModel.shared } else { engine = ModelManager.shared.engine() }
+        if modelSkipped(id) {
+            // 跳过大模型 tapped before this record's model step began.
+            skipFull(id, st: st, stages: stages, model: model)
+            return
+        }
         guard let engine else {
             let reason = ModelManager.shared.unavailableReason
             update(id) { $0.modelSkippedReason = reason; $0.step = .saving }
@@ -231,35 +266,74 @@ final class ExtractionQueue {
         let tm = clock.now
         await engine.beginExtraction()
         var failure: (any Error)?
-        for (k, call) in plan.calls.enumerated() {
-            let tc = clock.now
-            do {
-                let answer = try await engine.generate(call)
-                ModelPlanner.apply(answer, call: call, input: input, fields: st.llmFields, out: &out, projectId: st.project.project.id,
-                                   modelVersion: engine.versionTag, dictionary: st.dictionary)
-            } catch {
-                failure = error
+        var ends: [ModelCallEnd] = [], limits: [Double] = [], attemptSeconds: [Double] = [], attemptParts: [Int] = []
+        var answered = 0, timeouts = 0, busy = 0, retries = 0
+        let bounds = timeoutBounds ?? ModelWatchdog.bounds()
+        calls: for (k, call) in plan.calls.enumerated() {
+            let limit = ModelWatchdog.limit(units: call.workUnits, secondsPerUnit: rates.secondsPerUnit, floor: bounds.floor, ceiling: bounds.ceiling)
+            limits.append(limit)
+            var attempt = 0
+            while true {
+                let tc = clock.now
+                update(id) { $0.callLimit = limit; $0.callWaited = 0; $0.callPhase = .preparing }
+                let outcome = await ModelCallGuard.run(call, engine: engine, limit: limit, hooks: hooks(for: id))
+                let secs = (clock.now - tc).seconds
+                ends.append(outcome.end)
+                attemptSeconds.append(secs)
+                attemptParts.append(k)
+                switch outcome {
+                case .answer(let answer):
+                    ModelPlanner.apply(answer, call: call, input: input, fields: st.llmFields, out: &out, projectId: st.project.project.id,
+                                       modelVersion: engine.versionTag, dictionary: st.dictionary)
+                    answered += 1
+                    stages.modelCallSeconds.append(secs)
+                    rates.noteCall(units: call.workUnits, seconds: secs)
+                case .suspended where attempt < ModelWatchdog.maxRetries:
+                    attempt += 1; retries += 1
+                    update(id) { $0.retries += 1 }
+                    continue                                  // the same part once more, now in the foreground
+                case .suspended, .timedOut:
+                    timeouts += 1                             // part skipped; the next parts and records go on
+                    stages.modelCallSeconds.append(secs)
+                    update(id) { $0.timeouts += 1 }
+                case .failed(let e) where e is ModelBusyError:
+                    busy += 1                                 // engine still stuck on a cancelled call: skip at once
+                    update(id) { $0.busyParts += 1 }
+                case .failed(let e):
+                    failure = e
+                    break calls
+                case .skipped:
+                    break calls
+                }
                 break
             }
-            let secs = (clock.now - tc).seconds
-            stages.modelCallSeconds.append(secs)
-            rates.noteCall(units: call.workUnits, seconds: secs)
-            update(id) { $0.modelDone = k + 1; $0.unitsDone += call.workUnits }
+            update(id) { $0.modelDone = k + 1; $0.unitsDone += call.workUnits; $0.callPhase = nil; $0.callWaited = 0 }
+            if modelSkipped(id) { break }
         }
+        let skippedByUser = modelSkipped(id)
         let (metrics, prefix) = await engine.finishExtraction(error: failure)
         stages.modelSeconds = (clock.now - tm).seconds
         stages.modelLoadSeconds = metrics.loadSeconds
         stages.prefixReuse = prefix
-        var status = failure == nil ? "ok" : "error: \(failure!.localizedDescription)"
-        if let kind = metrics.errorKind { status = "error[\(kind.rawValue)]: " + (metrics.errorMessage ?? "") }
-        if failure == nil { out.engine = "\(out.engine)+\(engine.versionTag)" }
+        stages.modelCallEnds = ends
+        stages.modelCallLimits = limits
+        stages.modelAttemptSeconds = attemptSeconds
+        stages.modelAttemptParts = attemptParts
+        stages.modelTimeouts = timeouts + busy
+        stages.modelRetries = retries
+        stages.modelSkippedByUser = skippedByUser ? true : nil
+        var status = failure == nil ? ModelWatchdog.status(ends, skippedByUser: skippedByUser) : "error: \(failure!.localizedDescription)"
+        if failure != nil, let kind = metrics.errorKind { status = "error[\(kind.rawValue)]: " + (metrics.errorMessage ?? "") }
+        // Answers that came back are merged even when other parts timed out or the rest was skipped.
+        let merge = failure == nil && answered > 0
+        if merge { out.engine = "\(out.engine)+\(engine.versionTag)" }
         update(id) { $0.step = .saving }
         let ts = clock.now
         stages.totalSeconds = (ts - st.started).seconds
         // A failed model step keeps the quick result (already saved); only the run record is added.
         let run = makeRun(st, output: out, stages: stages, modelStatus: status, metrics: metrics)
         model.perform({ repo in
-            if failure == nil {
+            if merge {
                 try repo.saveExtraction(out, document: st.document, actor: model.reviewer, run: run)
                 _ = try repo.runDerivations(projectId: st.project.project.id, actor: "rule")
             } else {
@@ -268,9 +342,98 @@ final class ExtractionQueue {
         })
         stages.saveSeconds += (clock.now - ts).seconds
         st.output = out
-        update(id) { $0.stages = stages; $0.step = .done; if failure != nil { $0.error = status } }
+        update(id) {
+            $0.stages = stages; $0.step = .done; $0.callPhase = nil
+            if failure != nil { $0.error = status }
+            if skippedByUser { $0.modelSkippedByUser = true }
+        }
         remember(st.document.fileName, stages)
         states[id] = nil
+    }
+
+    // MARK: b18 skip + background
+
+    private func modelSkipped(_ id: String) -> Bool { skipAllModel || skipModelIds.contains(id) }
+
+    /// 跳过大模型 for one record: its running call is cancelled (ModelCallGuard sees the request within half a second)
+    /// and its quick result is kept for review.
+    func skipModel(_ id: String) {
+        guard let j = jobs.first(where: { $0.id == id }), !j.isFinished, j.usesModel else { return }
+        skipModelIds.insert(id)
+    }
+
+    /// 跳过大模型 for every record of this run (also those still waiting).
+    func skipModelForAll() {
+        guard isActive else { return }
+        skipAllModel = true
+    }
+
+    /// Whether 跳过大模型 makes sense now (a record still waits for or runs its model step).
+    var canSkipModel: Bool {
+        !skipAllModel && jobs.contains { !$0.isFinished && $0.usesModel && !skipModelIds.contains($0.id) }
+    }
+
+    /// The record that is in its model step now.
+    var modelJob: ExtractionJobProgress? { jobs.first { $0.step == .model } }
+
+    /// Model step of a record skipped before it began: the quick result (already saved) stays; the run is recorded.
+    private func skipFull(_ id: String, st: JobState, stages: ExtractionStages, model: AppModel) {
+        var stages = stages
+        stages.totalSeconds = (ContinuousClock.now - st.started).seconds
+        stages.modelSkippedByUser = true
+        let run = makeRun(st, output: st.output ?? ExtractionOutput(), stages: stages, modelStatus: "skipped: user", metrics: nil)
+        model.perform({ try $0.saveExtractionRun(run) })
+        update(id) { $0.stages = stages; $0.step = .done; $0.modelSkippedByUser = true }
+        remember(st.document.fileName, stages)
+        states[id] = nil
+    }
+
+    private func hooks(for id: String) -> ModelCallGuard.Hooks {
+        var h = ModelCallGuard.Hooks()
+        h.skipRequested = { [weak self] in self?.modelSkipped(id) ?? true }
+        h.inBackground = { [weak self] in self?.inBackground ?? false }
+        h.backgroundEpoch = { [weak self] in self?.backgroundEpoch ?? 0 }
+        h.lastBackgroundSeconds = { [weak self] in self?.lastBackgroundSeconds ?? 0 }
+        h.suspendThreshold = suspendThreshold
+        h.tickInterval = tickInterval
+        h.tick = { [weak self] phase, waited in
+            self?.update(id) { $0.callPhase = phase; $0.callWaited = waited }
+        }
+        return h
+    }
+
+    /// Scene phase → background: ask the system for background time (rules, saving and a call already near its end
+    /// can finish); no new model call starts until the app is open again.
+    func appDidEnterBackground() {
+        guard !inBackground else { return }
+        inBackground = true
+        backgroundEpoch += 1
+        backgroundSince = Date()
+        #if canImport(UIKit)
+        if systemBackgroundAllowed, isActive, backgroundTask == .invalid {
+            backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "ca.extract") { [weak self] in
+                MainActor.assumeIsolated { self?.endBackgroundTime() }
+            }
+        }
+        #endif
+    }
+
+    /// Scene phase → active: a call that ran through a long background stay is cancelled and retried once by the guard.
+    func appDidBecomeActive() {
+        guard inBackground else { return }
+        lastBackgroundSeconds = backgroundSince.map { Date().timeIntervalSince($0) } ?? 0
+        backgroundSince = nil
+        inBackground = false
+        endBackgroundTime()
+    }
+
+    private func endBackgroundTime() {
+        #if canImport(UIKit)
+        if backgroundTask != .invalid {
+            UIApplication.shared.endBackgroundTask(backgroundTask)
+            backgroundTask = .invalid
+        }
+        #endif
     }
 
     private func makeRun(_ st: JobState, output: ExtractionOutput, stages: ExtractionStages, modelStatus: String, metrics: ModelRunMetrics?) -> ExtractionRun {
@@ -298,16 +461,51 @@ final class ExtractionQueue {
     nonisolated static let simulatedRuleSeconds = 0.6
 }
 
-/// UI tests only: answers every planned call after a pause with an empty (valid) answer. No patient data leaves.
+/// UI tests (-CA_B17_SIM) and hosted tests: answers every planned call after a pause with an empty (valid) answer.
+/// No patient data leaves. b18 test hooks (UI tests pass them as launch arguments, i.e. UserDefaults):
+///   CA_B18_HANG = n     the n-th call (1-based, counted over the whole launch) never answers on its first attempt and
+///                       ignores cancellation, like a stuck GPU call; a retry of that part answers normally;
+///   CA_B18_HANG_ALL     every call hangs (for 跳过大模型).
 actor SimulatedExtractionModel: OnDeviceModel {
-    static let shared = SimulatedExtractionModel()
+    static let shared = SimulatedExtractionModel(hangCall: launchInt("-CA_B18_HANG"),
+                                                 hangAll: ProcessInfo.processInfo.arguments.contains("-CA_B18_HANG_ALL"))
+    private static func launchInt(_ flag: String) -> Int {
+        let a = ProcessInfo.processInfo.arguments
+        guard let i = a.firstIndex(of: flag), i + 1 < a.count else { return 0 }
+        return Int(a[i + 1]) ?? 0
+    }
     nonisolated let versionTag = "sim-model"
+    nonisolated let monitor = ModelCallMonitor()
+    private let hangCall: Int
+    private let hangAll: Bool
+    private let answerSeconds: Double
+    private(set) var calls = 0
+    private(set) var cancels = 0
+    /// Hangs stop after this long (so a hosted test never leaves a task behind for good).
+    private let hangLimit: Double
+
+    init(hangCall: Int = 0, hangAll: Bool = false, answerSeconds: Double = 1.6, hangLimit: Double = 900) {
+        self.hangCall = hangCall; self.hangAll = hangAll; self.answerSeconds = answerSeconds; self.hangLimit = hangLimit
+    }
+
     func beginExtraction() {}
     func generate(_ call: ModelCall) async throws -> String {
-        try await Task.sleep(for: .seconds(1.6))
+        calls += 1
+        let n = calls
+        monitor.set(.prefill, promptCharacters: call.system.count + call.user.count, prefillTokensPerSecond: 4_000)
+        if hangAll || n == hangCall {
+            // A stuck native call: never returns, ignores Task cancellation and Conversation.cancel().
+            let t0 = Date()
+            while Date().timeIntervalSince(t0) < hangLimit {
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+            throw CancellationError()
+        }
+        try await Task.sleep(for: .seconds(answerSeconds))
         return call.kind == .fields ? #"{"f":[]}"# : #"{"diagnoses":[],"procedures":[],"medications":[],"allergies":[],"lab_corrections":[],"f":[]}"#
     }
-    func finishExtraction(error: (any Error)?) -> (ModelRunMetrics, String) { (ModelRunMetrics(), "clone") }
+    func cancelCurrent() { cancels += 1 }
+    func finishExtraction(error: (any Error)?) -> (ModelRunMetrics, String) { (ModelRunMetrics(), "fresh") }
     func runMetrics() -> ModelRunMetrics { ModelRunMetrics() }
     func deviceTest() async -> ModelDeviceTest {
         ModelDeviceTest(deviceModel: "sim", physicalMemoryBytes: 0, modelFileBytes: 0, runtime: "sim", metrics: ModelRunMetrics(), answerSeconds: nil, answerPreview: "")

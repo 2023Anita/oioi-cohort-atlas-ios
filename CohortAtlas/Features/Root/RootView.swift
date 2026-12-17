@@ -107,6 +107,8 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in
             // b11: a delete waiting in its undo window is carried out when the app leaves the foreground.
             if phase == .background { model.finishUndoWindow() }
+            // b18: no model call starts in the background; a call suspended there is retried once when the app is back.
+            if phase == .background { model.extraction.appDidEnterBackground() } else if phase == .active { model.extraction.appDidBecomeActive() }
             if AppModel.isUITest { return }
             if phase == .active { model.nearby.refresh() } else if phase == .background { model.nearby.stop() }
         }

@@ -1,0 +1,38 @@
+# b18 strings (columns zh-Hans, en, ja, de, zh-Hant): model watchdog — phase and seconds waited of the running part,
+# 跳过大模型 (this record / all), how each part ended, timeouts and retries in the diagnostics.
+# Merged into strings_table.T and the zh-Hant table (B16_HANT) by strings_table.py.
+B18 = {
+    'extract.step.modelLive': ('大模型 第 %1$lld/%2$lld 块 · %3$@ · 已等 %4$@', 'Model · part %1$lld of %2$lld · %3$@ · %4$@ so far', 'モデル · %1$lld/%2$lld ブロック · %3$@ · 経過 %4$@', 'Modell · Teil %1$lld von %2$lld · %3$@ · seit %4$@', '大模型 第 %1$lld/%2$lld 塊 · %3$@ · 已等 %4$@'),
+    'extract.step.doneModelSkipped': ('已保留快速结果（已跳过大模型）', 'Quick result kept (model skipped)', '速報結果を保持（モデルをスキップ）', 'Schnellergebnis behalten (Modell übersprungen)', '已保留快速結果（已跳過大模型）'),
+    'extract.step.donePartial': ('完成（规则 + 大模型，%lld 块超时已跳过）', 'Done (rules + model, %lld part(s) timed out and skipped)', '完了（ルール＋モデル、%lld ブロックはタイムアウトでスキップ）', 'Fertig (Regeln + Modell, %lld Teil(e) wegen Zeitüberschreitung übersprungen)', '完成（規則 + 大模型，%lld 塊逾時已跳過）'),
+    'extract.step.doneModelTimeout': ('已保留快速结果（大模型超时）', 'Quick result kept (model timed out)', '速報結果を保持（モデルがタイムアウト）', 'Schnellergebnis behalten (Modell-Zeitüberschreitung)', '已保留快速結果（大模型逾時）'),
+    'extract.phase.waitingForeground': ('等待回到前台', 'waiting for the app to be open', 'アプリが前面に戻るのを待機中', 'wartet, bis die App wieder offen ist', '等待回到前景'),
+    'extract.phase.loading': ('加载模型', 'loading the model', 'モデルを読み込み中', 'Modell wird geladen', '載入模型'),
+    'extract.phase.preparing': ('准备中', 'preparing', '準備中', 'wird vorbereitet', '準備中'),
+    'extract.phase.prefill': ('读入', 'reading the text', 'テキストを読み込み中', 'liest den Text', '讀入'),
+    'extract.phase.generating': ('生成', 'writing the answer', '回答を生成中', 'schreibt die Antwort', '生成'),
+    'extract.end.ok': ('完成', 'done', '完了', 'fertig', '完成'),
+    'extract.end.timeout': ('超时，已跳过', 'timed out, skipped', 'タイムアウト、スキップ', 'Zeitüberschreitung, übersprungen', '逾時，已跳過'),
+    'extract.end.suspended': ('后台被挂起，回到前台后重试', 'suspended in the background, retried', 'バックグラウンドで中断、前面に戻って再試行', 'im Hintergrund angehalten, erneut versucht', '背景被掛起，回到前景後重試'),
+    'extract.end.skipped': ('已跳过大模型', 'model skipped', 'モデルをスキップ', 'Modell übersprungen', '已跳過大模型'),
+    'extract.end.busy': ('大模型无响应，已跳过', 'model not responding, skipped', 'モデルが応答せず、スキップ', 'Modell reagiert nicht, übersprungen', '大模型無回應，已跳過'),
+    'extract.end.error': ('出错', 'error', 'エラー', 'Fehler', '出錯'),
+    'extract.skip.current': ('跳过这份病历的大模型', 'Skip the model for this record', 'この記録のモデル処理をスキップ', 'Modell für diesen Befund überspringen', '跳過這份病歷的大模型'),
+    'extract.skip.all': ('全部跳过大模型', 'Skip the model for all records', 'すべての記録でモデル処理をスキップ', 'Modell für alle Befunde überspringen', '全部跳過大模型'),
+    'extract.skip.footer': (
+        '跳过后立即结束大模型步骤，保留规则读到的快速结果，待核对。以后可以对这份病历重新抽取。',
+        'The model step ends at once; the quick result from the rules is kept for review. You can extract the record again later.',
+        'モデル処理をすぐに終了し、ルールによる速報結果を確認待ちとして保持します。あとで記録を再抽出できます。',
+        'Der Modellschritt endet sofort; das Schnellergebnis der Regeln bleibt zur Prüfung erhalten. Sie können den Befund später erneut extrahieren.',
+        '跳過後立即結束大模型步驟，保留規則讀到的快速結果，待核對。以後可以對這份病歷重新抽取。'),
+    'extract.diag.live': ('第 %1$lld/%2$lld 块 · %3$@ · 已等 %4$@ · 上限 %5$lld 秒', 'Part %1$lld of %2$lld · %3$@ · %4$@ so far · limit %5$lld s', '%1$lld/%2$lld ブロック · %3$@ · 経過 %4$@ · 上限 %5$lld 秒', 'Teil %1$lld von %2$lld · %3$@ · seit %4$@ · Limit %5$lld s', '第 %1$lld/%2$lld 塊 · %3$@ · 已等 %4$@ · 上限 %5$lld 秒'),
+    'extract.diag.timeouts': ('超时 %1$lld 次 · 回前台重试 %2$lld 次', 'Timeouts %1$lld · retries after background %2$lld', 'タイムアウト %1$lld 回 · 再試行 %2$lld 回', 'Zeitüberschreitungen %1$lld · Wiederholungen %2$lld', '逾時 %1$lld 次 · 回前景重試 %2$lld 次'),
+    'extract.diag.call': ('第 %lld 块', 'Part %lld', '%lld ブロック目', 'Teil %lld', '第 %lld 塊'),
+    'extract.diag.limit': ('上限 %lld 秒', 'limit %lld s', '上限 %lld 秒', 'Limit %lld s', '上限 %lld 秒'),
+    'extract.diag.phaseNote': (
+        '每块有时间上限（按本机实测速度估算，90 秒至 4 分钟），超时会取消并跳过该块，其余块和病历继续。App 在后台时不启动大模型，回到前台后继续；被挂起的块会重试一次。“读入/生成”按实测速度估计。',
+        'Each part has a time limit (estimated from this device’s measured speed, 90 s to 4 min); a part over it is cancelled and skipped, and the other parts and records go on. The model does not start while the app is in the background and continues when it is open again; a suspended part is retried once. “Reading / writing” is estimated from the measured speed.',
+        '各ブロックには時間の上限があります（この端末の実測速度から推定、90 秒〜4 分）。超えたブロックは取り消してスキップし、ほかのブロックと記録は続行します。アプリがバックグラウンドの間はモデルを開始せず、前面に戻ると続行します。中断されたブロックは 1 回再試行します。「読み込み／生成」は実測速度からの推定です。',
+        'Jeder Teil hat ein Zeitlimit (aus der gemessenen Geschwindigkeit dieses Geräts geschätzt, 90 s bis 4 min); ein Teil darüber wird abgebrochen und übersprungen, die übrigen Teile und Befunde laufen weiter. Im Hintergrund startet das Modell nicht und setzt fort, sobald die App wieder offen ist; ein angehaltener Teil wird einmal wiederholt. „Lesen / Schreiben“ ist aus der gemessenen Geschwindigkeit geschätzt.',
+        '每塊有時間上限（按本機實測速度估算，90 秒至 4 分鐘），逾時會取消並跳過該塊，其餘塊和病歷繼續。App 在背景時不啟動大模型，回到前景後繼續；被掛起的塊會重試一次。「讀入/生成」按實測速度估計。'),
+}
