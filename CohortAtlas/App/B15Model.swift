@@ -46,6 +46,8 @@ extension AppModel {
 
     /// The 修正卡 save window (the user asked for about five seconds).
     nonisolated static let fixUndoSeconds: TimeInterval = 5
+    /// b20 (A27): a batch confirmation can be undone for 30 s.
+    nonisolated static let batchUndoSeconds: TimeInterval = 30
 
     // MARK: 继续上次
 
@@ -95,7 +97,7 @@ extension AppModel {
         switch focus.origin {
         case .inbox: openInbox(item: focus.itemId, bucket: inboxBucket)
         case .qc: section = .qc
-        case .missing: section = .missing
+        case .missing: openInbox(bucket: .missing)
         case .resume: openInbox()
         }
     }
@@ -224,7 +226,7 @@ extension AppModel {
     func workTitle(_ item: WorkItem) -> String {
         var parts: [String] = []
         if let p = item.patientId.flatMap({ patient($0) }) { parts.append(p.studyCode) }
-        if let k = item.fieldKey, let f = field(k) { parts.append("\(f.displayId) \(f.displayLabel)") }
+        if let k = item.fieldKey, let f = field(k) { parts.append(FieldCodes.label(f)) }
         else {
             switch item.subject {
             case .lab(let id): if let l = lab(id) { parts.append(itemName(l.itemId) == "—" ? l.rawName : itemName(l.itemId)) }
@@ -251,7 +253,7 @@ extension AppModel {
     /// QC finding as a sentence in the in-app language (same as the QC page).
     func qcMessage(_ i: QCIssue) -> String {
         let m = QCExplain.message(i,
-                                  fieldLabel: { key in self.field(key).map { "\($0.displayId) \($0.displayLabel)" } ?? key },
+                                  fieldLabel: { key in self.field(key).map { FieldCodes.label($0) } ?? key },
                                   codeLabel: { key, code in
                                       guard let c = self.field(key)?.codingTable?.codes.first(where: { $0.code == code }) else { return code }
                                       return AppLanguage.shared.code.hasPrefix("zh") || c.labelEn.isEmpty ? c.label : c.labelEn

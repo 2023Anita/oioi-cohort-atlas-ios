@@ -10,10 +10,11 @@ final class B11WorkflowTests: XCTestCase {
         let app = ["today", "inbox", "overview", "patients", "fields", "missing", "documents", "review", "qc", "cohort", "versions", "export", "evaluation", "sharing"]
         let all = WorkflowLayout.allSections
         XCTAssertEqual(all.count, Set(all).count, "no section twice")
-        XCTAssertEqual(Set(all), Set(app), "no section missing or invented")
+        XCTAssertEqual(Set(all + WorkflowLayout.folded), Set(app), "no section missing or invented")
+        XCTAssertTrue(Set(all).isDisjoint(with: WorkflowLayout.folded), "b20: 核对 / 缺失 are in 待处理, not the sidebar")
         XCTAssertEqual(WorkflowGroup.allCases, [.collect, .organize, .analyze, .publish])
         XCTAssertEqual(WorkflowGroup.collect.sections, ["patients", "documents"])
-        XCTAssertEqual(Array(WorkflowGroup.organize.sections.prefix(3)), ["review", "missing", "qc"])
+        XCTAssertEqual(WorkflowGroup.organize.sections, ["qc", "evaluation"])
         XCTAssertEqual(WorkflowGroup.analyze.sections, ["cohort", "fields"])
         XCTAssertEqual(WorkflowGroup.publish.sections, ["versions", "export", "sharing"])
         XCTAssertNil(WorkflowLayout.group(of: "overview"))

@@ -7,6 +7,17 @@ import CohortCore
 struct PrimaryButtonStyle: ButtonStyle {
     var prominent = true
     func makeBody(configuration: Configuration) -> some View {
+        PrimaryButtonBody(configuration: configuration, prominent: prominent)
+    }
+}
+
+/// b20 (A3): a disabled button looks disabled — grey fill, faded text (it looked exactly like an enabled one, so a tap
+/// on 确认并下一条 before choosing 原文 / 抽取值 seemed to do nothing).
+private struct PrimaryButtonBody: View {
+    let configuration: ButtonStyleConfiguration
+    let prominent: Bool
+    @Environment(\.isEnabled) private var isEnabled
+    var body: some View {
         configuration.label
             .font(.system(.subheadline, weight: .semibold))
             .lineLimit(2)
@@ -15,8 +26,8 @@ struct PrimaryButtonStyle: ButtonStyle {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 16)
             .frame(minHeight: Theme.buttonHeight)
-            .foregroundStyle(prominent ? Color.white : Theme.accent)
-            .background(prominent ? Theme.accentFill : Theme.accentSoft,
+            .foregroundStyle(!isEnabled ? Theme.textTertiary : (prominent ? Color.white : Theme.accent))
+            .background(!isEnabled ? Theme.well : (prominent ? Theme.accentFill : Theme.accentSoft),
                         in: RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous))
             .opacity(configuration.isPressed ? 0.8 : 1)
             .contentShape(Rectangle())
@@ -25,6 +36,14 @@ struct PrimaryButtonStyle: ButtonStyle {
 
 struct QuietButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
+        QuietButtonBody(configuration: configuration)
+    }
+}
+
+private struct QuietButtonBody: View {
+    let configuration: ButtonStyleConfiguration
+    @Environment(\.isEnabled) private var isEnabled
+    var body: some View {
         configuration.label
             .font(.system(.subheadline, weight: .medium))
             .lineLimit(2)
@@ -33,10 +52,10 @@ struct QuietButtonStyle: ButtonStyle {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 14)
             .frame(minHeight: Theme.buttonHeight - 6)
-            .foregroundStyle(Theme.textPrimary)
+            .foregroundStyle(isEnabled ? Theme.textPrimary : Theme.textTertiary)
             .background(Theme.well, in: RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous).strokeBorder(Theme.hairline, lineWidth: Theme.hairlineWidth))
-            .opacity(configuration.isPressed ? 0.75 : 1)
+            .opacity(configuration.isPressed ? 0.75 : (isEnabled ? 1 : 0.6))
     }
 }
 
@@ -155,6 +174,37 @@ struct ConfidenceBadge: View {
                 .fixedSize()
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// b20 (A1): a row of the read-only record page that still waits — its status and confidence, no buttons (核对 happens
+/// in 待处理 only, reached by "N 项待核对 →" at the top of the page).
+struct PendingStatusLine: View {
+    let confidence: Double
+    var body: some View {
+        HStack(spacing: 8) {
+            ReviewStatusPill(status: .pending)
+            ConfidenceBadge(confidence: confidence)
+            Spacer()
+        }
+    }
+}
+
+/// b20 (A20): a model value that is not what the report prints (报告原文 77 → 7.7).
+enum LabLiteral {
+    static func number(_ s: String) -> Double? {
+        let half = String(s.unicodeScalars.map { u -> Character in
+            if (0xFF10...0xFF19).contains(u.value) { return Character(UnicodeScalar(u.value - 0xFEE0)!) }
+            if u.value == 0xFF0E { return "." }
+            return Character(u)
+        })
+        guard let r = half.range(of: #"-?\d+(\.\d+)?"#, options: .regularExpression) else { return nil }
+        return Double(half[r])
+    }
+    static func differs(_ l: LabResult) -> Bool {
+        guard !l.valueRaw.isEmpty, l.valueRaw != l.displayValue else { return false }
+        guard let a = number(l.valueRaw), let b = number(l.displayValue) else { return false }
+        return abs(a - b) > 1e-9 * max(1, abs(a))
     }
 }
 

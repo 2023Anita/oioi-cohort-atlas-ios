@@ -89,7 +89,7 @@ struct OnboardingCard: View {
         case .patient: model.section = .patients
         case .document: model.addRecordsPatientId = nil; model.showAddRecords = true
         case .extraction: model.section = .documents
-        case .review: model.section = .review
+        case .review: model.openInbox(bucket: .review)
         case .export: model.section = .export
         }
     }

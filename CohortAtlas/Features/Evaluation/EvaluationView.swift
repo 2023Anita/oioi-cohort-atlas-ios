@@ -241,7 +241,7 @@ struct EvaluationView: View {
             }
             return String(parts[1].drop { $0 == "?" })
         case "event": return L("event.\(parts[1])")
-        case "field": return model.field(parts[1]).map { "\($0.displayId) \($0.displayLabel)" } ?? parts[1]
+        case "field": return model.field(parts[1]).map { FieldCodes.label($0) } ?? parts[1]
         default: return key
         }
     }

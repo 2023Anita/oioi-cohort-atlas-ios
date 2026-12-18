@@ -277,7 +277,9 @@ struct ExtractionProgressView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(L("common.done")) { dismiss() }.accessibilityIdentifier("extract.detail.done")
+                    // b20 (A25): the extraction goes on — the button only folds the sheet away.
+                    Button(model.extraction.isActive ? L("extract.detail.hide") : L("common.done")) { dismiss() }
+                        .accessibilityIdentifier("extract.detail.done")
                 }
             }
         }

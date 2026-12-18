@@ -381,6 +381,8 @@ struct AddRecordsSheet: View {
     @State private var loading = false
     /// b16: 用这份病历新建患者 from a result row.
     @State private var newPatientFor: InboxSheet.NewPatientTarget?
+    /// b20 (A16): 新建患者并全部归档 for a group of records from one bound PDF / folder.
+    @State private var groupTarget: RecordGroupTarget?
 
     var body: some View {
         NavigationStack {
@@ -411,6 +413,11 @@ struct AddRecordsSheet: View {
         .interactiveDismissDisabled(model.importRun != nil && model.importRun?.phase != .running)
         .sheet(item: $newPatientFor) { t in
             NewPatientFromRecordSheet(documentId: t.id) { RecordImport.refreshAssignments(model: model) }
+                .appLanguage()
+                .presentationDetents([.large])
+        }
+        .sheet(item: $groupTarget) { g in
+            NewPatientFromRecordSheet(documentId: g.id, alsoFile: g.others) { RecordImport.refreshAssignments(model: model) }
                 .appLanguage()
                 .presentationDetents([.large])
         }
@@ -609,6 +616,31 @@ struct AddRecordsSheet: View {
     /// b16: may this device make a patient from a record (identity table here, or the owner can turn it on)?
     private var canMakePatientFromRecord: Bool { !model.readOnly && (model.isIdentityAdmin || model.canEnableIdentity) }
 
+    /// b20 (A16): unfiled records of this batch from one bound PDF (or one archive folder), two or more.
+    private func recordGroups(_ run: ImportRun) -> [RecordGroupTarget] {
+        var order: [String] = []
+        var byKey: [String: [ImportRunItem]] = [:]
+        for i in run.items where i.assignedPatientId == nil {
+            let key: String? = i.folder.map { "f:" + $0 } ?? (i.segment != nil ? i.originalName.map { "b:" + $0 } : nil)
+            guard let key else { continue }
+            if byKey[key] == nil { order.append(key) }
+            byKey[key, default: []].append(i)
+        }
+        return order.compactMap { k in
+            guard let list = byKey[k], list.count >= 2 else { return nil }
+            return RecordGroupTarget(id: list[0].id, others: list.dropFirst().map(\.id), isBound: list.contains { $0.segment != nil })
+        }
+    }
+
+    /// b20 (A18): an archive folder is often named after the patient (病历_沈建明) — shown only on the identity-admin
+    /// device outside privacy mode; elsewhere it reads 文件夹 1, 2 … (the folder name is never stored or exported).
+    private func shownFolder(_ folder: String, _ run: ImportRun) -> String {
+        if model.isIdentityAdmin && !model.privacyMode { return folder }
+        var seen: [String] = []
+        for i in run.items { if let f = i.folder, !seen.contains(f) { seen.append(f) } }
+        return LF("addRecords.folderN", (seen.firstIndex(of: folder) ?? 0) + 1)
+    }
+
     private func review(_ run: ImportRun) -> some View {
         List {
             Section {
@@ -638,6 +670,28 @@ struct AddRecordsSheet: View {
                     Text(L("addRecords.skipped.header"))
                 }
             }
+            // b20 (A16): records cut from one bound PDF (or in one archive folder) that wait together — one tap makes the
+            // patient from the first and files them all (the identity table would file most of them anyway, but the
+            // person could not tell that from six rows each saying 进入待归档).
+            let groups = recordGroups(run)
+            if !groups.isEmpty && canMakePatientFromRecord {
+                Section {
+                    ForEach(groups) { g in
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label(LF("addRecords.group.title", g.others.count + 1), systemImage: "person.2.crop.square.stack")
+                                .font(Theme.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                            Text(g.isBound ? L("addRecords.group.bound") : L("addRecords.group.folder"))
+                                .font(Theme.caption).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                            Button { groupTarget = g } label: {
+                                Label(L("addRecords.group.action"), systemImage: "person.crop.circle.badge.plus").frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.primary)
+                            .accessibilityIdentifier("addRecords.group.newPatient")
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+            }
             if !run.items.isEmpty {
                 Section {
                     ForEach(run.items) { item in
@@ -650,7 +704,7 @@ struct AddRecordsSheet: View {
                                     .accessibilityIdentifier("addRecords.segment")
                             }
                             if let folder = item.folder {
-                                Label(folder, systemImage: "folder").font(Theme.caption).foregroundStyle(Theme.textTertiary)
+                                Label(shownFolder(folder, run), systemImage: "folder").font(Theme.caption).foregroundStyle(Theme.textTertiary)
                                     .lineLimit(1).truncationMode(.middle)
                             }
                             if let o = item.originalName, o != item.fileName {
@@ -703,6 +757,13 @@ struct AddRecordsSheet: View {
         }
         .listStyle(.insetGrouped)
     }
+}
+
+/// b20 (A16): the first record of a group (the patient is made from it) and the rest, filed with it.
+struct RecordGroupTarget: Identifiable, Hashable {
+    let id: String
+    let others: [String]
+    let isBound: Bool
 }
 
 // MARK: - 待归档 inbox

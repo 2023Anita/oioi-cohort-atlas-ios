@@ -67,7 +67,7 @@ struct OverviewView: View {
                     Divider().overlay(Theme.hairline)
                     step(3, L("workflow.documents"), done: !(s?.documents.isEmpty ?? true)) { model.section = .documents }
                     Divider().overlay(Theme.hairline)
-                    step(4, L("workflow.review"), done: model.pendingLabs.isEmpty && !(s?.labs.isEmpty ?? true)) { model.section = .review }
+                    step(4, L("workflow.review"), done: model.pendingLabs.isEmpty && !(s?.labs.isEmpty ?? true)) { model.openInbox(bucket: .review) }
                     Divider().overlay(Theme.hairline)
                     step(5, L("workflow.qc"), done: !model.qcIssues.contains { $0.severity == .error }) { model.section = .qc }
                     Divider().overlay(Theme.hairline)

@@ -203,7 +203,7 @@ struct ExportView: View {
         do {
             let r = recipe
             let url = try ExportService.export(recipe: r, snapshot: s, useVersion: useVersion, dictionary: model.labDictionary,
-                                               openQCIssues: model.qcIssues.count,
+                                               openQCIssues: model.openQCCount,
                                                reviewTrace: try? model.repository?.reviewTrace(projectId: s.project.id))
             shareURL = url
             try model.repository?.logExport(projectId: s.project.id, recipe: r, versionId: url.deletingPathExtension().lastPathComponent, actor: model.reviewer)

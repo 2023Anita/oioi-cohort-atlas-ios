@@ -117,12 +117,15 @@ extension AppModel {
     /// `alsoUndo` holds the spot-check cards as they were before (they offer no undo of their own), `total` the count
     /// the bar names.
     @discardableResult
-    func confirmBatch(_ items: [WorkItem], alsoUndo: [ReviewUndo] = [], total: Int? = nil) -> Bool {
+    /// b20 (A27): one bar — "已确认 N 项（抽检 n/n 无误）· 撤销" — kept 30 s (a toast and a separate 10 s undo bar before).
+    func confirmBatch(_ items: [WorkItem], alsoUndo: [ReviewUndo] = [], total: Int? = nil, samples: Int? = nil) -> Bool {
         guard let pid = project?.id else { return false }
         let targets = items.flatMap(reviewTargets)
         let previous = undoSnapshot(targets) + alsoUndo
         if previous.isEmpty { return true }
-        return decide(previous, message: LF("batch.done", total ?? items.count)) { repo in
+        let n = total ?? items.count
+        let message = samples.map { LF("batch.doneAudited", n, $0, $0) } ?? LF("batch.done", n)
+        return decide(previous, message: message, seconds: AppModel.batchUndoSeconds) { repo in
             // Confirmed after a spot check of its cards with the original shown.
             if !targets.isEmpty {
                 try repo.confirmReview(targets, projectId: pid, actor: self.reviewer, sawOriginal: true, batch: true)

@@ -60,7 +60,7 @@ struct AppTabBar: View {
 
     var body: some View {
         let current = AppTab.of(model.section)
-        let total = model.workQueue.total
+        let total = model.workQueue.badgeCount
         HStack(spacing: 2) {
             ForEach(AppTab.allCases) { t in
                 let on = current == t
@@ -71,7 +71,7 @@ struct AppTabBar: View {
                             // b15 polish: the badge sits on the icon's top-right corner instead of covering the tray.
                             .overlay(alignment: .topLeading) {
                                 if t == .inbox && total > 0 {
-                                    Text(total > 999 ? "999+" : "\(total)")
+                                    Text(WorkQueue.badgeText(total))
                                         .font(.system(size: 11, weight: .bold)).monospacedDigit()
                                         .foregroundStyle(.white)
                                         .padding(.horizontal, 5).frame(minWidth: 19, minHeight: 19)

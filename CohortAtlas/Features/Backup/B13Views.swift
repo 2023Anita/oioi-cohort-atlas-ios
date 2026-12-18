@@ -257,7 +257,7 @@ struct BackupSettingsSection: View {
     @State private var showRestore = false
     var body: some View {
         Section {
-            KeyValueRow(key: L("backup.last"), value: model.lastBackupAt.map { DayMath.iso($0) + " UTC" } ?? L("backup.never"), mono: model.lastBackupAt != nil,
+            KeyValueRow(key: L("backup.last"), value: model.lastBackupAt.map { LocalTime.text($0) } ?? L("backup.never"), mono: model.lastBackupAt != nil,
                         note: LibraryBackup.daysSince(model.lastBackupAt).map { LF("next.backup.days", $0) })
             Button { showBackup = true } label: { Label(L("backup.make"), systemImage: "externaldrive.badge.plus") }
                 .disabled(model.repository == nil)
@@ -646,10 +646,12 @@ struct ExportReviewStateSection: View {
 
     var body: some View {
         let pending = CohortRepository.pendingReviewCount(model.snapshot?.values ?? [], fieldKeys: chosen)
-        let qc = model.qcIssues.count
+        // b20 (A11): the pills read the same numbers as 待处理 / 概览; the line below names the chosen variables' own.
+        let reviewAll = model.pendingReviewCount
+        let qc = model.openQCCount
         Section {
             HStack(spacing: 10) {
-                Pill(text: LF("export.review.pending", pending), tint: pending > 0 ? Theme.caution : Theme.success)
+                Pill(text: LF("export.review.pending", reviewAll), tint: reviewAll > 0 ? Theme.caution : Theme.success)
                 Pill(text: LF("export.review.qc", qc), tint: qc > 0 ? Theme.caution : Theme.success)
             }
             .accessibilityElement(children: .combine)

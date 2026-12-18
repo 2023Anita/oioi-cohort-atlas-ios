@@ -54,21 +54,27 @@ struct FixCardView: View {
             topBar
             if let item = session.current {
                 if hSize == .regular {
-                    // iPad: the original left, the value and its input right.
+                    // iPad: the original left (larger), the value, its input and the buttons right — b20 (A31): the
+                    // buttons sat at the very bottom of the screen under a half-empty right column.
                     HStack(alignment: .top, spacing: 16) {
                         ScrollView { originalCard(item).padding(.top, 4) }
                             .frame(maxWidth: .infinity)
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: 12) {
-                                subjectCard(item)
-                                valueCard(item)
-                                content(item)
-                                recognizedCard(item)
+                            .layoutPriority(1.2)
+                        VStack(spacing: 0) {
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    subjectCard(item)
+                                    valueCard(item)
+                                    content(item)
+                                    recognizedCard(item)
+                                }
+                                .padding(.top, 4).padding(.bottom, 12)
                             }
-                            .padding(.top, 4).padding(.bottom, 24)
+                            .scrollDismissesKeyboard(.interactively)
+                            .scrollBounceBehavior(.basedOnSize)
+                            actions(item).clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                         }
-                        .frame(maxWidth: .infinity)
-                        .scrollDismissesKeyboard(.interactively)
+                        .frame(maxWidth: 460)
                     }
                     .padding(.horizontal, 16)
                 } else {
@@ -84,8 +90,8 @@ struct FixCardView: View {
                     }
                     .scrollDismissesKeyboard(.interactively)
                     .scrollBounceBehavior(.basedOnSize)
+                    actions(item)
                 }
-                actions(item)
             } else {
                 Spacer()
                 EmptyStateView(symbol: "checkmark.seal", title: L("fix.done.title"), message: L("fix.done.message"))
@@ -157,7 +163,7 @@ struct FixCardView: View {
             }
             if let f {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(f.displayId).font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.textTertiary)
+                    if FieldCodes.on { Text(f.displayId).font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.textTertiary) }
                     Text(f.displayLabel).font(.system(.title3, weight: .bold)).foregroundStyle(Theme.textPrimary)
                     if !f.unit.isEmpty && f.type != .categorical { Text(f.unit).font(Theme.caption).foregroundStyle(Theme.textSecondary) }
                 }
@@ -278,10 +284,12 @@ struct FixCardView: View {
                 }
                 if let f = e.fromFact {
                     VStack(alignment: .leading, spacing: 2) {
-                        Label(LF("review.fromFact", f.name, f.value + (f.unit.isEmpty ? "" : " " + f.unit)), systemImage: "testtube.2")
+                        // b20 (A7): the unit once ("36.8 °C", not "36.8°C °C"); an observation says 来自观察记录.
+                        Label(LF(e.fromObservation ? "review.fromObservation" : "review.fromFact", f.name, ReviewUnitText.join(f.value, unit: f.unit)),
+                              systemImage: e.fromObservation ? "waveform.path.ecg" : "testtube.2")
                             .font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.accent)
                         if item.linked != nil {
-                            Text(L("review.fromFact.note")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                            Text(L(e.fromObservation ? "review.fromObservation.note" : "review.fromFact.note")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                         }
                     }
                     .accessibilityElement(children: .combine)
@@ -291,6 +299,7 @@ struct FixCardView: View {
                     Label(L("review.mismatch.conversion"), systemImage: "arrow.left.arrow.right").font(Theme.caption).foregroundStyle(Theme.textSecondary)
                 }
                 if e.consistency.state == .differs { mismatchBlock(e, item) }
+                candidatesBlock(item)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
@@ -309,6 +318,32 @@ struct FixCardView: View {
             return f.unit.isEmpty ? s : String(s.dropLast(f.unit.count + 1))
         }
         return e.value
+    }
+
+    /// b20 (A8): the same item read more than once on this page (体温 36.8 / 体温（复测）38.2) — every candidate listed,
+    /// so the person picks knowingly (such an item is never confirmed in a batch).
+    @ViewBuilder private func candidatesBlock(_ item: WorkItem) -> some View {
+        let cands = ReviewBatch.candidates(item, in: model.reviewContext)
+        if !cands.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Label(L("review.candidates.title"), systemImage: "list.bullet.rectangle").font(Theme.caption.weight(.bold)).foregroundStyle(Theme.caution)
+                ForEach(Array(cands.enumerated()), id: \.offset) { _, c in
+                    HStack(spacing: 6) {
+                        Image(systemName: c.isOwn ? "largecircle.fill.circle" : "circle").font(.caption).foregroundStyle(c.isOwn ? Theme.accent : Theme.textTertiary)
+                        Text(c.name).font(Theme.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(ReviewUnitText.join(c.value, unit: c.unit)).font(Theme.mono(.caption, weight: c.isOwn ? .semibold : .regular))
+                            .foregroundStyle(c.excluded ? Theme.textTertiary : Theme.textPrimary)
+                            .strikethrough(c.excluded)
+                    }
+                }
+                Text(L("review.candidates.note")).font(Theme.caption).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(10)
+            .background(Theme.cautionSoft, in: RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("fix.candidates")
+        }
     }
 
     /// Page and value differ: both shown; the value is taken only after a choice (and the original was seen).
@@ -508,7 +543,7 @@ struct FixCardView: View {
             return l.displayValue + (l.unit.isEmpty ? "" : " " + l.unit)
         case .observation(let id):
             guard let o = model.observation(id) else { return "—" }
-            return o.valueRaw + (o.unit.isEmpty ? "" : " " + o.unit)
+            return o.shownWithUnit
         case .event(let id):
             guard let e = model.event(id) else { return "—" }
             return e.name.isEmpty ? e.rawText : e.name
@@ -568,15 +603,27 @@ struct FixCardView: View {
             HStack(spacing: 10) {
                 Button { decideFact(item, accept: false) } label: { Text(L("fix.reject")).frame(maxWidth: .infinity) }
                     .buttonStyle(.secondary).accessibilityIdentifier("fix.reject")
-                Button { decideFact(item, accept: true) } label: { Text(L("fix.acceptNext")).frame(maxWidth: .infinity) }
-                    .buttonStyle(.primary).accessibilityIdentifier("fix.accept")
-                    // b19: page and value differ → no one-tap 采用 (choose after looking at the original).
-                    .disabled(isMismatch(item) && mismatchChoice != "extracted")
+                if isMismatch(item) && mismatchChoice == "printed" {
+                    // b20 (A20): 原文 chosen — a lab row takes the printed value (an edit, kept in the audit); other facts
+                    // cannot be rewritten here, so the button says to reject it.
+                    if case .lab = item.subject {
+                        Button { takePrinted(item) } label: { Text(L("fix.takePrinted")).frame(maxWidth: .infinity) }
+                            .buttonStyle(.primary).accessibilityIdentifier("fix.accept")
+                    } else {
+                        Button {} label: { Text(L("fix.printedReject")).frame(maxWidth: .infinity) }
+                            .buttonStyle(.primary).disabled(true).accessibilityIdentifier("fix.accept")
+                    }
+                } else {
+                    Button { decideFact(item, accept: true) } label: { Text(mustChoose(item) ?? L("fix.acceptNext")).frame(maxWidth: .infinity) }
+                        .buttonStyle(.primary).accessibilityIdentifier("fix.accept")
+                        // b19: page and value differ → no one-tap 采用 (choose after looking at the original).
+                        .disabled(isMismatch(item) && mismatchChoice != "extracted")
+                }
             }
             .editAction()
         default:
             if let k = item.fieldKey, let f = model.field(k), item.patientId != nil {
-                Button { saveValue(f, item) } label: { Text(isPendingAsIs(item, f) ? L("fix.acceptNext") : L("fix.saveNext")).frame(maxWidth: .infinity) }
+                Button { saveValue(f, item) } label: { Text(mustChoose(item) ?? (isPendingAsIs(item, f) ? L("fix.acceptNext") : L("fix.saveNext"))).frame(maxWidth: .infinity) }
                     .buttonStyle(.primary)
                     .disabled(!canSave(f) || (isMismatch(item) && mismatchChoice == nil))
                     .editAction()
@@ -587,6 +634,13 @@ struct FixCardView: View {
                     .disabled(session.step(1, open: openIds) == nil)
             }
         }
+    }
+
+    /// b20 (A3): page and value differ and nothing is chosen yet → the disabled button says what to do first.
+    private func mustChoose(_ item: WorkItem) -> String? {
+        guard isMismatch(item), mismatchChoice == nil, let e = model.reviewEvidence(item) else { return nil }
+        let printed = e.consistency.printed + (e.consistency.printedUnit.isEmpty ? "" : " " + e.consistency.printedUnit)
+        return LF("fix.chooseFirst", printed, ReviewUnitText.join(e.value, unit: e.unit))
     }
 
     private func sourceDocument(_ item: WorkItem) -> String? {
@@ -677,6 +731,28 @@ struct FixCardView: View {
 
     private func isMismatch(_ item: WorkItem) -> Bool { model.reviewEvidence(item)?.consistency.state == .differs }
 
+    /// b20 (A20): the lab row takes the value printed on the page (报告原文 77, not the model's 7.7).
+    private func takePrinted(_ item: WorkItem) {
+        guard case .lab(let id) = item.subject, var l = model.lab(id), let e = model.reviewEvidence(item), let pid = model.project?.id else { return }
+        let original = l
+        let parsed = ResultValueParser.parse(e.consistency.printed)
+        if let v = parsed.value { l.value = v; l.valueText = "" } else { l.value = nil; l.valueText = e.consistency.printed }
+        l.valueRaw = e.consistency.printed
+        if !e.consistency.printedUnit.isEmpty { l.unit = Units.normalize(e.consistency.printedUnit) }
+        let edited = l
+        let savedIndex = session.index
+        let ok = model.decide([.lab(original)], message: L("undo.edited"), seconds: AppModel.fixUndoSeconds,
+                              onUndo: { session.index = savedIndex; loadState() }) { repo in
+            try repo.review(labId: edited.id, decision: .edit(edited), actor: model.reviewer, projectId: pid)
+            try repo.runDerivations(projectId: pid, actor: "rule")
+        }
+        if ok {
+            if let p = item.patientId { model.recordLastWork(patientId: p, fieldKey: item.fieldKey) }
+            if request.audit != nil { auditFailed(); return }
+            advance(from: item)
+        }
+    }
+
     private func decideFact(_ item: WorkItem, accept: Bool) {
         let pid = model.project?.id ?? ""
         let savedIndex = session.index
@@ -731,9 +807,7 @@ struct FixCardView: View {
         let sampled = Set(a.sample.map(\.id))
         let rest = a.all.filter { !sampled.contains($0.id) }
         model.logBatchAudit(samples: a.sample.count, errors: 0, batch: a.all.count)
-        if model.confirmBatch(rest, alsoUndo: auditUndo, total: a.all.count) {
-            model.toast = LF("audit.passed", a.sample.count, a.all.count)
-        }
+        _ = model.confirmBatch(rest, alsoUndo: auditUndo, total: a.all.count, samples: a.sample.count)
         dismiss()
     }
 
@@ -758,9 +832,8 @@ struct FixCardView: View {
             guard model.confirm(item, sawOriginal: saw, batch: true, undoable: false) else { return }
             let sampled = Set(a.sample.map(\.id))
             model.logBatchAudit(samples: a.sample.count, errors: 0, batch: a.all.count)
-            if model.confirmBatch(a.all.filter { !sampled.contains($0.id) }, alsoUndo: taken + before, total: a.all.count) {
-                model.toast = LF("audit.passed", a.sample.count, a.all.count)
-            }
+            _ = model.confirmBatch(a.all.filter { !sampled.contains($0.id) }, alsoUndo: taken + before, total: a.all.count,
+                                   samples: a.sample.count)
         }
     }
 

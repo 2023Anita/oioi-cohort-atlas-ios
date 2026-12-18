@@ -111,7 +111,14 @@ struct NextStepBoardView: View {
     }
 
     private func button(_ title: String, item: NextStepBoard.Item, section: ProjectSection, hot: Bool) -> some View {
-        Button(title) { model.section = section }
+        Button(title) {
+            // b20 (A12): 核对 and 缺失 open their 待处理 segment (the sidebar pages are folded into it).
+            switch section {
+            case .review: model.openInbox(bucket: .review)
+            case .missing: model.openInbox(bucket: .missing)
+            default: model.section = section
+            }
+        }
             .buttonStyle(PrimaryButtonStyle(prominent: hot))
             .accessibilityIdentifier("next.\(item.rawValue)")
     }

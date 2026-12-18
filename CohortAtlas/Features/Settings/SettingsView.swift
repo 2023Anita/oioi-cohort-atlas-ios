@@ -14,10 +14,14 @@ struct SettingsView: View {
     @State private var showingSetup = false
     @State private var pendingDelete: PendingDelete?
     @State private var reviewers: [Reviewer] = []
+    /// b20 (A22): internal variable codes on the working pages.
+    @AppStorage(FieldCodes.key) private var showCodes = false
 
     var body: some View {
         NavigationStack {
             Form {
+                // b20 (A29): the on-device model's state first (it sat on the second / third screen).
+                modelSection
                 Section(L("settings.language")) {
                     Picker(L("settings.language"), selection: Binding(get: { language.selection ?? "" }, set: { language.select($0.isEmpty ? nil : $0) })) {
                         Text(L("settings.language.system")).tag("")
@@ -57,7 +61,11 @@ struct SettingsView: View {
                         Text(L("settings.reviewers.footer")).font(Theme.caption)
                     }
                 }
-                modelSection
+                Section {
+                    Toggle(L("settings.showFieldCodes"), isOn: $showCodes).accessibilityIdentifier("settings.showFieldCodes")
+                } footer: {
+                    Text(L("settings.showFieldCodes.footer")).font(Theme.caption)
+                }
                 Section {
                     NavigationLink { SynonymListView() } label: { Label(L("synonyms.title"), systemImage: "character.book.closed") }
                 } footer: {

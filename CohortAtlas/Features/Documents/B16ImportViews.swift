@@ -8,13 +8,27 @@ import CohortStore
 struct ImportCountsGrid: View {
     let run: ImportRun
 
+    /// b20 (A17): two rows, each in one unit — 文件 (共 / 读取 / 跳过) and 病历 (已存入 / 已归档 / 待归档): a bound PDF is one
+    /// file and several records, so one row mixing both read "共 6 · 已抽取 6 · 跳过 4" (and nothing was extracted yet).
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], spacing: 8) {
-            tile(L("addRecords.count.found"), run.foundCount, Theme.textPrimary, "addRecords.count.found")
-            tile(L("addRecords.count.stored"), run.storedCount, Theme.accent, "addRecords.count.stored")
-            tile(L("addRecords.count.filed"), run.filedCount, Theme.success, "addRecords.count.filed")
-            tile(L("addRecords.count.waiting"), run.waitingCount, Theme.caution, "addRecords.count.waiting")
-            tile(L("addRecords.count.skipped"), run.skippedCount, Theme.textSecondary, "addRecords.count.skipped")
+        VStack(alignment: .leading, spacing: 8) {
+            row(L("addRecords.row.files"), "doc.on.doc") {
+                tile(L("addRecords.count.found"), run.foundCount, Theme.textPrimary, "addRecords.count.found")
+                tile(L("addRecords.count.read"), run.tally.read, Theme.textPrimary, "addRecords.count.read")
+                tile(L("addRecords.count.skipped"), run.skippedCount, Theme.textSecondary, "addRecords.count.skipped")
+            }
+            row(L("addRecords.row.records"), "doc.text") {
+                tile(L("addRecords.count.stored"), run.storedCount, Theme.accent, "addRecords.count.stored")
+                tile(L("addRecords.count.filed"), run.filedCount, Theme.success, "addRecords.count.filed")
+                tile(L("addRecords.count.waiting"), run.waitingCount, Theme.caution, "addRecords.count.waiting")
+            }
+        }
+    }
+
+    private func row<Content: View>(_ title: String, _ symbol: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(title, systemImage: symbol).font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+            HStack(spacing: 8) { content() }
         }
     }
 

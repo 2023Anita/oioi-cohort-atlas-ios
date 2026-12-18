@@ -467,7 +467,7 @@ struct TemplateDesignerView: View {
                             .background(Theme.accentSoft, in: Capsule())
                     }
                     Spacer(minLength: 4)
-                    Text(f.displayId).font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary)
+                    if FieldCodes.on { Text(f.displayId).font(Theme.mono(.caption)).foregroundStyle(Theme.textTertiary) }
                 }
                 Text(Self.summary(f)).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

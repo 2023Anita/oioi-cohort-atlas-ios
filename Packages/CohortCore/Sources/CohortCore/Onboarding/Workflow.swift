@@ -15,7 +15,8 @@ public enum WorkflowGroup: String, CaseIterable, Sendable, Hashable, Identifiabl
     public var sections: [String] {
         switch self {
         case .collect: ["patients", "documents"]
-        case .organize: ["review", "missing", "qc", "evaluation"]
+        // b20 (A12): 核对 and 缺失 live in 待处理 (its 待核对 / 缺失 segments); the sidebar no longer repeats them.
+        case .organize: ["qc", "evaluation"]
         case .analyze: ["cohort", "fields"]
         case .publish: ["versions", "export", "sharing"]
         }
@@ -27,6 +28,8 @@ public enum WorkflowLayout {
     public static let top = ["today", "inbox", "overview"]
     /// Every section id in sidebar order.
     public static var allSections: [String] { top + WorkflowGroup.allCases.flatMap(\.sections) }
+    /// b20 (A12): sections still in the app (opened from a link) but not listed in the sidebar — their work is in 待处理.
+    public static let folded = ["review", "missing"]
     /// Group of a section (nil for 概览).
     public static func group(of section: String) -> WorkflowGroup? {
         WorkflowGroup.allCases.first { $0.sections.contains(section) }

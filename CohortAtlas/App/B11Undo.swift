@@ -22,16 +22,12 @@ struct UndoOffer: Identifiable {
 }
 
 extension AppModel {
-    var pendingReviewCount: Int {
-        guard let s = snapshot else { return 0 }
-        // Summed step by step (a single + chain of filtered counts is slow to type-check).
-        var n = 0
-        n += s.labs.filter { $0.reviewStatus == ReviewStatus.pending }.count
-        n += s.events.filter { $0.reviewStatus == ReviewStatus.pending }.count
-        n += s.values.filter { $0.reviewStatus == ReviewStatus.pending }.count
-        n += s.observations.filter { $0.reviewStatus == ReviewStatus.pending }.count
-        return n
-    }
+    /// b20 (A11): the one "待核对" number — 待处理's own review count (a value and the lab row folded into it count
+    /// once). 概览, 下一步, 导出 and 冻结 all read this; the badge is `workQueue.badgeCount` (待核对 + 冲突).
+    var pendingReviewCount: Int { workQueue.count(.review) }
+
+    /// b20 (A11/A12): open rule / logic findings (low confidence is review, not QC).
+    var openQCCount: Int { qcIssues.filter { $0.kind != .unreviewedLowConfidence }.count }
 
     var nextStepBoard: NextStepBoard {
         NextStepBoard(pendingReview: pendingReviewCount, missing: missingStats.map { st in

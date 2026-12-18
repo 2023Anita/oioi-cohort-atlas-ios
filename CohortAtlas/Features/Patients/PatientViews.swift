@@ -29,12 +29,12 @@ struct PatientListView: View {
             ForEach(patients) { p in
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
-                            MonoText(text: p.studyCode, weight: .medium)
-                            if let d = names[p.id], let who = model.identityLine(p.id, display: d) {
-                                Text(who).font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                                    .accessibilityIdentifier("patients.identity")
-                            }
+                        MonoText(text: p.studyCode, weight: .medium)
+                        // b20 (A31): name · 住院号 on its own line (it was cut to "住院号 ZY202611…" beside the code).
+                        if let d = names[p.id], let who = model.identityLine(p.id, display: d) {
+                            Text(who).font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.textPrimary).lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("patients.identity")
                         }
                         Text(patientSubtitle(p)).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                     }
@@ -217,7 +217,7 @@ struct PatientDetailView: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(f.displayLabel).font(Theme.body).foregroundStyle(Theme.textPrimary)
-                Text(f.displayId).font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary)
+                if FieldCodes.on { Text(f.displayId).font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary) }
             }
             Spacer()
             if let v, v.isPresent {
@@ -320,7 +320,7 @@ struct ValueEditor: View {
                             .font(Theme.mono())
                     }
                 } header: {
-                    Text("\(field.displayId) · \(field.displayLabel)")
+                    Text(FieldCodes.label(field))
                 } footer: {
                     if !field.condition.isEmpty { Text(field.condition).font(Theme.caption) }
                 }

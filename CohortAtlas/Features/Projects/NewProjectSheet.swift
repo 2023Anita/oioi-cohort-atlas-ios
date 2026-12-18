@@ -11,7 +11,9 @@ struct NewProjectSheet: View {
     @State private var name = ""
     @State private var center = ""
     @State private var ethics = ""
-    @State private var template: Template = .wang
+    /// b20 (A13): starts blank (a 呼吸科 project began as 胸腔积液 · Wang 评分).
+    @State private var template: Template = .empty
+    @FocusState private var nameFocused: Bool
     /// A library template (bundled or saved on this device) chosen instead of one of the three starting points.
     @State private var libraryId: String?
     @State private var stored: [ProjectTemplate] = []
@@ -34,7 +36,11 @@ struct NewProjectSheet: View {
                     Section { PasscodeWarningBanner(force: true) }
                 }
                 Section {
-                    TextField(L("project.name"), text: $name).accessibilityIdentifier("newProject.name")
+                    TextField(L("project.name"), text: $name)
+                        .focused($nameFocused)
+                        .submitLabel(.next)
+                        .onSubmit { nameFocused = false }   // b20 (A13): 回车 shows step 2 / 3 (the keyboard covered them)
+                        .accessibilityIdentifier("newProject.name")
                     TextField(L("project.centerCode"), text: $center)
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
@@ -46,15 +52,7 @@ struct NewProjectSheet: View {
                 }
                 if hasName {
                     Section {
-                        Picker(L("project.template"), selection: Binding(get: { libraryId ?? template.rawValue }, set: { v in
-                            if let t = Template(rawValue: v) { template = t; libraryId = nil } else { libraryId = v }
-                        })) {
-                            ForEach(Template.allCases) { t in Text(L("project.template.\(t.rawValue)")).tag(t.rawValue) }
-                            ForEach(library) { t in Text(t.displayName(AppLanguage.shared.code)).tag(t.id) }
-                        }
-                        .pickerStyle(.inline)
-                        .labelsHidden()
-                        // b16: describe the study in one sentence; the on-device model drafts the field dictionary.
+                        // b16 (b20 A13: first row): describe the study in one sentence; the on-device model drafts the field dictionary.
                         Button { showDesigner = true } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Label(L("designer.entry.new"), systemImage: "sparkles").font(Theme.body)
@@ -63,6 +61,14 @@ struct NewProjectSheet: View {
                             }
                         }
                         .accessibilityIdentifier("newProject.designer")
+                        Picker(L("project.template"), selection: Binding(get: { libraryId ?? template.rawValue }, set: { v in
+                            if let t = Template(rawValue: v) { template = t; libraryId = nil } else { libraryId = v }
+                        })) {
+                            ForEach(Template.allCases) { t in Text(L("project.template.\(t.rawValue)")).tag(t.rawValue) }
+                            ForEach(library) { t in Text(t.displayName(AppLanguage.shared.code)).tag(t.id) }
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
                         let preview = previewLabels
                         if !preview.isEmpty {
                             DisclosureGroup(LF("newProject.preview", preview.count)) {
@@ -99,6 +105,7 @@ struct NewProjectSheet: View {
                 }
             }
             .canvas()
+            .scrollDismissesKeyboard(.immediately)
             .onAppear { stored = (try? model.repository?.storedTemplates()) ?? [] }
             .navigationTitle(L("projects.new"))
             .navigationBarTitleDisplayMode(.inline)

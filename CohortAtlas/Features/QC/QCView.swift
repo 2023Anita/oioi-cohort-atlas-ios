@@ -10,7 +10,8 @@ struct QCView: View {
     @State private var severity: QCSeverity? = nil
 
     var body: some View {
-        let issues = model.qcIssues.filter { severity == nil || $0.severity == severity }
+        // b20 (A12/A21): low-confidence values are 待核对 (待处理), not QC findings — QC lists rule / logic errors only.
+        let issues = model.qcIssues.filter { $0.kind != .unreviewedLowConfidence && (severity == nil || $0.severity == severity) }
         List {
             Section {
                 Picker(L("qc.filter"), selection: $severity) {
@@ -52,7 +53,7 @@ struct QCView: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     MonoText(text: model.patient(i.patientId)?.studyCode ?? "—", style: .caption, weight: .medium)
-                    if let k = i.fieldKey, let f = model.field(k) { Text("\(f.displayId) \(f.displayLabel)").font(Theme.caption).foregroundStyle(Theme.textSecondary).lineLimit(2) }
+                    if let k = i.fieldKey, let f = model.field(k) { Text(FieldCodes.label(f)).font(Theme.caption).foregroundStyle(Theme.textSecondary).lineLimit(2) }
                 }
                 Text(message(i)).font(Theme.caption).foregroundStyle(Theme.textPrimary).lineLimit(3)
             }
@@ -64,7 +65,7 @@ struct QCView: View {
     /// Readable sentence in the in-app language (QCExplain → qc.msg.* keys), with field and code labels.
     private func message(_ i: QCIssue) -> String {
         let m = QCExplain.message(i,
-                                  fieldLabel: { key in model.field(key).map { "\($0.displayId) \($0.displayLabel)" } ?? key },
+                                  fieldLabel: { key in model.field(key).map { FieldCodes.label($0) } ?? key },
                                   codeLabel: { key, code in
                                       guard let c = model.field(key)?.codingTable?.codes.first(where: { $0.code == code }) else { return code }
                                       return AppLanguage.shared.code.hasPrefix("zh") || c.labelEn.isEmpty ? c.label : c.labelEn

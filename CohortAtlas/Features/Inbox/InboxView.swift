@@ -76,6 +76,8 @@ struct InboxView: View {
         .scrollContentBackground(.hidden)
         .background(Theme.canvas.ignoresSafeArea())
         .navigationTitle(L("section.inbox"))
+        // b20 (A15): the pinned segment band covered the large title (a blank band with no title): inline title.
+        .navigationBarTitleDisplayMode(.inline)
         // b15 polish: an opaque canvas bar — scrolled rows (缺失 · 按变量 N) ghosted through the bar's glass edge blur
         // behind the inline title, and showed above the 修正卡 sheet in the status bar.
         .toolbarBackground(Theme.canvas, for: .navigationBar)
@@ -243,7 +245,7 @@ struct InboxView: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text(verbatim: f?.displayId ?? "F\(g.fieldNumber)").font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.textTertiary)
+                            if FieldCodes.on { Text(verbatim: f?.displayId ?? "F\(g.fieldNumber)").font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.textTertiary) }
                             Text(f?.displayLabel ?? g.label).font(Theme.headline).foregroundStyle(Theme.textPrimary)
                             if let u = f?.unit, !u.isEmpty, f?.type != .categorical { Text(u).font(Theme.caption).foregroundStyle(Theme.textSecondary) }
                         }
@@ -340,7 +342,7 @@ struct InboxView: View {
         switch item.subject {
         case .value(let id): return model.value(id).flatMap { v in v.value.map { model.shownValue($0, field: model.field(v.fieldKey)) } }
         case .lab(let id): return model.lab(id).map { $0.displayValue + ($0.unit.isEmpty ? "" : " " + $0.unit) }
-        case .observation(let id): return model.observation(id).map { $0.valueRaw + ($0.unit.isEmpty ? "" : " " + $0.unit) }
+        case .observation(let id): return model.observation(id).map { $0.shownWithUnit }
         default: return nil
         }
     }

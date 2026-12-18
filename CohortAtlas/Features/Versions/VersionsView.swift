@@ -17,10 +17,8 @@ struct VersionsView: View {
     var openFreezeSheet = false
 
     /// Values still waiting for review (current variables) and open QC issues, shown before freezing.
-    private var pendingReview: Int {
-        let s = model.snapshot
-        return CohortRepository.pendingReviewCount(s?.values ?? [], fieldKeys: Set((s?.fields ?? []).filter { !$0.isDeprecated }.map(\.key)))
-    }
+    /// b20 (A11): the same 待核对 number as 待处理 / 概览 / 导出.
+    private var pendingReview: Int { model.pendingReviewCount }
 
     var body: some View {
         let versions = model.snapshot?.versions ?? []
@@ -98,8 +96,8 @@ struct VersionsView: View {
                 Form {
                     Section {
                         KeyValueRow(key: L("versions.check.pending"), value: "\(pendingReview)", mono: true)
-                        KeyValueRow(key: L("versions.check.qc"), value: "\(model.qcIssues.count)", mono: true)
-                        if pendingReview > 0 || !model.qcIssues.isEmpty {
+                        KeyValueRow(key: L("versions.check.qc"), value: "\(model.openQCCount)", mono: true)
+                        if pendingReview > 0 || model.openQCCount > 0 {
                             Text(L("versions.check.warning")).font(Theme.caption).foregroundStyle(Theme.caution)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -123,7 +121,7 @@ struct VersionsView: View {
                 .alert(L("versions.confirm.title"), isPresented: $confirmFreeze) {
                     Button(L("versions.confirm.freeze")) {
                         guard let pid = model.project?.id else { return }
-                        let qc = model.qcIssues.count
+                        let qc = model.openQCCount
                         model.perform({ _ = try $0.freeze(projectId: pid, major: major, note: note, actor: model.reviewer, appVersion: model.appVersion,
                                                           openQCIssues: qc) }, toast: L("versions.frozen"))
                         note = ""; freezing = false
@@ -131,7 +129,7 @@ struct VersionsView: View {
                     .accessibilityIdentifier("versions.confirm.freeze")
                     Button(L("common.cancel"), role: .cancel) {}
                 } message: {
-                    Text(LF("versions.confirm.message", pendingReview, model.qcIssues.count))
+                    Text(LF("versions.confirm.message", pendingReview, model.openQCCount))
                 }
             }
             .appLanguage()

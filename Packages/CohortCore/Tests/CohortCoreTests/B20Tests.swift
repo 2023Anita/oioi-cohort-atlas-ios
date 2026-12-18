@@ -296,7 +296,7 @@ final class B20ReviewTests: XCTestCase {
 /// (work/b20/design_replay.py). Skipped unless B20_DUMP_DESIGN names an output file.
 final class B20DesignDumpTests: XCTestCase {
     func testDumpDesignerPrompts() throws {
-        guard let path = ProcessInfo.processInfo.environment["B20_DUMP_DESIGN"] else { throw XCTSkip("B20_DUMP_DESIGN not set") }
+        guard let path = ProcessInfo.processInfo.environment["B20_DUMP_DESIGN"], !path.isEmpty else { throw XCTSkip("B20_DUMP_DESIGN not set") }
         let r = TemplateDesignRequest(description: "呼吸科慢阻肺急性加重住院患者，研究无创通气失败的危险因素", studyType: .retrospectiveCohort,
                                       outcomes: "无创通气失败（改气管插管或死亡）")
         let oldBase = TemplateBase.pick(r)

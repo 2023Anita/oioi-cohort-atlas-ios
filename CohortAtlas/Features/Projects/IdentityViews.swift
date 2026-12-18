@@ -105,12 +105,14 @@ struct PatientIdentityHeader: View {
 struct PrivacyModeToggle: View {
     @Environment(AppModel.self) private var model
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        // b20 (A26): the note sits on its own line under the switch (it ran into the switch).
+        VStack(alignment: .leading, spacing: 8) {
             Toggle(isOn: Binding(get: { model.privacyMode }, set: { model.privacyMode = $0 })) {
                 Label(L("identity.privacy"), systemImage: model.privacyMode ? "eye.slash" : "eye")
                     .font(Theme.body)
             }
             .tint(Theme.accent)
+            .frame(minHeight: 44)
             .accessibilityIdentifier("identity.privacy")
             if model.privacyMode {
                 Text(L("identity.privacy.onNote")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
@@ -575,6 +577,10 @@ struct NewPatientSheet: View {
 
     /// Memory only; cleared when the sheet goes away.
     @State private var typedId = ""
+    /// b20 (A4): 姓名 and 住院号, memory only; they go into this device's encrypted identity table, never the research
+    /// database. At least one of 姓名 / 住院号 / 身份证号 is needed on an identity-admin device.
+    @State private var typedName = ""
+    @State private var typedNumber = ""
     @State private var sex: Sex = .unknown
     @State private var birthYear = ""
     @State private var filledFromId = false
@@ -585,18 +591,62 @@ struct NewPatientSheet: View {
         return y
     }
     private var yearInvalid: Bool { !birthYear.trimmingCharacters(in: .whitespaces).isEmpty && year == nil }
+    private static func blank(_ s: String) -> Bool { s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// b20 (A4): typed by a person on the identity-admin device → 姓名, 住院号 or 身份证号 first.
+    private var needsIdentifier: Bool {
+        documentId == nil && model.isIdentityAdmin && Self.blank(typedName) && Self.blank(typedNumber) && Self.blank(typedId)
+    }
+    /// The owner's own project without the identity table: turn it on first (one tap in the form) so the patient can be
+    /// found again by name / 住院号. Demo data and members who cannot turn it on create as before.
+    private var needsIdentityTable: Bool {
+        documentId == nil && !model.isIdentityAdmin && model.project?.isDemo != true && model.canEnableIdentity
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 if documentId == nil && model.isIdentityAdmin {
                     Section {
+                        LabeledContent(L("patients.add.name")) {
+                            TextField(L("patients.add.name.placeholder"), text: $typedName)
+                                .multilineTextAlignment(.trailing).autocorrectionDisabled()
+                                .accessibilityIdentifier("patients.add.name")
+                        }
+                        LabeledContent(L("patients.add.number")) {
+                            TextField(L("patients.add.number.placeholder"), text: $typedNumber)
+                                .multilineTextAlignment(.trailing)
+                                .keyboardType(.asciiCapable).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                                .font(Theme.mono(.body))
+                                .accessibilityIdentifier("patients.add.number")
+                        }
                         TextField(L("identity.typedId.placeholder"), text: $typedId)
                             .keyboardType(.asciiCapable).textInputAutocapitalization(.characters).autocorrectionDisabled()
                             .font(Theme.mono(.body))
                             .accessibilityIdentifier("patients.add.nationalId")
+                    } header: {
+                        Text(L("patients.add.identifiers"))
                     } footer: {
-                        Text(L("identity.typedId.message")).font(Theme.caption)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L("patients.add.identifiers.message")).font(Theme.caption)
+                            if needsIdentifier {
+                                Text(L("patients.add.needIdentifier")).font(Theme.caption).foregroundStyle(Theme.caution)
+                                    .accessibilityIdentifier("patients.add.needIdentifier")
+                            }
+                        }
+                    }
+                } else if documentId == nil && model.project?.isDemo != true && model.canEnableIdentity {
+                    // b20 (A4): the owner turns the identity table on right here, then types 姓名 / 住院号.
+                    Section {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(L("patients.add.enableFirst")).font(Theme.body).foregroundStyle(Theme.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Button(L("identity.notAdmin.enable")) { model.enableIdentityHere() }
+                                .font(Theme.body.weight(.semibold)).buttonStyle(.borderless)
+                                .accessibilityIdentifier("patients.add.enableIdentity")
+                        }
+                        .padding(.vertical, 2)
+                    } header: {
+                        Text(L("patients.add.identifiers"))
                     }
                 }
                 Section {
@@ -628,11 +678,11 @@ struct NewPatientSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(L("common.cancel")) { typedId = ""; dismiss() }.accessibilityIdentifier("patients.add.cancel")
+                    Button(L("common.cancel")) { clearTyped(); dismiss() }.accessibilityIdentifier("patients.add.cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L("common.create")) { create() }
-                        .disabled(yearInvalid || model.readOnly)
+                        .disabled(yearInvalid || model.readOnly || needsIdentifier || needsIdentityTable)
                         .accessibilityIdentifier("patients.add.create")
                 }
             }
@@ -645,7 +695,7 @@ struct NewPatientSheet: View {
                 }
             }
             .onAppear { prepare() }
-            .onDisappear { typedId = "" }
+            .onDisappear { clearTyped() }
         }
     }
 
@@ -661,9 +711,12 @@ struct NewPatientSheet: View {
         if AppModel.isUITest, documentId == nil, let raw = AppModel.launchValue("-CA_B12_TYPED_ID") { typedId = raw }
     }
 
+    private func clearTyped() { typedId = ""; typedName = ""; typedNumber = "" }
+
     private func create() {
         let raw = typedId
-        typedId = ""
+        let name = typedName, number = typedNumber
+        clearTyped()
         let y = year
         if let linker = model.linker, linker.isActive {
             do {
@@ -671,11 +724,14 @@ struct NewPatientSheet: View {
                 if let documentId {
                     p = try linker.createPatient(forDocument: documentId, sex: sex, birthYear: .some(y), actor: model.reviewer)
                 } else {
-                    p = try linker.createPatient(typedNationalId: raw, sex: sex, birthYear: .some(y), actor: model.reviewer)
+                    p = try linker.createPatient(typedNationalId: raw, name: name, hospitalNumber: number, requireIdentifier: true,
+                                                 sex: sex, birthYear: .some(y), actor: model.reviewer)
                 }
                 model.identityRevision += 1
                 model.reload(); model.reloadProjects()
                 if documentId != nil { model.toast = LF("identity.newPatient.done", p.studyCode) }
+                else if !Self.blank(name) || !Self.blank(number) { model.toast = LF("patients.add.done", p.studyCode) }
+                if !Self.blank(number) || !Self.blank(name) { _ = LinkageService.resolveInbox(model: model) }
                 onCreated(p)
                 dismiss()
             } catch {

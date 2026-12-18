@@ -14,6 +14,8 @@ struct NewPatientFromRecordSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let documentId: String
+    /// b20 (A16): other records of the same bound PDF / folder, filed to the new patient too (一键新建患者并全部归档).
+    var alsoFile: [String] = []
     var onDone: () -> Void = {}
 
     enum Phase { case reading, ready, failed(String), alreadyFiled(String) }
@@ -94,8 +96,11 @@ struct NewPatientFromRecordSheet: View {
             Text(L("record.newPatient.read.footer")).font(Theme.caption)
         }
         Section {
-            TextField(L("record.newPatient.name"), text: $name)
-                .accessibilityIdentifier("record.newPatient.name")
+            // b20 (A32): the field says 姓名 beside it (it had no name once filled in).
+            LabeledContent(L("patients.add.name")) {
+                TextField(L("record.newPatient.name"), text: $name).multilineTextAlignment(.trailing)
+                    .accessibilityIdentifier("record.newPatient.name")
+            }
             Picker(L("patients.sex"), selection: $sex) {
                 ForEach([Sex.male, .female, .other, .unknown], id: \.self) { s in Text(L("sex.\(s.rawValue)")).tag(s) }
             }
@@ -183,10 +188,18 @@ struct NewPatientFromRecordSheet: View {
                                              confirmed: .init(name: n.isEmpty ? nil : n, sex: sex,
                                                               birthDate: birthDate.isEmpty ? nil : birthDate),
                                              actor: model.reviewer)
+            // b20 (A16): the rest of the group that the identity table did not file by itself.
+            var filed = Set(r.alsoFiled)
+            if !alsoFile.isEmpty, let repo = model.repository {
+                let docs = (try? repo.documents(ids: alsoFile)) ?? []
+                for d in docs where d.patientId == nil && d.id != documentId {
+                    if (try? linker.confirm(documentId: d.id, patientId: r.patient.id, actor: model.reviewer)) != nil { filed.insert(d.id) }
+                }
+            }
             model.identityRevision += 1
             model.reload(); model.reloadProjects()
-            model.toast = r.alsoFiled.isEmpty ? LF("identity.newPatient.done", r.patient.studyCode)
-                                              : LF("record.newPatient.done", r.patient.studyCode, r.alsoFiled.count)
+            model.toast = filed.isEmpty ? LF("identity.newPatient.done", r.patient.studyCode)
+                                        : LF("record.newPatient.done", r.patient.studyCode, filed.count)
             clear()
             onDone()
             dismiss()

@@ -190,11 +190,8 @@ struct ReviewWorkspace: View {
                         .disabled(doc.patientId == nil)
                         .editAction()
                 }
-                ToolbarItem(placement: .primaryAction) {
-                    Button(L("review.acceptAllHigh")) { acceptAllHigh(labs) }
-                        .disabled(!labs.contains { $0.reviewStatus == .pending && $0.confidence >= (model.snapshot?.settings.qc.lowConfidence ?? 0.8) })
-                        .editAction()
-                }
+                // b20 (A2): no "确认所有高置信度" here — it confirmed every high-confidence row at once, without the
+                // spot check or the printed-value check. 一键确认 lives in 待处理 (rules + located + consistent + 抽检).
             }
             .sheet(item: $editingLab) { l in LabEditor(lab: l).appLanguage().presentationDetents([.medium, .large]) }
             .sheet(item: $addingLab) { l in LabEditor(lab: l, isNew: true).appLanguage().presentationDetents([.large]) }
@@ -267,11 +264,8 @@ struct ReviewWorkspace: View {
                     ForEach(observations) { o in observationRow(o) }
                 }
             }
-            if !values.isEmpty {
-                Section(L("review.fields")) {
-                    ForEach(values) { v in valueRow(v) }
-                }
-            }
+            // b20 (A1): the 研究字段 section repeated the values already shown above (each with its own buttons) — gone;
+            // the record page only shows, 待处理 is the one place to review.
             if !events.isEmpty {
                 Section(L("review.events")) {
                     ForEach(events) { e in eventRow(e) }
@@ -315,27 +309,6 @@ struct ReviewWorkspace: View {
         return out
     }
 
-    /// After a decision on `item`: focus the next item still waiting (ReviewNavigator), so the reviewer goes on
-    /// without scrolling. Focus only moves; nothing is decided for the next item.
-    private func advance(from item: Focus) {
-        guard let s = model.snapshot else { return }
-        let labs: [LabResult] = s.labs.filter { $0.sourceDocumentId == documentId }.sorted { (a: LabResult, b: LabResult) -> Bool in
-            let ra: Int = a.reviewStatus == ReviewStatus.pending ? 0 : 1
-            let rb: Int = b.reviewStatus == ReviewStatus.pending ? 0 : 1
-            if ra != rb { return ra < rb }
-            return a.confidence < b.confidence
-        }
-        let obs = s.observations.filter { $0.sourceDocumentId == documentId }
-        let vals = s.values.filter { $0.sourceDocumentId == documentId && $0.origin == .extracted }
-        let evs = s.events.filter { $0.sourceDocumentId == documentId }
-        let order = Self.order(labs: labs, observations: obs, values: vals, events: evs)
-        var waiting = Self.pending(labs: labs, observations: obs, values: vals, events: evs)
-        waiting.remove(item)
-        let keys = order.map(\.key)
-        let next = ReviewNavigator.next(after: item.key, order: keys, pending: Set(waiting.map(\.key)))
-        focused = next.flatMap { k in order.first { $0.key == k } }
-    }
-
     private func nextDocumentId(after id: String) -> String? {
         guard let s = model.snapshot else { return nil }
         var pendingDocs = Set<String>()
@@ -353,16 +326,6 @@ struct ReviewWorkspace: View {
                                                 values: [FieldValue], events: [ClinicalEvent]) -> some View {
         let current = focused ?? order.first { pending.contains($0) }
         ZStack {
-            Button(L("review.key.confirm")) {
-                guard !model.readOnly, let c = current, pending.contains(c) else { return }
-                confirm(c, labs: labs, observations: observations, values: values, events: events)
-            }
-            .keyboardShortcut(.return, modifiers: [])
-            Button(L("review.key.edit")) {
-                guard !model.readOnly, case .lab(let id) = current, let l = labs.first(where: { $0.id == id }) else { return }
-                editingLab = l
-            }
-            .keyboardShortcut("e", modifiers: [])
             Button(L("review.key.next")) {
                 let keys = order.map(\.key)
                 if let k = ReviewNavigator.step(from: current?.key, order: keys) { focused = order.first { $0.key == k } }
@@ -372,47 +335,6 @@ struct ReviewWorkspace: View {
         .opacity(0)
         .frame(width: 0, height: 0)
         .accessibilityHidden(true)
-    }
-
-    private func confirm(_ f: Focus, labs: [LabResult], observations: [ClinicalObservation], values: [FieldValue], events: [ClinicalEvent]) {
-        switch f {
-        case .lab(let id): if let l = labs.first(where: { $0.id == id }) { decide(l, .accept) }
-        case .observation(let id): if let o = observations.first(where: { $0.id == id }) { decideObservation(o, accept: true) }
-        case .value(let id): if let v = values.first(where: { $0.id == id }) { acceptValue(v) }
-        case .event(let id): if let e = events.first(where: { $0.id == id }) { decideEvent(e, accept: true) }
-        }
-    }
-
-    private func decideObservation(_ o: ClinicalObservation, accept: Bool) {
-        if model.decide([.observation(o)], message: L(accept ? "undo.accepted" : "undo.rejected"), {
-            try $0.reviewObservation(id: o.id, accept: accept, actor: model.reviewer)
-        }) { advance(from: .observation(o.id)) }
-    }
-
-    private func acceptValue(_ v: FieldValue) {
-        if model.decide([.value(v)], message: L("undo.accepted"), {
-            try $0.setValue(projectId: v.projectId, patientId: v.patientId, fieldKey: v.fieldKey, instance: v.instance,
-                            arrayIndex: v.arrayIndex, value: v.value, missing: v.missing, actor: model.reviewer)
-        }) { advance(from: .value(v.id)) }
-    }
-
-    private func markValueMissing(_ v: FieldValue, _ m: MissingCode) {
-        if model.decide([.value(v)], message: L("undo.markedMissing"), {
-            try $0.setValue(projectId: v.projectId, patientId: v.patientId, fieldKey: v.fieldKey, instance: v.instance,
-                            arrayIndex: v.arrayIndex, value: nil, missing: m, actor: model.reviewer)
-        }) { advance(from: .value(v.id)) }
-    }
-
-    private func decideEvent(_ e: ClinicalEvent, accept: Bool, isIndex: Bool = false) {
-        let pid = model.project?.id ?? ""
-        if model.decide([.event(e)], message: L(accept ? "undo.accepted" : "undo.rejected"), { repo in
-            if isIndex {
-                try repo.reviewEvent(id: e.id, accept: true, isIndex: true, actor: model.reviewer, projectId: pid)
-                try repo.runDerivations(projectId: pid, actor: "rule")
-            } else {
-                try repo.reviewEvent(id: e.id, accept: accept, actor: model.reviewer, projectId: pid)
-            }
-        }) { advance(from: .event(e.id)) }
     }
 
     private func itemName(_ l: LabResult) -> String {
@@ -447,9 +369,7 @@ struct ReviewWorkspace: View {
                 }
             }
             if l.reviewStatus == .pending {
-                LabReviewActions(confidence: l.confidence, threshold: model.snapshot?.settings.qc.lowConfidence ?? 0.8,
-                                 unmapped: l.itemId == nil,
-                                 onAccept: { decide(l, .accept) }, onEdit: { editingLab = l }, onReject: { decide(l, .reject) })
+                PendingStatusLine(confidence: l.confidence)
             } else {
                 HStack(spacing: 8) {
                     ReviewStatusPill(status: l.reviewStatus)
@@ -465,17 +385,6 @@ struct ReviewWorkspace: View {
         .id(Focus.lab(l.id))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("lab.row.\(l.rawName).\(l.reviewStatus.rawValue)")
-        // b11: swipe right = 确认, swipe left = 修改 (pending rows, devices that may edit).
-        .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            if l.reviewStatus == .pending && !model.readOnly {
-                Button(L("review.accept")) { decide(l, .accept) }.tint(Theme.success)
-            }
-        }
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            if l.reviewStatus == .pending && !model.readOnly {
-                Button(L("review.edit")) { focused = .lab(l.id); editingLab = l }.tint(Theme.accent)
-            }
-        }
     }
 
     private func labNames(_ l: LabResult) -> some View {
@@ -501,7 +410,15 @@ struct ReviewWorkspace: View {
     }
 
     @ViewBuilder private func labChips(_ l: LabResult) -> some View {
-        if l.method == .model { Pill(text: L("review.modelCorrected"), tint: Theme.accent) }
+        // b20 (A20): a model value that differs from what the report prints is not a "修正" — it is flagged as
+        // 与原文不一致 and goes through the mismatch card in 待处理 (pick 原文 or 抽取值).
+        if l.method == .model {
+            if LabLiteral.differs(l) {
+                Pill(text: L("review.modelRewritten"), tint: Theme.caution).accessibilityIdentifier("lab.mismatch")
+            } else {
+                Pill(text: L("review.model"), tint: Theme.accent)
+            }
+        }
         if l.valueKind != .numeric { Pill(text: L("valueKind.\(l.valueKind.rawValue)"), tint: Theme.accent) }
         if let f = l.flag, f != .normal { Pill(text: f.rawValue, tint: Theme.caution) }
         if !l.refText.isEmpty { Text(l.refText).font(Theme.mono(.caption2)).foregroundStyle(Theme.textTertiary) }
@@ -520,13 +437,9 @@ struct ReviewWorkspace: View {
         VStack(alignment: .leading, spacing: 8) {
             ObservationRow(observation: o)
             if o.reviewStatus == .pending {
-                AdaptiveActionRow {
-                    ConfidenceBadge(confidence: o.confidence)
-                } actions: {
-                    Button(L("review.accept")) { decideObservation(o, accept: true) }.buttonStyle(.primary).editAction()
-                    Button(L("review.reject")) { decideObservation(o, accept: false) }.buttonStyle(.quiet).editAction()
-                }
-                .controlSize(.small)
+                PendingStatusLine(confidence: o.confidence)
+            } else {
+                HStack { ReviewStatusPill(status: o.reviewStatus); Spacer() }
             }
         }
         .padding(.vertical, 4)
@@ -534,58 +447,6 @@ struct ReviewWorkspace: View {
         .onTapGesture { focused = .observation(o.id) }
         .listRowBackground(focused == .observation(o.id) ? Theme.accentSoft : Theme.surface)
         .id(Focus.observation(o.id))
-        .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            if o.reviewStatus == .pending && !model.readOnly {
-                Button(L("review.accept")) { decideObservation(o, accept: true) }.tint(Theme.success)
-            }
-        }
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            if o.reviewStatus == .pending && !model.readOnly {
-                Button(L("review.reject")) { decideObservation(o, accept: false) }.tint(Theme.caution)
-            }
-        }
-    }
-
-    private func valueRow(_ v: FieldValue) -> some View {
-        let f = model.field(v.fieldKey)
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(f?.displayLabel ?? v.fieldKey).font(Theme.body)
-                Spacer()
-                if let m = v.missing { Pill(text: m.localized) } else { MonoText(text: v.value ?? "", weight: .semibold) }
-            }
-            if v.reviewStatus == .pending {
-                AdaptiveActionRow {
-                    ConfidenceBadge(confidence: v.confidence)
-                } actions: {
-                    Button(L("review.accept")) { acceptValue(v) }.buttonStyle(.primary).editAction()
-                    Menu {
-                        ForEach(MissingCode.allCases, id: \.self) { m in
-                            Button(m.localized) { markValueMissing(v, m) }
-                        }
-                    } label: {
-                        Text(L("review.markMissing"))
-                            .font(.system(.subheadline, weight: .medium)).lineLimit(2).multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 14).frame(minHeight: Theme.buttonHeight - 6)
-                            .background(Theme.well, in: RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous))
-                    }
-                    .editAction()
-                }
-            } else {
-                HStack { ReviewStatusPill(status: v.reviewStatus); Spacer() }
-            }
-        }
-        .padding(.vertical, 4)
-        .contentShape(Rectangle())
-        .onTapGesture { focused = .value(v.id) }
-        .listRowBackground(focused == .value(v.id) ? Theme.accentSoft : Theme.surface)
-        .id(Focus.value(v.id))
-        .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            if v.reviewStatus == .pending && !model.readOnly {
-                Button(L("review.accept")) { acceptValue(v) }.tint(Theme.success)
-            }
-        }
     }
 
     private func eventRow(_ e: ClinicalEvent) -> some View {
@@ -607,15 +468,7 @@ struct ReviewWorkspace: View {
                 }
             }
             if e.reviewStatus == .pending {
-                AdaptiveActionRow {
-                    ConfidenceBadge(confidence: e.confidence)
-                } actions: {
-                    if e.kind == .procedure {
-                        Button(L("review.setIndex")) { decideEvent(e, accept: true, isIndex: true) }.buttonStyle(.secondary).editAction()
-                    }
-                    Button(L("review.accept")) { decideEvent(e, accept: true) }.buttonStyle(.primary).editAction()
-                    Button(L("review.reject")) { decideEvent(e, accept: false) }.buttonStyle(.quiet).editAction()
-                }
+                PendingStatusLine(confidence: e.confidence)
             } else {
                 HStack { ReviewStatusPill(status: e.reviewStatus); if e.isIndexEvent { Pill(text: L("review.indexEvent"), tint: Theme.accent) } }
             }
@@ -625,43 +478,8 @@ struct ReviewWorkspace: View {
         .onTapGesture { focused = .event(e.id); if usesSheet && e.sourceBox != nil { showOriginal = true } }
         .listRowBackground(focused == .event(e.id) ? Theme.accentSoft : Theme.surface)
         .id(Focus.event(e.id))
-        .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            if e.reviewStatus == .pending && !model.readOnly {
-                Button(L("review.accept")) { decideEvent(e, accept: true) }.tint(Theme.success)
-            }
-        }
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            if e.reviewStatus == .pending && !model.readOnly {
-                Button(L("review.reject")) { decideEvent(e, accept: false) }.tint(Theme.caution)
-            }
-        }
     }
 
-    private func decide(_ l: LabResult, _ d: CohortRepository.ReviewDecision) {
-        guard let pid = model.project?.id else { return }
-        let message: String
-        switch d {
-        case .accept: message = L("undo.accepted")
-        case .reject: message = L("undo.rejected")
-        case .edit: message = L("undo.edited")
-        }
-        if model.decide([.lab(l)], message: message, { repo in
-            try repo.review(labId: l.id, decision: d, actor: model.reviewer, projectId: pid)
-            try repo.runDerivations(projectId: pid, actor: "rule")
-        }) { advance(from: .lab(l.id)) }
-    }
-
-    private func acceptAllHigh(_ labs: [LabResult]) {
-        guard let pid = model.project?.id else { return }
-        let threshold = model.snapshot?.settings.qc.lowConfidence ?? 0.8
-        let chosen = labs.filter { $0.reviewStatus == .pending && $0.confidence >= threshold && $0.itemId != nil }
-        let ids = chosen.map(\.id)
-        // b11: one undo for the whole batch (each row goes back to pending; the audit keeps both steps).
-        model.decide(chosen.map { ReviewUndo.lab($0) }, message: LF("review.acceptedN", ids.count)) { repo in
-            for id in ids { try repo.review(labId: id, decision: .accept, actor: model.reviewer, projectId: pid) }
-            try repo.runDerivations(projectId: pid, actor: "rule")
-        }
-    }
 }
 
 /// Edit an extracted lab row: item mapping (learned as a synonym), value, comparator, unit, sample time.

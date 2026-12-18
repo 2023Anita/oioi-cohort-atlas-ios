@@ -72,9 +72,17 @@ struct ProjectSettingsSheet: View {
                     Section { Label(L("access.readOnly.banner"), systemImage: "lock.fill").font(Theme.caption).foregroundStyle(Theme.textSecondary) }
                 }
                 Section {
-                    TextField(L("project.name"), text: $name).accessibilityIdentifier("projectSettings.name")
-                    TextField(L("project.centerCode"), text: $center).textInputAutocapitalization(.characters).autocorrectionDisabled()
-                    TextField(L("project.ethicsRef"), text: $ethics)
+                    // b20 (A24): each field keeps its name beside the value (中心代码 / 伦理批件 showed only "DEMO / DEMO").
+                    LabeledContent(L("project.name")) {
+                        TextField(L("project.name"), text: $name).multilineTextAlignment(.trailing).accessibilityIdentifier("projectSettings.name")
+                    }
+                    LabeledContent(L("project.centerCode")) {
+                        TextField(L("project.centerCode"), text: $center).multilineTextAlignment(.trailing)
+                            .textInputAutocapitalization(.characters).autocorrectionDisabled()
+                    }
+                    LabeledContent(L("project.ethicsRef")) {
+                        TextField(L("project.ethicsRef"), text: $ethics).multilineTextAlignment(.trailing)
+                    }
                     TextField(L("project.summary"), text: $summary, axis: .vertical).lineLimit(2...5)
                 } header: {
                     Text(L("projectSettings.section.basics"))

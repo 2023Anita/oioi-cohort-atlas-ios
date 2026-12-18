@@ -406,9 +406,9 @@ struct Sidebar: View {
     @ViewBuilder private func badge(for s: ProjectSection) -> some View {
         switch s {
         case .inbox:
-            let n = model.workQueue.total
+            let n = model.workQueue.badgeCount
             if n > 0 {
-                Text("\(n)").font(.system(.caption, weight: .bold)).monospacedDigit().foregroundStyle(.white)
+                Text(WorkQueue.badgeText(n)).font(.system(.caption, weight: .bold)).monospacedDigit().foregroundStyle(.white)
                     .padding(.horizontal, 6).padding(.vertical, 1)
                     .background(Theme.badge, in: Capsule())
                     .accessibilityIdentifier("sidebar.inbox.badge")
@@ -458,6 +458,9 @@ struct SectionContent: View {
             if model.snapshot == nil {
                 EmptyStateView(symbol: "folder.badge.plus", title: L("projects.empty.title"), message: L("projects.empty.message"),
                                actionTitle: L("projects.new"), actionId: "empty.newProject") { model.showNewProject = true }
+                    // b20 (A14): the whole page, centred (it showed as a grey band in the middle of a white page).
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .canvas()
             } else {
                 switch model.section ?? .overview {
                 case .today: TodayView()
@@ -478,6 +481,9 @@ struct SectionContent: View {
             }
         }
         .modifier(GuideIfProject(section: model.snapshot == nil ? nil : (model.section ?? .overview)))
+        // b20 (A15): a tab's own page (今天 · 待处理 · 患者 · 收集 · 分析) is a root — no back arrow to the sidebar list
+        // (every section stays reachable from 今天 → 全部功能).
+        .navigationBarBackButtonHidden(model.snapshot != nil && AppTab.allCases.contains { $0.section == (model.section ?? .overview) })
         .canvas()
     }
 }

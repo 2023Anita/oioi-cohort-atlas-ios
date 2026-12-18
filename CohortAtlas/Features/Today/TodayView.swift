@@ -168,7 +168,7 @@ struct TodayView: View {
                 Text(L("today.continue")).font(Theme.headline).foregroundStyle(Theme.textSecondary)
                 Text(p.studyCode).font(.system(.title3, weight: .bold)).monospacedDigit().foregroundStyle(Theme.textPrimary)
                 if let k = w.fieldKey, let f = model.field(k) {
-                    Text(LF("today.continue.at", "\(f.displayId) \(f.displayLabel)")).font(Theme.body).foregroundStyle(Theme.textSecondary)
+                    Text(LF("today.continue.at", FieldCodes.label(f))).font(Theme.body).foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 HStack {

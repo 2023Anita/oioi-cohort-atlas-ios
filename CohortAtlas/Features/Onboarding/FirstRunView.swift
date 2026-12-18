@@ -166,6 +166,8 @@ struct FirstRunView: View {
         Button(L("intro.startDemo")) {
             model.perform({ try $0.installDemo(actor: model.reviewer) }, toast: L("demo.installed"))
             if let demo = model.projects.first(where: \.isDemo) { model.select(demo.id) }
+            // b20 (A15): the demo opens on 今天 (the 今天 tab was lit while 概览 showed).
+            model.section = .today
             finish()
         }
         .buttonStyle(.secondary)

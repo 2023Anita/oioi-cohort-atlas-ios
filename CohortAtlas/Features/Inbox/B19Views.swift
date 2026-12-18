@@ -191,7 +191,7 @@ struct OtherFactsSection: View {
     private func observationTitle(_ o: ClinicalObservation) -> String {
         let code = model.patient(o.patientId)?.studyCode ?? ""
         let name = model.itemName(o.itemId)
-        return [code, name, o.valueRaw + (o.unit.isEmpty ? "" : " " + o.unit)].filter { !$0.isEmpty }.joined(separator: " · ")
+        return [code, name, o.shownWithUnit].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private func group(_ title: String, footer: String, items: [WorkItem], isOpen: Binding<Bool>, id: String) -> some View {
