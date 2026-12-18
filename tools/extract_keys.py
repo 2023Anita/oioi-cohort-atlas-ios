@@ -6,6 +6,9 @@ import os, re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "CohortAtlas")
 PAT = re.compile(r'\bLF?\(\s*"([a-zA-Z0-9_.]+)"')
+# b20: L(cond ? "a" : "b") — both keys (a key inside a ternary was dropped from the catalog twice: fix.saveNext in
+# b19, review.fromFact in b20).
+TERN = re.compile(r'\bLF?\(\s*[A-Za-z0-9_.!]+\s*\?\s*"([a-zA-Z0-9_.]+)"\s*:\s*"([a-zA-Z0-9_.]+)"')
 
 ENUMS = {
     "group": ["collect", "organize", "analyze", "publish"],
@@ -90,7 +93,9 @@ def collect():
     for d, _, files in os.walk(SRC):
         for f in files:
             if f.endswith(".swift"):
-                keys |= set(PAT.findall(open(os.path.join(d, f), encoding="utf-8").read()))
+                src = open(os.path.join(d, f), encoding="utf-8").read()
+                keys |= set(PAT.findall(src))
+                for a, b in TERN.findall(src): keys |= {a, b}
     return keys
 
 

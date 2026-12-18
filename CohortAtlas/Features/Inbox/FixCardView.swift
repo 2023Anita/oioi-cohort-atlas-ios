@@ -285,11 +285,14 @@ struct FixCardView: View {
                 if let f = e.fromFact {
                     VStack(alignment: .leading, spacing: 2) {
                         // b20 (A7): the unit once ("36.8 °C", not "36.8°C °C"); an observation says 来自观察记录.
-                        Label(LF(e.fromObservation ? "review.fromObservation" : "review.fromFact", f.name, ReviewUnitText.join(f.value, unit: f.unit)),
+                        // b20 (tour 052): one L() per key — a key inside a ternary is missed by tools/extract_keys and dropped from the
+                        // catalog (the card showed the raw review.fromFact / review.fromFact.note).
+                        Label(e.fromObservation ? LF("review.fromObservation", f.name, ReviewUnitText.join(f.value, unit: f.unit))
+                                                : LF("review.fromFact", f.name, ReviewUnitText.join(f.value, unit: f.unit)),
                               systemImage: e.fromObservation ? "waveform.path.ecg" : "testtube.2")
                             .font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.accent)
                         if item.linked != nil {
-                            Text(L(e.fromObservation ? "review.fromObservation.note" : "review.fromFact.note")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                            Text(e.fromObservation ? L("review.fromObservation.note") : L("review.fromFact.note")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                         }
                     }
                     .accessibilityElement(children: .combine)
