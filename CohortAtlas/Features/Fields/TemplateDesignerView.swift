@@ -511,7 +511,8 @@ struct TemplateDesignerView: View {
             let labels = c.prefix(5).map(\.label).joined(separator: " / ")
             parts.append(c.count > 5 ? labels + " …" : labels)
         }
-        parts.append(f.key)
+        // b20 (A22): the English key (age_years) only with 设置 → 显示变量编码.
+        if FieldCodes.on { parts.append(f.key) }
         return parts.joined(separator: " · ")
     }
 
