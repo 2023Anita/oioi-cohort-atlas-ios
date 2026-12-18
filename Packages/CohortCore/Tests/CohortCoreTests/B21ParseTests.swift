@@ -11,7 +11,9 @@ final class B21ParseTests: XCTestCase {
         func f(_ key: String, _ label: String, _ type: FieldType, unit: String = "", codes: CodingTable? = nil,
                sp: SpecimenType? = nil) -> FieldDefinition {
             n += 1
-            return FieldDefinition(projectId: "p", key: key, fieldNumber: n, label: label, type: type, unit: unit, codingTable: codes,
+            // English label = the abbreviation printed in the record (the locator looks for it next to the number).
+            let en = ["wbc": "WBC", "hgb": "Hb", "crp": "CRP", "esr": "ESR"][key] ?? ""
+            return FieldDefinition(projectId: "p", key: key, fieldNumber: n, label: label, labelEn: en, type: type, unit: unit, codingTable: codes,
                                    collection: .extracted, specimen: sp)
         }
         return [
@@ -153,8 +155,8 @@ final class B21ParseTests: XCTestCase {
         }
         // Clean numbers can be found on the page again (before b21 ":7.15" had nothing to look for).
         let r = SourceAttach.locate(&out, pages: pages, fields: fs)
-        XCTAssertGreaterThanOrEqual(r.located, 1)
-        XCTAssertNotNil(out.fieldValues.first { $0.fieldKey == "wbc" }?.sourceBox, "WBC 7.15 highlighted")
+        XCTAssertGreaterThanOrEqual(r.located, 3)
+        for k in ["wbc", "hgb", "crp"] { XCTAssertNotNil(out.fieldValues.first { $0.fieldKey == k }?.sourceBox, "\(k) highlighted") }
     }
 
     // Specimen check (risk 2): a serum value in a pleural-fluid field, and the other way round.
