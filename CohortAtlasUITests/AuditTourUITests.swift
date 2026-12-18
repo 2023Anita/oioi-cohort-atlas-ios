@@ -503,6 +503,13 @@ final class AuditTourUITests: XCTestCase {
         }
         app.terminate()
 
+        app = start(["-CA_UITEST_FIXTURE", "b12", "-CA_B12_SCREEN", "newpatient"])
+        if wait(app, "patients.add.name", 30) {
+            Thread.sleep(forTimeInterval: 1)
+            shotScroll(app, "新增患者_姓名住院号_未填不能创建", more: 1)
+        } else { miss("patients.add.name") }
+        app.terminate()
+
         app = start(["-CA_UITEST_FIXTURE", "b12", "-CA_B12_SCREEN", "newpatient-record"])
         Thread.sleep(forTimeInterval: 5)
         shotScroll(app, "用门诊病历新建患者", more: 1)
@@ -518,11 +525,18 @@ final class AuditTourUITests: XCTestCase {
     @MainActor
     func test08_MissingQCCohort() {
         guard let app = demo() else { return }
-        visit(app, "missing", "缺失项统计", more: 1, detail: true)
-        visit(app, "qc", "质控", more: 1, detail: true)
+        // b20 (A12): 核对 / 缺失 are 待处理 segments, no longer sidebar pages.
+        visit(app, "inbox", "待处理_全部", more: 1)
+        if tap(app, "inbox.seg.missing", wait: 5) {
+            Thread.sleep(forTimeInterval: 1.5)
+            shotScroll(app, "待处理_缺失分段", more: 1)
+        }
+        visit(app, "qc", "质控_只留规则错误", more: 1, detail: true)
         visit(app, "cohort", "队列筛选", more: 1)
-        visit(app, "review", "核对总览", more: 1)
         visit(app, "documents", "病历列表", more: 1, detail: true)
+        if !isPad { toSidebar(app) } else { revealSidebar(app) }
+        Thread.sleep(forTimeInterval: 1)
+        shotScroll(app, "侧栏_无核对缺失", more: 1)
     }
 
     // MARK: 9 · export, versions, evaluation
