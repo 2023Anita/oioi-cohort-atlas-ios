@@ -22,7 +22,7 @@ extension TemplateDesignPrompt {
     public static let compactMaxItems = 20
     /// A new draft lists this many additions (schema minItems / maxItems).
     public static let compactMinItems = 8
-    public static let compactDesignMaxItems = 15
+    public static let compactDesignMaxItems = 12
     /// Marker of a compact prompt (the scripted stand-in tells the two answer formats apart).
     static let compactMarker = "Answer format: compact"
 
@@ -43,9 +43,9 @@ extension TemplateDesignPrompt {
 
     /// New draft: only additions (o is always "a"). A device run (2026-12-18, CPU, greedy) asked to add / modify / remove
     /// listed nearly every base variable as "r" — the base is kept as it is and the person removes what they do not need.
-    /// b20 iteration 5 (work/b20/replay_new5.log, MedGemma 2 E4B on a CPU, greedy, constrained): one example item, "8 to
-    /// 15 items, each a different concept" and the candidate hints of the user message → 13 useful, non-repeating
-    /// additions, valid JSON, 85.6 s (b19 prompt: 164.5 s, cut off at the cap, invalid JSON).
+    /// b20 iterations 5–7 (work/b20/replay_*.log, MedGemma 2 E4B on a CPU, greedy, constrained): one example item, "8 to
+    /// 12 items, each a different concept" and the candidate hints of the user message → COPD/NIV study 12–13 useful,
+    /// non-repeating additions, valid JSON, ~80 s (b19 prompt: 164.5 s, cut off at the cap, invalid JSON).
     static let compactDesignRules = compactFormat + "\n" + """
     Example item: {"o":"a","k":"rr_admission","l":"入院呼吸频率","e":"Respiratory rate at admission","g":"检查","t":"i","u":"次/分","lo":5,"hi":60,"q":1}
     Rules: design variables only — never compute statistics, never give patient data, never invent results. Use standard \
@@ -97,9 +97,9 @@ extension TemplateDesignPrompt {
     public static let compactSchemaJSON = #"{"type":"object","properties":{"c":{"type":"array","maxItems":25,"items":{"type":"object","properties":{"o":{"type":"string","enum":["a","m","r"]},"k":{"type":"string"},"l":{"type":"string"},"e":{"type":"string"},"g":{"type":"string"},"t":{"type":"string","enum":["i","n","t","c","d","b"]},"u":{"type":"string"},"lo":{"type":"number"},"hi":{"type":"number"},"x":{"type":"string"},"q":{"type":"integer"},"d":{"type":"string"}},"required":["o","k"]}}},"required":["c"]}"#
 
     /// b20: the new-draft schema — additions only.
-    /// b20 iteration 5: a short ASCII key, short labels and 6–15 items keep the model from writing long or repeating
-    /// answers (the decoder cannot loop past 15 items).
-    public static let compactDesignSchemaJSON = #"{"type":"object","properties":{"c":{"type":"array","maxItems":15,"items":{"type":"object","properties":{"o":{"type":"string","enum":["a"]},"k":{"type":"string","pattern":"^[a-z][a-z0-9]{0,15}(_[a-z0-9]{1,12}){0,4}$"},"l":{"type":"string","maxLength":24},"e":{"type":"string","maxLength":48},"g":{"type":"string","maxLength":8},"t":{"type":"string","enum":["i","n","t","c","d","b"]},"u":{"type":"string","maxLength":12},"lo":{"type":"number"},"hi":{"type":"number"},"x":{"type":"string","maxLength":120},"q":{"type":"integer"},"d":{"type":"string","maxLength":40}},"required":["o","k","l","e","g","t"],"additionalProperties":false},"minItems":6}},"required":["c"]}"#
+    /// b20 iterations 5–7: a short ASCII key, short labels and 6–12 items keep the model from writing long or repeating
+    /// answers (iteration 6 with 15 allowed: a pneumonia study re-listed 4 items after the 8th; with 12: 7 items, 59 s).
+    public static let compactDesignSchemaJSON = #"{"type":"object","properties":{"c":{"type":"array","maxItems":12,"items":{"type":"object","properties":{"o":{"type":"string","enum":["a"]},"k":{"type":"string","pattern":"^[a-z][a-z0-9]{0,15}(_[a-z0-9]{1,12}){0,4}$"},"l":{"type":"string","maxLength":24},"e":{"type":"string","maxLength":48},"g":{"type":"string","maxLength":8},"t":{"type":"string","enum":["i","n","t","c","d","b"]},"u":{"type":"string","maxLength":12},"lo":{"type":"number"},"hi":{"type":"number"},"x":{"type":"string","maxLength":120},"q":{"type":"integer"},"d":{"type":"string","maxLength":40}},"required":["o","k","l","e","g","t"],"additionalProperties":false},"minItems":6}},"required":["c"]}"#
 
     /// The same schema as a dictionary (for callers that take one).
     public static var compactSchema: [String: Any] {
@@ -465,7 +465,7 @@ public struct DesignSpeed: Codable, Sendable, Hashable {
     public static let conservativePrefillTPS = 60.0
     /// A compact change item ≈ this many tokens (b20 iteration 5: 619 tokens for 13 items); a typical answer lists ~13.
     public static let tokensPerItem = 47.0
-    public static let typicalItems = 13.0
+    public static let typicalItems = 11.0
 
     public mutating func record(decodeTPS d: Double?, prefillTPS p: Double?, keep: Int = 10) {
         if let d, d.isFinite, d > 0 { decodeTPS.append(d); if decodeTPS.count > keep { decodeTPS.removeFirst(decodeTPS.count - keep) } }

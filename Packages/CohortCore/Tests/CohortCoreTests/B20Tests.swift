@@ -207,12 +207,12 @@ final class B20DesignerTests: XCTestCase {
         let base = TemplateBase.pickB20(copd).fields
         let p = TemplateDesignPrompt.designCompact(copd, base: base)
         XCTAssertTrue(p.system.contains("Example item:"))
-        XCTAssertTrue(p.system.contains("List 8 to 15 items"))
+        XCTAssertTrue(p.system.contains("List 8 to 12 items"))
         XCTAssertTrue(p.user.contains("Often needed in such studies"))
         XCTAssertTrue(p.user.contains("NIV failure"))
         let schema = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(TemplateDesignPrompt.compactDesignSchemaJSON.utf8)) as? [String: Any])
         let c = try XCTUnwrap((schema["properties"] as? [String: Any])?["c"] as? [String: Any])
-        XCTAssertEqual(c["maxItems"] as? Int, 15)
+        XCTAssertEqual(c["maxItems"] as? Int, 12)
         // A hint the base already covers is not repeated.
         var withRR = base
         withRR.append(FieldDefinition(projectId: "", key: "rr_admission", fieldNumber: 9999, group: "检查", label: "入院呼吸频率", type: .integer))
