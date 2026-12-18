@@ -52,7 +52,9 @@ final class B11UITests: XCTestCase {
         if !isPad { toSidebar(app); byId(app, "section.overview").tap() }
         let board = byId(app, "next.board")
         XCTAssertTrue(scrollUntil(app, board), "下一步 board on the overview")
-        XCTAssertTrue(containing(app, "3 项等待核对").exists, "pending review count")
+        // b20 (A11): one "待核对" number — a value and the lab row folded into it count once (the fixture's 3 pending
+        // rows are 2 items in 待处理), the same number as the 待处理 badge.
+        XCTAssertTrue(containing(app, "2 项等待核对").exists, "pending review count (same as 待处理)")
         XCTAssertTrue(byId(app, "next.missing").exists && byId(app, "next.export").exists, "missing + export items")
         XCTAssertTrue(containing(app, "还没有导出过").exists, "no export yet")
         XCTAssertTrue(byId(app, "checklist.toggle").exists || scrollUntil(app, byId(app, "checklist.toggle")), "上手清单 kept")

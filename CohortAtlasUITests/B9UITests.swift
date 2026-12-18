@@ -56,7 +56,9 @@ final class B9UITests: XCTestCase {
 
         // B holds a synthetic patient: date shift read-only with the explanation.
         openSettings(app, row: rowB)
-        XCTAssertTrue(byId(app, "projectSettings.dateShift.locked").waitForExistence(timeout: 10), "date shift locked after import")
+        // b20 (A24): 中心编码 / 伦理批件号 carry their labels, so 日期平移 starts below the fold of the iPad sheet.
+        XCTAssertTrue(byId(app, "projectSettings.name").waitForExistence(timeout: 10))
+        XCTAssertTrue(scrollUntil(app, byId(app, "projectSettings.dateShift.locked"), swipes: 4), "date shift locked after import")
         XCTAssertTrue(app.textFields["projectSettings.name"].exists, "title editable")
         XCTAssertTrue(settingsName(app).contains("合成队列 B"), "settings of project B")
         XCTAssertTrue(byId(app, "projectSettings.template.picker").exists, "starting template can be switched")
@@ -67,6 +69,7 @@ final class B9UITests: XCTestCase {
         openSettings(app, row: rowA)
         XCTAssertTrue(byId(app, "projectSettings.name").waitForExistence(timeout: 10))
         XCTAssertTrue(settingsName(app).contains("合成队列 A"), "settings of project A")
+        XCTAssertTrue(scrollUntil(app, byId(app, "projectSettings.identity"), swipes: 4), "scrolled past 日期平移")
         XCTAssertFalse(byId(app, "projectSettings.dateShift.locked").exists, "no lock without data")
         add(screenshot(app, "b9_settings_unlocked"))
         app.buttons["projectSettings.cancel"].tap()
