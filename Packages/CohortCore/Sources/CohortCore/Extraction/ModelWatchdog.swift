@@ -18,6 +18,9 @@ import Foundation
 public enum ModelCallPhase: String, Codable, Sendable, Hashable, CaseIterable {
     /// The app is in the background: no GPU work is started until it is open again.
     case waitingForeground
+    /// b20: another model call (an earlier part, the template designer) still holds the engine — not counted in the
+    /// part's time limit.
+    case waitingForEngine
     /// The engine (≈ 4.7 GB) is being loaded.
     case loading
     /// A conversation is being created.
@@ -54,7 +57,8 @@ public enum ModelWatchdog {
     public static let suspendThreshold: Double = 5
     /// Retries of one part after a suspension.
     public static let maxRetries = 1
-    /// How long a new call waits for an earlier cancelled call to come back before the engine counts as busy.
+    /// b18 (no longer used for skipping since b20: a new call waits in ModelCallGate instead of being skipped after
+    /// 20 s). Kept for the hosted tests' stand-in model.
     public static let busyGrace: Double = 20
 
     public static let floorKey = "ca.model.timeoutFloor"

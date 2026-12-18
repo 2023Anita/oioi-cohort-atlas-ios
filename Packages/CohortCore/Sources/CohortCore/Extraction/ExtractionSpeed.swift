@@ -626,6 +626,9 @@ public struct ExtractionStages: Codable, Sendable, Hashable {
     public var modelAttemptSeconds: [Double]?
     /// Part (call) index of each attempt, aligned with modelCallEnds (a retried part appears twice).
     public var modelAttemptParts: [Int]?
+    /// b20: what each native model call of this record did (queue wait, conversation creation, cancel → stop, reset,
+    /// designer running), in the order the engine ran them.
+    public var modelTraces: [ModelCallTrace]?
     public init() {}
 
     public var secondsPerPageRead: Double? { pages > 0 && readSeconds > 0 ? readSeconds / Double(pages) : nil }
@@ -655,6 +658,8 @@ public struct ExtractionJobProgress: Sendable, Hashable, Identifiable {
     public var callPhase: ModelCallPhase?
     public var callWaited: Double = 0
     public var callLimit: Double = 0
+    /// b20: the part waits because the template designer holds the on-device model.
+    public var waitingForDesigner = false
     /// Parts skipped because they ran over their limit / the engine stayed busy; retries after a suspension.
     public var timeouts = 0
     public var busyParts = 0

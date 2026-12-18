@@ -210,8 +210,12 @@ public struct ModelRunMetrics: Codable, Sendable, Hashable {
     public var callsWithoutRates = 0
     public var errorKind: ModelErrorKind?
     public var errorMessage: String?
+    /// b20: one trace per native call of this run (optional so metrics stored before b20 still decode).
+    public var callTraces: [ModelCallTrace]?
 
     public init() {}
+
+    public mutating func addTrace(_ t: ModelCallTrace) { callTraces = (callTraces ?? []) + [t] }
 
     public var prefillTokensPerSecond: Double? { prefillSeconds > 0 ? Double(prefillTokens) / prefillSeconds : nil }
     public var decodeTokensPerSecond: Double? { decodeSeconds > 0 ? Double(decodeTokens) / decodeSeconds : nil }

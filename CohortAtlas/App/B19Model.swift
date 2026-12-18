@@ -264,6 +264,17 @@ extension AppModel {
         }
         set { if let d = try? JSONEncoder().encode(newValue) { UserDefaults.standard.set(d, forKey: "ca.designer.timing") } }
     }
+
+    /// b20: the designer's own measured reading / writing speeds (its estimate; the extraction speed reads a lot and
+    /// writes little, so it under-estimated a design call).
+    var designSpeed: DesignSpeed {
+        get {
+            guard let d = UserDefaults.standard.data(forKey: "ca.designer.speed"),
+                  let t = try? JSONDecoder().decode(DesignSpeed.self, from: d) else { return DesignSpeed() }
+            return t
+        }
+        set { if let d = try? JSONEncoder().encode(newValue) { UserDefaults.standard.set(d, forKey: "ca.designer.speed") } }
+    }
 }
 
 /// One line of a source tag: 规则 / 大模型 · 78% / 导入 / 手动 / 派生.

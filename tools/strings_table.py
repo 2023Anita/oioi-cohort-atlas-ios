@@ -1798,3 +1798,9 @@ from strings_b19 import B19 as _B19
 for _k, _v in _B19.items():
     T[_k] = tuple(_v[:4])
     B16_HANT[_k] = _v[4]
+
+# b20 (抽取卡住修复 / 模板设计提速 / 新增患者姓名住院号 / 全面审查 A1–A32): five-language rows, zh-Hant via the same table.
+from strings_b20 import B20 as _B20
+for _k, _v in _B20.items():
+    T[_k] = tuple(_v[:4])
+    B16_HANT[_k] = _v[4]

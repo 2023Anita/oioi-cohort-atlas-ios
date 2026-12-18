@@ -160,6 +160,13 @@ public struct WorkQueue: Sendable, Hashable {
     /// The one number: tab badge, 今天, 待处理 header.
     public var total: Int { review.count + missing.count + conflicts.count }
 
+    /// b20 (A11): the red badge (tab bar, sidebar) — values to review + conflicts. Gaps are shown on their own
+    /// (待处理 缺失 segment), never in the badge; 概览 / 导出 / 冻结 read the same `count(.review)`.
+    public var badgeCount: Int { review.count + conflicts.count }
+
+    /// "99+" over 99.
+    public static func badgeText(_ n: Int) -> String { n > 99 ? "99+" : "\(n)" }
+
     public func count(_ bucket: WorkBucket) -> Int {
         switch bucket {
         case .review: review.count

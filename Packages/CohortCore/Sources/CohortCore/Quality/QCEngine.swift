@@ -162,9 +162,14 @@ public enum QCEngine {
             "\($0.patientId)|\($0.itemId!)|\(Int($0.sampledAt!.timeIntervalSince1970 / 60))"
         }
         for (_, group) in keyed where Set(group.map(\.displayValue)).count > 1 {
+            // b20 (A19): which item, its unit and where the two results come from (report days), not only the numbers.
+            let head = group[0]
+            let item = (head.itemId.flatMap { dictionary.item(id: $0) }.map { $0.nameZh.isEmpty ? $0.name : $0.nameZh }) ?? head.rawName
+            let days = group.map { r in (r.reportedAt ?? r.sampledAt).map { DayMath.iso($0, time: false) } ?? "—" }
+            let clean = { (s: String) in s.replacingOccurrences(of: ";", with: ",").replacingOccurrences(of: "=", with: ":") }
             for r in group {
                 issues.append(QCIssue(kind: .duplicateConflict, severity: .error, patientId: r.patientId, factId: r.id,
-                                      detail: "values=\(group.map(\.displayValue).joined(separator: "/"))"))
+                                      detail: "values=\(group.map(\.displayValue).joined(separator: "/"));item=\(clean(item));unit=\(clean(head.unit));src=\(days.joined(separator: "/"))"))
             }
         }
         return issues.sorted { ($0.severity.order, $0.patientId, $0.fieldKey ?? "") < ($1.severity.order, $1.patientId, $1.fieldKey ?? "") }

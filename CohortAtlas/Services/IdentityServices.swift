@@ -161,6 +161,8 @@ enum IdentityText {
             switch t {
             case .invalidNationalId: return L("identity.error.invalidId")
             case .nationalIdTaken(let code): return LF("identity.error.idTaken", code)
+            case .admissionNumberTaken(let code): return LF("identity.error.numberTaken", code)
+            case .noIdentifier: return L("patients.add.needIdentifier")
             }
         }
         if let v = e as? IdentityVaultError {

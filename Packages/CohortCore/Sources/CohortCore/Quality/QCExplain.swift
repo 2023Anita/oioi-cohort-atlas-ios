@@ -16,7 +16,7 @@ public enum QCExplain {
     public static let keys: [String] = [
         "qc.msg.aboveMax", "qc.msg.belowMin", "qc.msg.labAboveMax", "qc.msg.labBelowMin", "qc.msg.notNumber", "qc.msg.notDate",
         "qc.msg.notInCoding", "qc.msg.lowConfidence", "qc.msg.logicPresent", "qc.msg.logicPresentAny", "qc.msg.logicAbsent",
-        "qc.msg.logicAbsentAny", "qc.msg.temporal", "qc.msg.sampledAfterReport", "qc.msg.duplicate", "qc.msg.unit",
+        "qc.msg.logicAbsentAny", "qc.msg.temporal", "qc.msg.sampledAfterReport", "qc.msg.duplicate", "qc.msg.duplicateItem", "qc.msg.unit",
         "qc.msg.outsideAdmission", "qc.msg.outsideStayGap", "qc.msg.stayConflict", "qc.msg.outBeforeIn", "qc.msg.otherPatient",
         "qc.msg.inBeforeAdmit", "qc.msg.outAfterDischarge", "qc.msg.overlap", "qc.msg.deathBeforeAdmission",
         "qc.msg.deathAfterDischarge", "qc.msg.diedWithoutTime", "qc.msg.patientDeathMissing", "qc.msg.admissionAfterDeath",
@@ -78,6 +78,10 @@ public enum QCExplain {
                 return QCMessage("qc.msg.temporal", [fieldLabel(ek), ev, fieldLabel(lk), lv])
             }
         case .duplicateConflict:
+            if let v = m["values"], let item = m["item"], !item.isEmpty {
+                let values = v.replacingOccurrences(of: "/", with: " / ")
+                return QCMessage("qc.msg.duplicateItem", [item, values, m["unit"] ?? "", (m["src"] ?? "—").replacingOccurrences(of: "/", with: " / ")])
+            }
             if let v = m["values"] { return QCMessage("qc.msg.duplicate", [v.replacingOccurrences(of: "/", with: " / ")]) }
         case .unitNotConvertible:
             if let u = m["unit"], let c = m["canonical"] { return QCMessage("qc.msg.unit", [u.isEmpty ? "—" : u, c]) }

@@ -301,6 +301,7 @@ enum ExtractionRunner {
                 stages.modelTimeouts = ends.filter { $0 == .timeout || $0 == .busy }.count
                 let (metrics, prefix) = await model.finishExtraction(error: failure)
                 modelMetrics = metrics
+                stages.modelTraces = metrics.callTraces
                 stages.prefixReuse = prefix
                 stages.modelLoadSeconds = metrics.loadSeconds
                 if failure == nil {

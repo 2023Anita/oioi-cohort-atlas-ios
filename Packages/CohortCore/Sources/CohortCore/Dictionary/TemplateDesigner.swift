@@ -129,7 +129,9 @@ public enum TemplateDesignPrompt {
 public struct TemplateRepair: Sendable, Hashable {
     public enum Kind: String, Sendable, Hashable {
         case keyMadeSafe, keyMadeUnique, typeMapped, optionsMissing, rangeSwapped, unitDropped, rangeDropped, groupFilled,
-             noLabelDropped, tooManyFields, unknownKeyDropped, addExistingAsModify, booleanCodes
+             noLabelDropped, tooManyFields, unknownKeyDropped, addExistingAsModify, booleanCodes,
+             /// b20: an add of a base variable (or the same key twice) was dropped; the answer was cut off (complete items kept).
+             baseDuplicateDropped, answerCutOff
     }
     public var kind: Kind
     public var key: String
@@ -601,7 +603,7 @@ public struct ScriptedTemplateModel: Sendable {
 
     public func respond(system: String, user: String) -> String {
         if user.contains(TemplateDesignPrompt.baseMarker) { return designChanges(user) }
-        if system.contains("\"changes\"") { return revision(user) }
+        if system.contains("\"changes\"") || system.contains(TemplateDesignPrompt.compactMarker) { return revision(user) }
         return design(user)
     }
 

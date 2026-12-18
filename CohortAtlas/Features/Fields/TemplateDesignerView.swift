@@ -22,34 +22,64 @@ enum TemplateDesignService {
         return ModelManager.shared.loadableEngine() != nil
     }
 
-    static func ask(system: String, user: String, schema: [String: Any], maxTokens: Int) async throws -> String {
+    /// b20: through the engine's gate with the designer's own ticket (取消设计 / the watchdog cancel exactly this call),
+    /// streaming the answer into `onText` (已列出 n 条). The schema is passed as written (property order matters).
+    static func ask(system: String, user: String, schemaJSON: String, maxTokens: Int, ticket: ModelCallTicket,
+                    onText: @escaping @Sendable (String) -> Void) async throws -> String {
         if scripted {
             // b19 UI tests: a slow stand-in shows the phase / time / cancel view (-CA_B19_DESIGN_SLOW).
             let slow = ProcessInfo.processInfo.arguments.contains("-CA_B19_DESIGN_SLOW")
-            try? await Task.sleep(nanoseconds: slow ? 8_000_000_000 : 300_000_000)
-            return ScriptedTemplateModel().respond(system: system, user: user)
+            let answer = ScriptedTemplateModel().respond(system: system, user: user)
+            // Stream it in a few pieces so 已列出 n 条 can be seen.
+            let steps = slow ? 8 : 3
+            let chars = Array(answer)
+            for i in 1...steps {
+                try? await Task.sleep(nanoseconds: (slow ? 8_000_000_000 : 300_000_000) / UInt64(steps))
+                if ticket.isCancelled { throw CancellationError() }
+                onText(String(chars.prefix(chars.count * i / steps)))
+            }
+            return answer
         }
         guard let engine = ModelManager.shared.loadableEngine() else { throw TemplateDesignError.unreadable }
-        return try await engine.complete(system: system, user: user, schemaJSON: TemplateDesignPrompt.json(schema), maxTokens: maxTokens)
+        return try await engine.complete(system: system, user: user, schemaJSON: schemaJSON, maxTokens: maxTokens, ticket: ticket, onText: onText)
+    }
+
+    /// The designer's measured speeds of the last call (decode / prefill tokens per second), when the engine reported them.
+    static func lastSpeeds() async -> (decode: Double?, prefill: Double?) {
+        guard !scripted, let engine = ModelManager.shared.loadableEngine() else { return (nil, nil) }
+        let m = await engine.runMetrics()
+        return (m.decodeTokensPerSecond, m.prefillTokensPerSecond)
     }
 }
 
 /// b19 (D #1): why a designer call stopped before answering.
 enum DesignStop: Error { case timeout, cancelled }
 
-/// b19 (D #1): one designer call with a watchdog (3 min) and 取消设计. The waiting card is released at once; the
-/// engine's own call is cancelled and left to end by itself (the next extraction waits for a free engine, b18).
+/// The answer streamed so far (written from the engine's thread, read on the main actor).
+final class StreamedText: @unchecked Sendable {
+    private let lock = NSLock()
+    private var text = ""
+    func set(_ s: String) { lock.lock(); text = s; lock.unlock() }
+    var value: String { lock.lock(); defer { lock.unlock() }; return text }
+}
+
+/// b19 (D #1): one designer call with a watchdog (3 min) and 取消设计. b20: the call has its own ticket — a timeout or
+/// 取消设计 cancels the native call itself (sticky, through the engine's gate), so it no longer runs on in the background
+/// and holds the engine while an extraction waits. What was listed before the stop is kept (用已列出的 n 条继续).
 @MainActor
 final class DesignCall {
     private var cont: CheckedContinuation<String, Error>?
     private var work: Task<Void, Never>?
     private var timer: Task<Void, Never>?
+    let ticket = ModelCallTicket(kind: .design)
+    let streamed = StreamedText()
 
-    func run(seconds: Double, _ op: @escaping @MainActor () async throws -> String) async throws -> String {
+    func run(seconds: Double, _ op: @escaping @MainActor (ModelCallTicket, StreamedText) async throws -> String) async throws -> String {
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<String, Error>) in
             cont = c
+            let ticket = self.ticket, streamed = self.streamed
             work = Task { @MainActor in
-                do { let s = try await op(); self.finish(.success(s)) } catch { self.finish(.failure(error)) }
+                do { let s = try await op(ticket, streamed); self.finish(.success(s)) } catch { self.finish(.failure(error)) }
             }
             let limit = AppModel.isUITest && ProcessInfo.processInfo.arguments.contains("-CA_B19_DESIGN_TIMEOUT") ? 0.2 : seconds
             timer = Task { @MainActor in
@@ -65,6 +95,11 @@ final class DesignCall {
         guard let c = cont else { return }
         cont = nil
         timer?.cancel(); work?.cancel()
+        if case .failure = r {
+            // The native call stops too (decode stops within ~0.1 s; a prefill runs to its end).
+            ticket.cancel()
+            if let e = ModelManager.shared.loadableEngine(), !AppModel.isUITest { Task { await e.cancel(ticket) } }
+        }
         c.resume(with: r)
     }
 }
@@ -115,6 +150,12 @@ struct TemplateDesignerView: View {
     @State private var call: DesignCall?
     @State private var lastRun: (@MainActor () -> Void)?
     @State private var estimate: Double?
+    /// b20: complete items streamed so far (已列出 n 条) and what was listed when a call stopped (用已列出的 n 条继续).
+    @State private var listed = 0
+    @State private var partial: String?
+    @State private var partialKind: PartialKind?
+    @State private var measuredSpeed = false
+    enum PartialKind { case draft([FieldDefinition]), revision([FieldDefinition]) }
 
     private var isNewProject: Bool { if case .newProject = mode { return true }; return false }
     private var projectId: String? { if case .project(let id) = mode { return id }; return nil }
@@ -245,9 +286,16 @@ struct TemplateDesignerView: View {
                     .font(Theme.body.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.textPrimary)
                     .accessibilityIdentifier("designer.phase")
             }
-            Text(estimate.map { LF("designer.estimate", ExtractionText.duration($0)) } ?? L("designer.estimate.measuring"))
+            Text(estimate.map { e in
+                    measuredSpeed ? LF("designer.estimate.b20", ExtractionText.duration(e)) : LF("designer.estimate.first", ExtractionText.duration(e))
+                } ?? L("designer.estimate.measuring"))
                 .font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("designer.estimate")
+            // b20: what the model has listed so far.
+            Text(LF("designer.listed", listed))
+                .font(Theme.body.weight(.semibold)).monospacedDigit().foregroundStyle(listed > 0 ? Theme.accent : Theme.textSecondary)
+                .accessibilityIdentifier("designer.listed")
             Text(L("designer.generating.detail")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Text(LF("designer.limit", Int(TemplateDesignPrompt.watchdogSeconds / 60))).font(Theme.caption).foregroundStyle(Theme.textTertiary)
@@ -266,6 +314,11 @@ struct TemplateDesignerView: View {
         if let error {
             Section {
                 Text(error).font(Theme.caption).foregroundStyle(Theme.critical).accessibilityIdentifier("designer.error")
+                // b20: keep what was listed before the stop.
+                if let partial, CompactChanges.countListed(partial) > 0 {
+                    Button(LF("designer.continuePartial", CompactChanges.countListed(partial))) { continueWithPartial() }
+                        .accessibilityIdentifier("designer.continuePartial")
+                }
                 if let lastRun {
                     Button(L("designer.retry")) { lastRun() }.accessibilityIdentifier("designer.retry")
                 }
@@ -274,21 +327,47 @@ struct TemplateDesignerView: View {
     }
 
     /// Run one designer call: phase + clock + watchdog; the duration is kept for the estimate and P50 (D #1, v2 #8).
-    private func runCall(units: Double, system: String, user: String, schema: [String: Any], maxTokens: Int) async throws -> String {
+    /// b20: the estimate comes from the expected answer length and the designer's own measured writing speed; the
+    /// answer streams in (已列出 n 条); after a stop what was listed is kept for 用已列出的 n 条继续.
+    private func runCall(system: String, user: String, schemaJSON: String, maxTokens: Int) async throws -> String {
         startedAt = Date()
         phase = L("designer.phase.model")
+        listed = 0
+        partial = nil
         var timing = model.designTiming
-        estimate = timing.estimate(units: units, secondsPerUnit: model.extraction.rates.secondsPerUnit)
+        let speed = model.designSpeed
+        measuredSpeed = speed.isMeasured
+        estimate = speed.estimate(promptCharacters: system.count + user.count)
         let c = DesignCall()
         call = c
         defer { call = nil }
-        let answer = try await c.run(seconds: TemplateDesignPrompt.watchdogSeconds) {
-            try await TemplateDesignService.ask(system: system, user: user, schema: schema, maxTokens: maxTokens)
+        // Count complete items while the answer streams in (main actor, twice a second).
+        let counter = Task { @MainActor in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                let n = CompactChanges.countListed(c.streamed.value)
+                if n != listed { listed = n }
+            }
         }
-        timing.record(Date().timeIntervalSince(startedAt))
-        model.designTiming = timing
-        phase = L("designer.phase.check")
-        return answer
+        defer { counter.cancel() }
+        do {
+            let answer = try await c.run(seconds: TemplateDesignPrompt.watchdogSeconds) { ticket, streamed in
+                try await TemplateDesignService.ask(system: system, user: user, schemaJSON: schemaJSON, maxTokens: maxTokens, ticket: ticket,
+                                                    onText: { streamed.set($0) })
+            }
+            timing.record(Date().timeIntervalSince(startedAt))
+            model.designTiming = timing
+            let sp = await TemplateDesignService.lastSpeeds()
+            var ds = model.designSpeed
+            ds.record(decodeTPS: sp.decode, prefillTPS: sp.prefill)
+            model.designSpeed = ds
+            phase = L("designer.phase.check")
+            return answer
+        } catch {
+            let text = c.streamed.value
+            if CompactChanges.countListed(text) > 0 { partial = text }
+            throw error
+        }
     }
 
     private func stopMessage(_ e: Error, fallback: String) -> String {
@@ -600,45 +679,73 @@ struct TemplateDesignerView: View {
 
     private func generate() {
         let req = TemplateDesignRequest(description: description, studyType: studyType, outcomes: outcomes, language: AppLanguage.shared.code)
-        // b19 (D #1): start from the closest base; the model only lists changes (≤ 1 200 tokens).
-        let base = TemplateBase.pick(req)
-        let p = TemplateDesignPrompt.designChanges(req, base: base.fields)
-        generating = true; error = nil; lastRun = { generate() }
+        // b19 (D #1): start from the closest base; b20: the respiratory base too, and the model only lists additions in
+        // the compact format (≤ 900 tokens).
+        let base = TemplateBase.pickB20(req)
+        let p = TemplateDesignPrompt.designCompact(req, base: base.fields)
+        generating = true; error = nil; lastRun = { generate() }; partialKind = .draft(base.fields)
         phase = L("designer.phase.base")
         Task { @MainActor in
             defer { generating = false }
             do {
-                let answer = try await runCall(units: TemplateDesignPrompt.workUnits(system: p.system, user: p.user), system: p.system, user: p.user,
-                                               schema: TemplateDesignPrompt.revisionSchema, maxTokens: TemplateDesignPrompt.answerTokenCap)
-                let r = try TemplateBase.draft(base: base.fields, answer: answer)
-                workspace = TemplateWorkspace(fields: r.fields, note: L("designer.version.draft"))
-                repairs = r.repairs
-                lastRun = nil
+                let answer = try await runCall(system: p.system, user: p.user, schemaJSON: TemplateDesignPrompt.compactDesignSchemaJSON,
+                                               maxTokens: TemplateDesignPrompt.compactAnswerCap)
+                takeDraft(answer, base: base.fields)
             } catch {
                 self.error = stopMessage(error, fallback: L("designer.error.generate"))
             }
         }
     }
 
+    /// A draft from a whole or cut-off answer (b20: a cut-off answer keeps its complete items).
+    private func takeDraft(_ answer: String, base: [FieldDefinition]) {
+        do {
+            let r = try TemplateBase.draftB20(base: base, answer: answer)
+            workspace = TemplateWorkspace(fields: r.fields, note: L("designer.version.draft"))
+            repairs = r.repairs
+            lastRun = nil; partial = nil; partialKind = nil
+        } catch {
+            self.error = L("designer.error.generate")
+        }
+    }
+
     private func revise() {
         guard let ws = workspace else { return }
         let text = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
-        let p = TemplateDesignPrompt.revise(fields: ws.current, instruction: text)
-        generating = true; error = nil; lastRun = { revise() }
+        let p = TemplateDesignPrompt.reviseCompact(fields: ws.current, instruction: text)
+        generating = true; error = nil; lastRun = { revise() }; partialKind = .revision(ws.current)
         Task { @MainActor in
             defer { generating = false }
             do {
-                let answer = try await runCall(units: TemplateDesignPrompt.workUnits(system: p.system, user: p.user), system: p.system, user: p.user,
-                                               schema: TemplateDesignPrompt.revisionSchema, maxTokens: TemplateDesignPrompt.answerTokenCap)
-                let r = try TemplateDraftParser.parseRevision(answer, current: ws.current)
-                lastRun = nil
-                if r.changes.isEmpty { error = L("designer.error.noChanges"); return }
-                changes = r.changes
-                accepted = Set(r.changes.map(\.id))
-                repairs = r.repairs
+                let answer = try await runCall(system: p.system, user: p.user, schemaJSON: TemplateDesignPrompt.compactSchemaJSON,
+                                               maxTokens: TemplateDesignPrompt.compactAnswerCap)
+                takeRevision(answer, current: ws.current)
             } catch {
                 self.error = stopMessage(error, fallback: L("designer.error.revise"))
             }
+        }
+    }
+
+    private func takeRevision(_ answer: String, current: [FieldDefinition]) {
+        do {
+            let r = try TemplateDraftParser.parseChanges(answer, current: current, dropBaseDuplicates: false)
+            lastRun = nil; partial = nil; partialKind = nil
+            if r.changes.isEmpty { error = L("designer.error.noChanges"); return }
+            changes = r.changes
+            accepted = Set(r.changes.map(\.id))
+            repairs = r.repairs
+        } catch {
+            self.error = L("designer.error.revise")
+        }
+    }
+
+    /// b20: 用已列出的 n 条继续 — take the complete items of the stopped answer.
+    private func continueWithPartial() {
+        guard let text = partial, let kind = partialKind else { return }
+        error = nil
+        switch kind {
+        case .draft(let base): takeDraft(text, base: base)
+        case .revision(let current): takeRevision(text, current: current)
         }
     }
 

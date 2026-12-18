@@ -107,7 +107,8 @@ enum ModelCallGuard {
         var tickInterval: Duration = .milliseconds(500)
     }
 
-    /// Run one call under the watchdog. `limit` counts foreground seconds after the engine has loaded.
+    /// Run one call under the watchdog. `limit` counts foreground seconds of reading + writing only (b20: waiting for
+    /// the previous call, loading and 准备中 have their own clocks — ModelWatchdogClock).
     static func run(_ call: ModelCall, engine: any OnDeviceModel, limit: Double, hooks: Hooks = Hooks()) async -> ModelCallOutcome {
         // No GPU work is started while the app is in the background: wait until it is open again (or skipped).
         if hooks.inBackground() {
@@ -122,13 +123,15 @@ enum ModelCallGuard {
 
         let race = CallRace()
         let monitor = engine.monitor
-        monitor.set(.preparing, promptCharacters: call.system.count + call.user.count)
+        // b20: this call's own ticket — a timeout or 跳过 cancels exactly this call (also while it still waits in the gate).
+        let ticket = ModelCallTicket(kind: .extraction)
+        monitor.set(.waitingForEngine, promptCharacters: call.system.count + call.user.count)
         let started = Date()
         let work = Task.detached(priority: .userInitiated) {
-            do { race.finish(.answer(try await engine.generate(call))) } catch { race.finish(.failed(error)) }
+            do { race.finish(.answer(try await engine.generate(call, ticket: ticket))) } catch { race.finish(.failed(error)) }
         }
         let dog = Task { @MainActor in
-            var active = 0.0, loading = 0.0
+            var clock = ModelWatchdogClock(limit: limit, loadLimit: hooks.loadLimit, prepareLimit: ModelWatchdog.prepareLimit)
             var epoch = hooks.backgroundEpoch()
             var last = Date()
             while !race.isDone {
@@ -148,13 +151,7 @@ enum ModelCallGuard {
                     continue
                 }
                 let phase = monitor.current(now)
-                if phase == .loading {
-                    loading += dt
-                    if loading > hooks.loadLimit { race.finish(.timedOut(.loading)); break }
-                } else {
-                    active += dt
-                    if active > limit { race.finish(.timedOut(phase ?? .generating)); break }
-                }
+                if let over = clock.tick(phase, dt: dt) { race.finish(.timedOut(over)); break }
                 hooks.tick(phase, now.timeIntervalSince(started))
             }
         }
@@ -164,7 +161,7 @@ enum ModelCallGuard {
         case .answer, .failed: break
         default:
             work.cancel()
-            await engine.cancelCurrent()
+            await engine.cancel(ticket)
         }
         monitor.set(nil)
         return outcome

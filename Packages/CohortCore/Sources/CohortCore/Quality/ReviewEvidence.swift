@@ -24,6 +24,8 @@ public struct ReviewEvidence: Sendable, Hashable {
     public var unit: String
     /// The fact a research value was taken from: its item name, value and unit ("癌胚抗原", "1.04", "ng/mL").
     public var fromFact: (name: String, value: String, unit: String)?
+    /// b20 (A7): the fact behind the value is an observation (体温 …), not a lab row — "来自观察记录".
+    public var fromObservation = false
     /// What is printed at the highlight compared with the value (unknown until the page text is at hand).
     public var consistency: ValueConsistency
 
@@ -92,9 +94,11 @@ extension ReviewEvidence {
             }
             if let fid = v.sourceFactId, let o = c.observation(fid) {
                 let base = observation(o, in: c)
+                // b20 (A7): valueRaw keeps the printed unit ("36.8°C"): show the number, then the unit once.
                 var e = ReviewEvidence(documentId: o.sourceDocumentId ?? v.sourceDocumentId, page: o.sourcePage, box: o.sourceBox,
                                        tag: SourceTag.of(v, fact: o.method), confidence: min(v.confidence, o.confidence), value: raw, unit: unit,
-                                       fromFact: (c.itemName(o.itemId, raw: ""), o.valueRaw, o.unit))
+                                       fromFact: (c.itemName(o.itemId, raw: ""), o.valueWithoutUnit, o.unit))
+                e.fromObservation = true
                 // valueRaw keeps the printed unit ("36.8℃"): compare the number only, as the observation's own check does.
                 let printed = o.unit.isEmpty ? o.valueRaw : o.valueRaw.replacingOccurrences(of: o.unit, with: "").trimmingCharacters(in: .whitespaces)
                 let toRow = ValueConsistency.check(extracted: raw, unit: unit, printed: printed, printedUnit: o.unit, itemId: o.itemId)
@@ -139,6 +143,76 @@ extension ReviewEvidence {
 
 // MARK: - 按来源分级核对 (优化建议 v2 #1)
 
+extension ClinicalObservation {
+    /// b20 (A7): the value as printed without a unit the text already carried ("36.8°C" → "36.8").
+    public var valueWithoutUnit: String {
+        if let v = value { return (comparator == .eq ? "" : comparator.rawValue) + Num.text(v) }
+        return ReviewUnitText.strip(valueRaw, unit: unit)
+    }
+    /// "36.8 °C" — the unit once, also when the printed value already had it.
+    public var shownWithUnit: String { ReviewUnitText.join(valueWithoutUnit.isEmpty ? valueRaw : valueWithoutUnit, unit: unit) }
+}
+
+/// b20 (A7): a value and its unit, the unit never twice ("36.8°C °C").
+public enum ReviewUnitText {
+    static func norm(_ s: String) -> String {
+        TextNorm.halfWidth(s).replacingOccurrences(of: "℃", with: "°c").replacingOccurrences(of: " ", with: "").lowercased()
+    }
+    public static func strip(_ raw: String, unit: String) -> String {
+        let u = norm(unit)
+        guard !u.isEmpty else { return raw }
+        let t = raw.trimmingCharacters(in: .whitespaces)
+        if norm(t).hasSuffix(u) {
+            // Drop the trailing unit characters (whatever spelling: ℃ / °C).
+            var out = t
+            while let last = out.last, !(last.isNumber || last == "." || last == ")" || last == "）") { out.removeLast() }
+            return out.trimmingCharacters(in: .whitespaces)
+        }
+        return t
+    }
+    public static func join(_ value: String, unit: String) -> String {
+        let v = strip(value, unit: unit)
+        return unit.isEmpty ? v : v + " " + unit
+    }
+}
+
+/// b20 (A8): other values of the same patient and item on the same page as the item's own (体温 36.8 next to
+/// 体温（复测）38.2). With one, the item is never confirmed in a batch, and the card lists every candidate.
+public struct ReviewCandidate: Sendable, Hashable {
+    public var name: String
+    public var value: String
+    public var unit: String
+    public var isOwn: Bool
+    /// Rejected by a person (still listed: a second reading on the page is a reason to look, not to batch).
+    public var excluded: Bool
+}
+
+extension ReviewBatch {
+    public static func candidates(_ item: WorkItem, in c: ReviewContext) -> [ReviewCandidate] {
+        var subject = item.subject
+        if case .value(let id) = item.subject, let v = c.value(id), let fid = v.sourceFactId {
+            if c.lab(fid) != nil { subject = .lab(fid) } else if c.observation(fid) != nil { subject = .observation(fid) }
+        }
+        switch subject {
+        case .lab(let id):
+            guard let l = c.lab(id), let item = l.itemId else { return [] }
+            let same = c.labs.filter { $0.patientId == l.patientId && $0.itemId == item && $0.sourceDocumentId == l.sourceDocumentId
+                && $0.sourcePage == l.sourcePage }
+            guard Set(same.map(\.displayValue)).count > 1 else { return [] }
+            return same.map { ReviewCandidate(name: $0.rawName.isEmpty ? c.itemName($0.itemId, raw: "") : $0.rawName, value: $0.displayValue,
+                                              unit: $0.unit, isOwn: $0.id == l.id, excluded: $0.reviewStatus == .rejected) }
+        case .observation(let id):
+            guard let o = c.observation(id) else { return [] }
+            let same = c.observations.filter { $0.patientId == o.patientId && $0.itemId == o.itemId && $0.sourceDocumentId == o.sourceDocumentId
+                && $0.sourcePage == o.sourcePage }
+            guard Set(same.map(\.valueWithoutUnit)).count > 1 else { return [] }
+            return same.map { ReviewCandidate(name: c.itemName($0.itemId, raw: ""), value: $0.valueWithoutUnit, unit: $0.unit, isOwn: $0.id == o.id, excluded: $0.reviewStatus == .rejected) }
+        default:
+            return []
+        }
+    }
+}
+
 public enum ReviewBatch {
     /// Queue items that may be confirmed in one go. Each must be read by the rules (a value: from a rule-read fact or a
     /// rule-read label), be highlighted on its page, agree with what is printed there, carry no QC finding and reach
@@ -155,6 +229,8 @@ public enum ReviewBatch {
         }
         guard let e = ReviewEvidence.of(item, in: c) else { return false }
         guard e.tag == .rule || e.tag == .derived, e.isLocated, e.consistency.isConsistent, (e.confidence ?? 0) >= threshold else { return false }
+        // b20 (A8): a competing value on the same page (体温 / 体温复测) → one by one.
+        if !candidates(item, in: c).isEmpty { return false }
         // A derived value counts only when the fact it came from was read by the rules.
         if case .value(let id) = item.subject, let v = c.value(id) {
             if let fid = v.sourceFactId {

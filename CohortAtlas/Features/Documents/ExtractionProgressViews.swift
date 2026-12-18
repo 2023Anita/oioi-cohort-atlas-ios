@@ -18,7 +18,11 @@ enum ExtractionText {
         case .quickReady: return L("extract.step.quickReady")
         case .model:
             let k = min(j.modelTotal, j.modelDone + 1), n = max(1, j.modelTotal)
-            if let p = j.callPhase { return LF("extract.step.modelLive", k, n, phase(p), duration(j.callWaited)) }
+            if let p = j.callPhase {
+                // b20: waiting for the previous part / the template designer is its own state, not counted in the limit.
+                let shown = p == .waitingForEngine && j.waitingForDesigner ? L("extract.phase.waitingForDesigner") : phase(p)
+                return LF("extract.step.modelLive", k, n, shown, duration(j.callWaited))
+            }
             return LF("extract.step.model", k, n)
         case .saving: return L("extract.step.saving")
         case .done:
@@ -39,11 +43,39 @@ enum ExtractionText {
     @MainActor static func phase(_ p: ModelCallPhase) -> String {
         switch p {
         case .waitingForeground: return L("extract.phase.waitingForeground")
+        case .waitingForEngine: return L("extract.phase.waitingForEngine")
         case .loading: return L("extract.phase.loading")
         case .preparing: return L("extract.phase.preparing")
         case .prefill: return L("extract.phase.prefill")
         case .generating: return L("extract.phase.generating")
         }
+    }
+
+    /// b20 diagnostics line of one native call: "调用 2 · 排队 3.1 s · 建会话 2.0 s · 运行 41 s · 取消后 0.1 s 停 · 重发 1 · 已重置 ·
+    /// 模板设计在用".
+    @MainActor static func trace(_ n: Int, _ t: ModelCallTrace) -> String {
+        let kind: String
+        switch t.kind {
+        case .extraction: kind = L("extract.trace.kind.extraction")
+        case .design: kind = L("extract.trace.kind.design")
+        case .deviceTest: kind = L("extract.trace.kind.deviceTest")
+        }
+        var parts = [LF("extract.trace.call", n, kind)]
+        parts.append(LF("extract.trace.queue", secs(t.queueSeconds)))
+        if let l = t.loadSeconds { parts.append(LF("extract.trace.load", secs(l))) }
+        if let c = t.createSeconds { parts.append(LF("extract.trace.create", secs(c))) }
+        if let r = t.runSeconds { parts.append(LF("extract.trace.run", secs(r))) }
+        if t.cancelled { parts.append(t.stopSeconds.map { LF("extract.trace.stop", secs($0)) } ?? L("extract.trace.cancelled")) }
+        if t.cancelResends > 0 { parts.append(LF("extract.trace.resends", t.cancelResends)) }
+        if t.reset { parts.append(L("extract.trace.reset")) }
+        if t.designerBusy { parts.append(L("extract.trace.designer")) }
+        switch t.outcome {
+        case "ok": parts.append(L("extract.trace.outcome.ok"))
+        case "busy": parts.append(L("extract.trace.outcome.busy"))
+        case "error": parts.append(L("extract.trace.outcome.error"))
+        default: parts.append(L("extract.trace.outcome.cancelled"))
+        }
+        return parts.joined(separator: " · ")
     }
 
     @MainActor static func end(_ e: ModelCallEnd) -> String {
@@ -345,6 +377,15 @@ private struct StageTable: View {
                     let limits = s.modelCallLimits ?? []
                     ForEach(Array(callRows(ends, limits: limits).enumerated()), id: \.offset) { _, r in
                         row(r.0, r.1)
+                    }
+                }
+                if let traces = s.modelTraces, !traces.isEmpty {
+                    // b20: per native call — waited for the previous call, conversation creation, cancel → stop, reset.
+                    ForEach(Array(traces.enumerated()), id: \.offset) { i, t in
+                        Text(ExtractionText.trace(i + 1, t))
+                            .font(Theme.caption.monospacedDigit()).foregroundStyle(Theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("extract.diag.trace")
                     }
                 }
             }

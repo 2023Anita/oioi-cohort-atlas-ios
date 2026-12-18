@@ -234,25 +234,60 @@ public struct IdentityLinker: Sendable {
 
     /// New patient typed by a person, with an optional ID (only its fingerprint is kept). Throws when the ID
     /// fails its check or already belongs to another patient — the patient is then not created.
-    public enum TypedIdError: Error, Equatable, Sendable { case invalidNationalId, nationalIdTaken(studyCode: String) }
+    public enum TypedIdError: Error, Equatable, Sendable {
+        case invalidNationalId, nationalIdTaken(studyCode: String)
+        /// b20: the typed 住院号 is already registered for another patient (the patient is then not created).
+        case admissionNumberTaken(studyCode: String)
+        /// b20: neither a name, a 住院号 nor an ID was given.
+        case noIdentifier
+    }
 
     /// Sex and birth year: as given (the sheet fills them from the ID and lets the person change them), otherwise
     /// derived from a valid typed ID. The ID itself is kept only as a fingerprint in the table.
+    ///
+    /// b20 (audit A4, user 2026-12-18 06:50): a typed 姓名 and / or 住院号 go into this device's encrypted table — their
+    /// fingerprints (name check + admission number, and the medical record number when the project uses it) and the
+    /// values for this device's own screens and search — never into the research database. `requireIdentifier`: at
+    /// least one of name / 住院号 / ID must be given. A later record with the same 住院号 and name, or the same ID, is
+    /// filed to this patient automatically.
     @discardableResult
-    public func createPatient(typedNationalId raw: String?, sex: Sex? = nil, birthYear: Int?? = nil, actor: String,
+    public func createPatient(typedNationalId raw: String?, name typedName: String? = nil, hospitalNumber typedNumber: String? = nil,
+                              requireIdentifier: Bool = false, sex: Sex? = nil, birthYear: Int?? = nil, actor: String,
                               now: Date = Date()) throws -> Patient {
         var fp: String?
         var derived: IdentityDemographics?
+        let v = try vault()
+        let fpr = try fingerprinter()
         if let raw, !raw.trimmingCharacters(in: .whitespaces).isEmpty {
-            guard let f = try fingerprinter().nationalId(raw) else { throw TypedIdError.invalidNationalId }
-            let v = try vault()
+            guard let f = fpr.nationalId(raw) else { throw TypedIdError.invalidNationalId }
             if let other = v.patients.values.first(where: { $0.nationalId == f }) { throw TypedIdError.nationalIdTaken(studyCode: other.studyCode) }
             fp = f
             derived = IdentityDemographics(nationalId: raw)
         }
+        let name = typedName.flatMap(IdentityNormalize.name)
+        let number = typedNumber.flatMap(IdentityNormalize.hospitalNumber)
+        if requireIdentifier && fp == nil && name == nil && number == nil { throw TypedIdError.noIdentifier }
+        var probe = IdentityProbe()
+        if let name { probe.name = fpr.fingerprint(.name, name) }
+        if let number {
+            let adm = fpr.fingerprint(.admissionNumber, number)
+            if let other = v.patients.values.first(where: { r in r.admissions.contains { $0.fingerprint == adm } }) {
+                throw TypedIdError.admissionNumberTaken(studyCode: other.studyCode)
+            }
+            probe.admissionNumber = adm
+            if v.settings.medicalRecordNumberEnabled { probe.medicalRecordNumber = fpr.fingerprint(.medicalRecordNumber, number) }
+        }
+        let shown = IdentityDisplay(name: typedName.map { $0.trimmingCharacters(in: .whitespaces) }.flatMap { $0.isEmpty ? nil : $0 },
+                                    admissionNumbers: number.map { [$0] } ?? [])
+        probe.display = shown.isEmpty ? nil : shown
         let p = try newPatient(actor: actor, note: LinkageAuditNote.newPatient, sex: sex ?? derived?.sex ?? .unknown,
                                birthYear: birthYear ?? derived?.birthYear)
-        if let fp { try vaults.update(projectId: projectId) { _ = $0.registerNationalId(fp, patientId: p.id, studyCode: p.studyCode, at: now) } }
+        try vaults.update(projectId: projectId) { vault in
+            if let fp { _ = vault.registerNationalId(fp, patientId: p.id, studyCode: p.studyCode, at: now) }
+            if probe.name != nil || probe.admissionNumber != nil || probe.display != nil {
+                vault.register(probe, patientId: p.id, studyCode: p.studyCode, at: now)
+            }
+        }
         return p
     }
 

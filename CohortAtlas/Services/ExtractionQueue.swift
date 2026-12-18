@@ -278,7 +278,7 @@ final class ExtractionQueue {
             while true {
                 let tc = clock.now
                 update(id) { $0.callLimit = limit; $0.callWaited = 0; $0.callPhase = .preparing }
-                let outcome = await ModelCallGuard.run(call, engine: engine, limit: limit, hooks: hooks(for: id))
+                let outcome = await ModelCallGuard.run(call, engine: engine, limit: limit, hooks: hooks(for: id, engine: engine))
                 let secs = (clock.now - tc).seconds
                 ends.append(outcome.end)
                 attemptSeconds.append(secs)
@@ -309,7 +309,7 @@ final class ExtractionQueue {
                 }
                 break
             }
-            update(id) { $0.modelDone = k + 1; $0.unitsDone += call.workUnits; $0.callPhase = nil; $0.callWaited = 0 }
+            update(id) { $0.modelDone = k + 1; $0.unitsDone += call.workUnits; $0.callPhase = nil; $0.callWaited = 0; $0.waitingForDesigner = false }
             if modelSkipped(id) { break }
         }
         let skippedByUser = modelSkipped(id)
@@ -321,6 +321,7 @@ final class ExtractionQueue {
         stages.modelCallLimits = limits
         stages.modelAttemptSeconds = attemptSeconds
         stages.modelAttemptParts = attemptParts
+        stages.modelTraces = metrics.callTraces
         stages.modelTimeouts = timeouts + busy
         stages.modelRetries = retries
         stages.modelSkippedByUser = skippedByUser ? true : nil
@@ -394,7 +395,7 @@ final class ExtractionQueue {
         states[id] = nil
     }
 
-    private func hooks(for id: String) -> ModelCallGuard.Hooks {
+    private func hooks(for id: String, engine: any OnDeviceModel) -> ModelCallGuard.Hooks {
         var h = ModelCallGuard.Hooks()
         h.skipRequested = { [weak self] in self?.modelSkipped(id) ?? true }
         h.inBackground = { [weak self] in self?.inBackground ?? false }
@@ -403,7 +404,8 @@ final class ExtractionQueue {
         h.suspendThreshold = suspendThreshold
         h.tickInterval = tickInterval
         h.tick = { [weak self] phase, waited in
-            self?.update(id) { $0.callPhase = phase; $0.callWaited = waited }
+            let designer = phase == .waitingForEngine && engine.designerBusy
+            self?.update(id) { $0.callPhase = phase; $0.callWaited = waited; $0.waitingForDesigner = designer }
         }
         return h
     }
@@ -495,7 +497,8 @@ actor SimulatedExtractionModel: OnDeviceModel {
     }
 
     func beginExtraction() {}
-    func generate(_ call: ModelCall) async throws -> String {
+    nonisolated var designerBusy: Bool { false }
+    func generate(_ call: ModelCall, ticket: ModelCallTicket) async throws -> String {
         calls += 1
         let n = calls
         monitor.set(.prefill, promptCharacters: call.system.count + call.user.count, prefillTokensPerSecond: 4_000)
@@ -510,13 +513,14 @@ actor SimulatedExtractionModel: OnDeviceModel {
         try await Task.sleep(for: .seconds(answerSeconds))
         return call.kind == .fields ? #"{"f":[]}"# : #"{"diagnoses":[],"procedures":[],"medications":[],"allergies":[],"lab_corrections":[],"f":[]}"#
     }
-    func cancelCurrent() { cancels += 1 }
+    func cancel(_ ticket: ModelCallTicket) { cancels += 1; ticket.cancel() }
     func finishExtraction(error: (any Error)?) -> (ModelRunMetrics, String) { (ModelRunMetrics(), "fresh") }
     func runMetrics() -> ModelRunMetrics { ModelRunMetrics() }
     func deviceTest() async -> ModelDeviceTest {
         ModelDeviceTest(deviceModel: "sim", physicalMemoryBytes: 0, modelFileBytes: 0, runtime: "sim", metrics: ModelRunMetrics(), answerSeconds: nil, answerPreview: "")
     }
-    func complete(system: String, user: String, schemaJSON: String?, maxTokens: Int) async throws -> String { "{}" }
+    func complete(system: String, user: String, schemaJSON: String?, maxTokens: Int, ticket: ModelCallTicket,
+                  onText: (@Sendable (String) -> Void)?) async throws -> String { "{}" }
 }
 
 // MARK: - iOS 26 continued processing
