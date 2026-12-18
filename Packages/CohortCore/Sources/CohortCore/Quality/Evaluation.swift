@@ -292,7 +292,7 @@ public enum EvalItems {
         }
         for e in out.events { items.append(EvalItem(documentId: documentId, key: "event:\(e.kind.rawValue)", value: eventValue(e), page: e.sourcePage, engine: engineOf(e.method, e.modelVersion, out.engine))) }
         for v in out.fieldValues {
-            items.append(EvalItem(documentId: documentId, key: "field:\(v.fieldKey)", value: v.value ?? v.missing?.rawValue ?? "", engine: v.updatedBy))
+            items.append(EvalItem(documentId: documentId, key: "field:\(v.fieldKey)", value: v.value ?? v.missing?.rawValue ?? "", engine: ModelValueFlag.base(v.updatedBy)))
         }
         return items
     }

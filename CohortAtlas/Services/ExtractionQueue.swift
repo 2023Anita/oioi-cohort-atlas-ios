@@ -482,6 +482,7 @@ actor SimulatedExtractionModel: OnDeviceModel {
         guard let i = a.firstIndex(of: flag), i + 1 < a.count else { return 0 }
         return Int(a[i + 1]) ?? 0
     }
+    nonisolated static let b21 = ProcessInfo.processInfo.arguments.contains("-CA_B21_SIM")
     nonisolated let versionTag = "sim-model"
     nonisolated let monitor = ModelCallMonitor()
     private let hangCall: Int
@@ -511,7 +512,9 @@ actor SimulatedExtractionModel: OnDeviceModel {
             throw CancellationError()
         }
         try await Task.sleep(for: .seconds(answerSeconds))
-        return call.kind == .fields ? #"{"f":[]}"# : #"{"diagnoses":[],"procedures":[],"medications":[],"allergies":[],"lab_corrections":[],"f":[]}"#
+        // b21 (-CA_B21_SIM): MedGemma-style field answers for the b21 fixture (leading colon, value + "ND" …).
+        let f = Self.b21 ? B21Synthetic.fieldsAnswer(call.fieldKeys) : "[]"
+        return call.kind == .fields ? #"{"f":"# + f + "}" : #"{"diagnoses":[],"procedures":[],"medications":[],"allergies":[],"lab_corrections":[],"f":"# + f + "}"
     }
     func cancel(_ ticket: ModelCallTicket) { cancels += 1; ticket.cancel() }
     func finishExtraction(error: (any Error)?) -> (ModelRunMetrics, String) { (ModelRunMetrics(), "fresh") }

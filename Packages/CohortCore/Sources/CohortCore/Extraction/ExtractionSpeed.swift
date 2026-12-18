@@ -455,10 +455,15 @@ public enum ModelPlanner {
         case .fields:
             let asked = fields.filter { call.fieldKeys.contains($0.key) }
             let source = pages.map(\.text).joined(separator: "\n")
-            for c in LLMExtraction.parse(answer, fields: asked, sourceText: source) {
+            let byKey = Dictionary(asked.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+            for var c in LLMExtraction.parse(answer, fields: asked, sourceText: source) {
+                // b21 (risk 2): a value whose evidence sits under another specimen (血清 ADA for 胸水 ADA) → ≤ 0.3 + a note.
+                if c.value != nil, let f = byKey[c.fieldKey], SpecimenCheck.mismatch(field: f, evidence: c.evidence, pages: pages) {
+                    c.confidence = min(c.confidence, 0.3); c.flags.append(.specimenMismatch)
+                }
                 let v = FieldValue(projectId: projectId, patientId: input.patientId, fieldKey: c.fieldKey, value: c.value, missing: c.missing,
                                    origin: .extracted, sourceDocumentId: input.documentId, confidence: c.confidence, reviewStatus: .pending,
-                                   updatedBy: modelVersion)
+                                   updatedBy: ModelValueFlag.tag(modelVersion, c.flags))
                 // One value per field: a value beats a missing code, then the higher confidence.
                 if let i = out.fieldValues.firstIndex(where: { $0.fieldKey == c.fieldKey }) {
                     let o = out.fieldValues[i]

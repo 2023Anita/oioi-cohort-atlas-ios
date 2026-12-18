@@ -309,6 +309,7 @@ struct FixCardView: View {
                     Label(L("review.mismatch.conversion"), systemImage: "arrow.left.arrow.right").font(Theme.caption).foregroundStyle(Theme.textSecondary)
                 }
                 if e.consistency.state == .differs { mismatchBlock(e, item) }
+                modelFlagsBlock(item)
                 candidatesBlock(item)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -319,6 +320,25 @@ struct FixCardView: View {
                 .strokeBorder(e.consistency.state == .differs ? Theme.caution : Theme.hairline, lineWidth: e.consistency.state == .differs ? 1.5 : Theme.hairlineWidth))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(e.consistency.state == .differs ? "fix.valueCard.mismatch" : "fix.valueCard")
+        }
+    }
+
+    /// b21: what the extraction noted about a model value — it also marked the field missing, or its evidence is under
+    /// another specimen. One L() per key (tools/extract_keys).
+    @ViewBuilder private func modelFlagsBlock(_ item: WorkItem) -> some View {
+        if case .value(let id) = item.subject, let v = model.value(id), v.reviewStatus == .pending, !v.modelFlags.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                if v.modelFlags.contains(.alsoMarkedMissing) {
+                    Label(L("review.modelFlag.alsoMissing"), systemImage: "exclamationmark.triangle")
+                        .accessibilityIdentifier("fix.modelFlag.alsoMissing")
+                }
+                if v.modelFlags.contains(.specimenMismatch) {
+                    Label(L("review.modelFlag.specimen"), systemImage: "drop.triangle")
+                        .accessibilityIdentifier("fix.modelFlag.specimen")
+                }
+            }
+            .font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.caution)
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 

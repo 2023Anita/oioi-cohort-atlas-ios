@@ -215,6 +215,8 @@ public enum LLMExtraction {
         public var evidence: String
         public var page: Int?
         public var confidence: Double
+        /// b21: what the card should tell the reviewer about this answer (the model also marked it missing …).
+        public var flags: [ModelValueFlag] = []
     }
 
     /// System + user prompt. The page text is passed already scrubbed. Output contract: one JSON object.
@@ -257,22 +259,62 @@ public enum LLMExtraction {
             func any(_ long: String, _ short: String) -> Any? { item[long] ?? item[short] }
             guard let key = any("key", "k") as? String, let f = byKey[key] else { continue }
             let raw = (any("value", "v") as? String) ?? (any("value", "v") as? NSNumber)?.stringValue
-            let missing = (any("missing", "m") as? String).flatMap(MissingCode.init(rawValue:))
+            let markedMissing = (any("missing", "m") as? String).flatMap(modelMissingCode)
             var conf = min(1, max(0, (any("confidence", "c") as? NSNumber)?.doubleValue ?? 0.5))
             let evidence = (any("evidence", "e") as? String) ?? ""
             // Grounding: evidence must be found in the (normalised) source, otherwise the value is suspect.
             if evidence.isEmpty || !normalizedSource.contains(TextNorm.key(evidence)) { conf = min(conf, 0.3) }
-            var value: String?
-            if let r = raw, missing == nil {
-                let (v, _, issue) = TableImporter.normalize(r, for: f)
-                if issue != nil { conf = min(conf, 0.2) }
-                value = v
+            // b21 (proposal-b21-missing-marker.md R1–R4): read the value first, then decide between it and the code.
+            var value: String?, missing: MissingCode?, flags: [ModelValueFlag] = []
+            var cleaned = raw.map(cleanModelValue) ?? ""
+            if ["null", "none", "nil"].contains(cleaned.lowercased()) { cleaned = "" }   // a JSON null written as text
+            if !cleaned.isEmpty {
+                let word = f.codingTable?.match(cleaned) == nil ? modelMissingWord(cleaned) : nil
+                let (v, m, issue) = TableImporter.normalize(cleaned, for: f)
+                if let w = word ?? m {
+                    missing = w                                   // R3: the value is itself a missing word ("未记录", "不详")
+                } else if issue == nil, let v {
+                    value = v                                     // R2: a clean value wins over a contradicting code
+                    if markedMissing != nil { conf = min(conf, 0.6); flags.append(.alsoMarkedMissing) }
+                } else if let m = markedMissing {
+                    missing = m                                   // R4: unreadable text + a code → the code
+                } else {
+                    value = v; conf = min(conf, 0.2)              // unreadable text, no code: kept for review (as before)
+                }
+            } else {
+                missing = markedMissing                           // R4: no value → the code (none → skipped)
             }
             guard value != nil || missing != nil else { continue }
             out.append(Candidate(fieldKey: key, value: value, missing: missing, evidence: evidence,
-                                 page: (any("page", "p") as? NSNumber)?.intValue, confidence: (conf * 100).rounded() / 100))
+                                 page: (any("page", "p") as? NSNumber)?.intValue, confidence: (conf * 100).rounded() / 100, flags: flags))
         }
         return out
+    }
+
+    // MARK: b21 — model answers: "值 + 缺失标记" and a leading colon
+
+    /// R1: what MedGemma writes before a value under constrained decoding (":64", "：12.0", " = 155") is dropped — only at
+    /// the start, so "1:320", "<0.5" and "-3.2" are untouched. Table import keeps `Num.parse` / `MissingCode.parse` as they are.
+    public static func cleanModelValue(_ raw: String) -> String {
+        let lead: Set<Character> = [":", "：", ";", "；", ",", "，", "、", "=", "＝"]
+        var t = Substring(raw)
+        while let c = t.first, c.isWhitespace || lead.contains(c) { t = t.dropFirst() }
+        return String(t).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// The model's `m`: trimmed, half-width, upper-cased, then ND / NR / NA / UV ("nd", " ND" count).
+    public static func modelMissingCode(_ raw: String) -> MissingCode? {
+        MissingCode(rawValue: TextNorm.halfWidth(raw).trimmingCharacters(in: .whitespacesAndNewlines).uppercased())
+    }
+
+    /// R3: a value that only says nothing is written. The table-import words plus 不详 / 未知 / 未提及 (→ 未记录), on the
+    /// model path only.
+    public static func modelMissingWord(_ raw: String) -> MissingCode? {
+        if let m = MissingCode.parse(raw) { return m }
+        switch TextNorm.key(raw) {
+        case "不详", "未知", "未提及", "unknown": return .notRecorded
+        default: return nil
+        }
     }
 
     /// The first balanced {...} in a response (tolerates ```json fences and chatter).

@@ -233,6 +233,8 @@ public enum ReviewBatch {
         if !candidates(item, in: c).isEmpty { return false }
         // A derived value counts only when the fact it came from was read by the rules.
         if case .value(let id) = item.subject, let v = c.value(id) {
+            // b21: a model value with a note (also marked missing / another specimen) → one by one.
+            if !v.modelFlags.isEmpty { return false }
             if let fid = v.sourceFactId {
                 if let l = c.lab(fid) { return l.method == .rule }
                 if let o = c.observation(fid) { return o.method == .rule }
