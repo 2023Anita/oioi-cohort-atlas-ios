@@ -46271,6 +46271,41 @@
         }
       }
     },
+    "qc.msg.duplicateItem": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hat zur gleichen Zeit verschiedene Werte: %2$@ %3$@ (Quellen: %4$@)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ has different results at the same time: %2$@ %3$@ (sources: %4$@)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ が同時刻で結果が異なります：%2$@ %3$@（出典：%4$@）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 同一时间有不同结果：%2$@ %3$@（来源：%4$@）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 同一時間有不同結果：%2$@ %3$@（來源：%4$@）"
+          }
+        }
+      }
+    },
     "qc.msg.inBeforeAdmit": {
       "extractionState": "manual",
       "localizations": {

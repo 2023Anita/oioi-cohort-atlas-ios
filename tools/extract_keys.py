@@ -78,7 +78,7 @@ DYNAMIC += [f"project.template.{t}.footer" for t in ENUMS["project.template"]]
 DYNAMIC += [f"dateShift.{t}.footer" for t in ENUMS["dateShift"]]
 # QC sentences (CohortCore QCExplain.keys), read at run time with L() or LFA().
 QC_MSG = ["aboveMax", "belowMin", "labAboveMax", "labBelowMin", "notNumber", "notDate", "notInCoding", "lowConfidence", "logicPresent",
-          "logicPresentAny", "logicAbsent", "logicAbsentAny", "temporal", "sampledAfterReport", "duplicate", "unit", "outsideAdmission",
+          "logicPresentAny", "logicAbsent", "logicAbsentAny", "temporal", "sampledAfterReport", "duplicate", "duplicateItem", "unit", "outsideAdmission",
           "outsideStayGap", "stayConflict", "outBeforeIn", "otherPatient", "inBeforeAdmit", "outAfterDischarge", "overlap",
           "deathBeforeAdmission", "deathAfterDischarge", "diedWithoutTime", "patientDeathMissing", "admissionAfterDeath",
           "deathBeforeDischarge", "aliveAfterDeath", "other"]

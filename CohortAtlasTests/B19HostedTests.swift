@@ -27,7 +27,8 @@ final class B19HostedTests: XCTestCase {
     func testBatchMismatchAndAuditLists() throws {
         let m = try fixture()
         let batch = Set(m.batchItems.compactMap(\.fieldKey))
-        XCTAssertEqual(batch, ["serum_cea", "serum_alt", "temp_admission"], "only rule-read, located, agreeing values")
+        // b20 (A8): 入院体温 has a second reading on its page (体温（复测）38.2) → checked one by one, not in the batch.
+        XCTAssertEqual(batch, ["serum_cea", "serum_alt"], "only rule-read, located, agreeing values without a competing reading")
         let cr = try item(m, field: "serum_cr")
         XCTAssertEqual(m.reviewEvidence(cr)?.consistency.state, .differs, "printed 77 vs extracted 7.7")
         XCTAssertEqual(m.reviewEvidence(cr)?.tag, .model)
@@ -43,12 +44,12 @@ final class B19HostedTests: XCTestCase {
 
         let before = m.workQueue.review.count
         XCTAssertTrue(m.confirmBatch(m.batchItems))
-        XCTAssertEqual(m.workQueue.review.count, before - 3)
+        XCTAssertEqual(m.workQueue.review.count, before - 2)
         let s = try XCTUnwrap(m.snapshot)
         XCTAssertTrue(s.values.filter { ["serum_cea", "serum_alt"].contains($0.fieldKey) }.allSatisfy { $0.reviewStatus != .pending })
         XCTAssertTrue(s.labs.filter { $0.itemId == 900001 || $0.itemId == 900060 }.allSatisfy { $0.reviewStatus != .pending }, "folded labs confirmed too")
         let trace = try XCTUnwrap(try m.repository?.reviewTrace(projectId: s.project.id))
-        XCTAssertGreaterThanOrEqual(trace.confirmed, 3)
+        XCTAssertGreaterThanOrEqual(trace.confirmed, 2)
         XCTAssertEqual(trace.withOriginal, trace.confirmed, "batch confirmed with the highlights shown")
     }
 
@@ -88,13 +89,14 @@ final class B19HostedTests: XCTestCase {
         XCTAssertTrue(m.identitySearch("ZY2026110").contains(pid), "search by 住院号")
     }
 
-    /// 抽检: the batch of 3 is checked whole (3–5 cards, 10 %); all taken → the batch is confirmed, the trace says 批量+抽检.
+    /// 抽检: the batch of 2 (b20 A8) is checked whole (3–5 cards, 10 %, never more than the batch); all taken → the batch
+    /// is confirmed, the trace says 批量+抽检.
     func testSpotCheckThenBatch() throws {
         let m = try fixture()
         let r = try XCTUnwrap(m.batchAuditRequest())
         let a = try XCTUnwrap(r.audit)
-        XCTAssertEqual(a.all.count, 3)
-        XCTAssertEqual(a.sample.count, 3, "at least 3 cards (all of a batch of 3)")
+        XCTAssertEqual(a.all.count, 2)
+        XCTAssertEqual(a.sample.count, 2, "every card of a batch smaller than 3")
         XCTAssertEqual(r.items.map(\.id), a.sample.map(\.id))
         for it in a.sample { XCTAssertTrue(m.confirm(it, sawOriginal: true, batch: true)) }
         m.logBatchAudit(samples: a.sample.count, errors: 0, batch: a.all.count)
@@ -103,9 +105,9 @@ final class B19HostedTests: XCTestCase {
         let pid = try XCTUnwrap(m.project?.id)
         let t = try XCTUnwrap(try m.repository?.reviewTrace(projectId: pid))
         XCTAssertEqual(t.auditSessions, 1)
-        XCTAssertEqual(t.auditSamples, 3)
+        XCTAssertEqual(t.auditSamples, 2)
         XCTAssertEqual(t.auditErrors, 0)
-        XCTAssertGreaterThanOrEqual(t.batchConfirmed, 3)
+        XCTAssertGreaterThanOrEqual(t.batchConfirmed, 2)
         XCTAssertEqual(t.oneByOne, 0)
     }
 }
