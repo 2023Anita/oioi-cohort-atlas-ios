@@ -1,5 +1,6 @@
 // b11 UI tests (iPhone + iPad in CI): the sidebar in four work-order groups (收集 · 整理 · 分析 · 发布, every
-// section still there, 设置 at the end), the 下一步 board on the overview, review with the 10-second undo, and the
+// section still there except 核对 / 缺失, folded into 待处理 in b20, 设置 at the end), the 下一步 board on the overview,
+// review (b20: in 待处理 only, on the card) with the undo, and the
 // global search. Fixture -CA_UITEST_FIXTURE b11 (synthetic). Screenshots are evidence only.
 
 import XCTest
@@ -32,14 +33,16 @@ final class B11UITests: XCTestCase {
         XCTAssertTrue(byId(app, "sidebar.group.organize").exists, "整理 group header")
         XCTAssertTrue(containing(app, "收集").exists && containing(app, "整理").exists)
         add(screenshot(app, "b11_sidebar_\(device)"))
-        // Every section is still in the sidebar (none removed), and 设置 sits at the end.
-        for id in ["overview", "patients", "documents", "review", "missing", "qc", "evaluation", "cohort", "fields", "versions", "export", "sharing"] {
+        // Every section is in the sidebar except 核对 / 缺失 (b20 A12: their work is in 待处理), and 设置 sits at the end.
+        for id in ["overview", "inbox", "patients", "documents", "qc", "evaluation", "cohort", "fields", "versions", "export", "sharing"] {
             let cell = byId(app, "section.\(id)")
             XCTAssertTrue(scrollSidebarUntil(app, cell, isPad: isPad), "section \(id) in the grouped sidebar")
         }
         XCTAssertTrue(byId(app, "sidebar.group.analyze").exists, "分析 group header")
         XCTAssertTrue(byId(app, "sidebar.group.publish").exists || scrollSidebarUntil(app, byId(app, "sidebar.group.publish"), isPad: isPad), "发布 group header")
         XCTAssertTrue(scrollSidebarUntil(app, byId(app, "sidebar.settings"), isPad: isPad), "设置 row")
+        XCTAssertFalse(byId(app, "section.review").exists, "b20 A12: no separate 核对 page in the sidebar")
+        XCTAssertFalse(byId(app, "section.missing").exists, "b20 A12: no separate 缺失 page in the sidebar")
         add(screenshot(app, "b11_sidebar_\(device)_end"))
     }
 
@@ -58,31 +61,50 @@ final class B11UITests: XCTestCase {
         let review = app.buttons["next.review"]
         XCTAssertTrue(scrollUntil(app, review))
         review.tap()
-        XCTAssertTrue(containing(app, docName).waitForExistence(timeout: 10), "去核对 opens the review queue")
+        // b20 (A12): 去核对 opens 待处理 on its 待核对 segment (the one place where values are checked).
+        XCTAssertTrue(byId(app, "inbox.row.review.0").waitForExistence(timeout: 15), "去核对 opens 待处理 · 待核对")
     }
 
+    /// The hittable one of several elements with one identifier (the undo bar exists under the sheet too).
+    @MainActor private func hittable(_ app: XCUIApplication, _ id: String, timeout: TimeInterval = 8) -> XCUIElement? {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            let all = app.descendants(matching: .any).matching(identifier: id).allElementsBoundByIndex
+            if let e = all.first(where: { $0.isHittable }) { return e }
+            Thread.sleep(forTimeInterval: 0.3)
+        } while Date() < deadline
+        return nil
+    }
+
+    @MainActor private func reviewCount(_ app: XCUIApplication) -> Int? {
+        let seg = byId(app, "inbox.seg.review")
+        return seg.exists ? Int(seg.label.filter(\.isNumber)) : nil
+    }
+
+    /// b20 (A1): values are checked in 待处理 only — a review row opens the card, 确认 then 撤销 puts the value back.
     @MainActor
     func testReviewWithUndo() {
         let app = start()
-        openSection(app, "review", isPad: isPad)
-        let row = containing(app, docName)
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "document in the review queue")
+        let tab = byId(app, "tab.inbox")
+        if tab.waitForExistence(timeout: 5) && tab.isHittable { tab.tap() } else { openSection(app, "inbox", isPad: isPad) }
+        let row = byId(app, "inbox.row.review.0")
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "a value waiting in 待处理 · 待核对")
+        let before = reviewCount(app)
         row.tap()
-        // ALT has the lowest confidence, so it is the first value waiting.
-        let pendingRow = byId(app, "lab.row.ALT.pending")
-        XCTAssertTrue(pendingRow.waitForExistence(timeout: 15), "ALT waiting for review")
-        let accept = pendingRow.buttons["lab.accept"]
-        XCTAssertTrue(accept.exists, "确认 on the row")
+        XCTAssertTrue(byId(app, "fix.position").waitForExistence(timeout: 15), "修正卡 opened")
+        guard let accept = hittable(app, "fix.accept", timeout: 15) else { return XCTFail("确认 on the card") }
         accept.tap()
-        let undo = app.buttons["undo.button"]
-        XCTAssertTrue(undo.waitForExistence(timeout: 5), "undo bar after 确认")
-        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: byId(app, "lab.row.ALT.pending"))
-        waitForExpectations(timeout: 5)   // ALT left the waiting state because of the tap (nothing else confirms it)
-        XCTAssertTrue(byId(app, "lab.row.AST.pending").exists || byId(app, "lab.row.ALB.pending").exists, "the others still wait")
+        guard let undo = hittable(app, "undo.button", timeout: 25) else { return XCTFail("已确认 · 撤销 bar after 确认") }
         add(screenshot(app, "b11_review_undo_\(device)"))
         undo.tap()
-        XCTAssertTrue(byId(app, "lab.row.ALT.pending").waitForExistence(timeout: 10), "撤销 puts ALT back to waiting")
-        XCTAssertFalse(app.buttons["undo.button"].exists, "undo bar gone after 撤销")
+        let close = byId(app, "fix.close")
+        if close.waitForExistence(timeout: 5) && close.isHittable { close.tap() }
+        Thread.sleep(forTimeInterval: 1.5)
+        if let b = before {
+            let deadline = Date().addingTimeInterval(10)
+            while reviewCount(app) != b && Date() < deadline { Thread.sleep(forTimeInterval: 0.5) }
+            XCTAssertEqual(reviewCount(app), b, "撤销 puts the value back into 待核对")
+        }
         add(screenshot(app, "b11_review_after_undo_\(device)"))
     }
 

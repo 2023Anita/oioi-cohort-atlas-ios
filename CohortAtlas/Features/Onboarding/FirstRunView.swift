@@ -174,10 +174,9 @@ struct FirstRunView: View {
         .accessibilityIdentifier("intro.startDemo")
         Button(L("intro.startEmpty")) {
             finish()
-            // b10: straight into the guided new-project form (not during UI tests: they drive it themselves).
-            if !AppModel.isUITest {
-                Task { @MainActor in try? await Task.sleep(for: .milliseconds(700)); model.showNewProject = true }
-            }
+            // b10: straight into the guided new-project form. b20 (A14): in UI tests too, so the tests see what a person
+            // sees (the audit tour showed the bare empty page because the form was held back there).
+            Task { @MainActor in try? await Task.sleep(for: .milliseconds(700)); model.showNewProject = true }
         }
             .accessibilityIdentifier("intro.startEmpty")
             .buttonStyle(.primary)

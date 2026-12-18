@@ -82,12 +82,14 @@ final class B15UITests: XCTestCase {
         let tab = byId(app, "tab.inbox")
         if !isPad || tab.exists {
             XCTAssertTrue(tab.waitForExistence(timeout: 5), "待处理 tab")
-            XCTAssertEqual(number(tab), n, "tab badge = 今天 total")
+            // b20 (A11): the badge counts 待核对 + 冲突 (缺失 are shown on their own), so it is at most the total.
+            let b = number(tab) ?? -1
+            XCTAssertTrue(b >= 0 && b <= n, "tab badge \(b) ≤ 今天 total \(n)")
         } else {
             let row = byId(app, "section.inbox")
             let badge = byId(app, "sidebar.inbox.badge")
             if row.waitForExistence(timeout: 5), let v = (badge.exists ? number(badge) : nil) ?? number(row) {
-                XCTAssertEqual(v, n, "sidebar badge = 今天 total")
+                XCTAssertTrue(v <= n, "sidebar badge \(v) ≤ 今天 total \(n) (b20 A11: no 缺失 in the badge)")
             }
         }
         add(screenshot(app, "b15_today_light_\(device)"))
@@ -112,6 +114,8 @@ final class B15UITests: XCTestCase {
         let field = app.textFields["fix.input"]
         XCTAssertTrue(field.waitForExistence(timeout: 5), "value input")
         XCTAssertTrue(byId(app, "fix.missing.ND").exists && byId(app, "fix.missing.UV").exists, "four missing reasons")
+        // b20 (A10): the reasons are not under the pinned button bar.
+        XCTAssertTrue(byId(app, "fix.missing.ND").isHittable, "未查 can be tapped (not covered by the bottom bar)")
         // b19: the card opens on the original page (highlight when located, else the whole page); the recognized
         // text excerpt with the highlighted line is folded below it.
         let original = app.descendants(matching: .any)

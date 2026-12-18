@@ -1,6 +1,6 @@
 // b19 UI tests (CI ios-ui on main, demo-video only=B19UITests; screenshots are evidence) on the b19 fixture
 // (-CA_UITEST_FIXTURE b19: one synthetic patient 周沐阳 on an identity-admin device, one lab report page):
-//  • 待处理: 一键确认 3 项 (CEA, ALT, 入院体温: rule-read, located, agreeing) — 抽检 1/3 … 3/3 on the usual card first; the 肌酐 row is yellow and its
+//  • 待处理: 一键确认 2 项 (CEA, ALT: rule-read, located, agreeing; b20 A8: 入院体温 has a second reading on its page) — 抽检 1/2 … 2/2 on the usual card first; the 肌酐 row is yellow and its
 //    card shows 原文 77 / 抽取 7.7 and keeps 保存 off until one is chosen; the CEA card shows the original with the
 //    value framed and 来自化验项：癌胚抗原;
 //  • the patient page is read-only: N 项待核对 → opens 待处理 narrowed to the patient; full name + 住院号 by default,
@@ -35,7 +35,9 @@ final class B19UITests: XCTestCase {
         XCTAssertTrue(byId(app, "inbox.row.review.0").waitForExistence(timeout: 40), "review rows")
         XCTAssertTrue(byId(app, "inbox.row.mismatch").waitForExistence(timeout: 10), "肌酐 row marked yellow")
         XCTAssertTrue(byId(app, "batch.open").exists, "一键确认")
-        XCTAssertTrue(label(byId(app, "batch.open")).contains("3"), label(byId(app, "batch.open")))
+        // b20 (A8): 入院体温 has a second reading on its page (体温（复测）38.2), so it is checked one by one — the batch
+        // is CEA + ALT.
+        XCTAssertTrue(label(byId(app, "batch.open")).contains("2"), label(byId(app, "batch.open")))
         add(screenshot(app, "b19_01_inbox_batch_mismatch_\(device)"))
 
         // The mismatch card: both values, no one-tap save until a choice is made.
@@ -45,6 +47,8 @@ final class B19UITests: XCTestCase {
         XCTAssertTrue(byId(app, "fix.card").waitForExistence(timeout: 15), "card")
         XCTAssertTrue(byId(app, "fix.mismatch").waitForExistence(timeout: 10), "原文与抽取值不一致")
         XCTAssertFalse(byId(app, "fix.save").isEnabled, "no one-tap 采用 while they differ")
+        // b20 (A3): the disabled button says what to do first.
+        XCTAssertTrue(label(byId(app, "fix.save")).contains("先选"), "disabled button tells to choose: \(label(byId(app, "fix.save")))")
         Thread.sleep(forTimeInterval: 1.5)
         add(screenshot(app, "b19_02_card_mismatch_\(device)"))
         byId(app, "fix.mismatch.printed").tap()
@@ -63,17 +67,17 @@ final class B19UITests: XCTestCase {
         add(screenshot(app, "b19_03_card_original_highlight_\(device)"))
         closeCard(app)
 
-        // Batch: 抽检 first (3 of 3 here) on the usual card, then the batch is confirmed.
+        // Batch: 抽检 first (2 of 2 here) on the usual card, then the batch is confirmed.
         let open = byId(app, "batch.open")
         XCTAssertTrue(open.waitForExistence(timeout: 10))
         open.tap()
         let pos = byId(app, "fix.position")
         XCTAssertTrue(pos.waitForExistence(timeout: 15), "spot-check card")
-        XCTAssertTrue(label(pos).contains("抽检 1/3"), label(pos))
+        XCTAssertTrue(label(pos).contains("抽检 1/2"), label(pos))
         Thread.sleep(forTimeInterval: 1.5)
         add(screenshot(app, "b19_04_audit_card_\(device)"))
-        for k in 1...3 {
-            XCTAssertTrue(label(pos).contains("抽检 \(k)/3"), "card \(k): \(label(pos))")
+        for k in 1...2 {
+            XCTAssertTrue(label(pos).contains("抽检 \(k)/2"), "card \(k): \(label(pos))")
             let save = byId(app, "fix.save")
             XCTAssertTrue(save.waitForExistence(timeout: 10) && save.isEnabled, "采用 on card \(k)")
             save.tap()
@@ -123,6 +127,10 @@ final class B19UITests: XCTestCase {
     func testRecordPageBanner() {
         let app = start(["-CA_B19_SCREEN", "document"])
         XCTAssertTrue(byId(app, "detail.pending").waitForExistence(timeout: 40), "record page: N 项待核对 →")
+        // b20 (A1): the record page is read-only — no 确认 / 修改 / 不采用 on its rows, no 确认所有高置信度.
+        XCTAssertFalse(app.buttons["lab.accept"].exists, "no 确认 on a record row")
+        XCTAssertFalse(app.buttons["lab.reject"].exists, "no 不采用 on a record row")
+        XCTAssertFalse(containing(app, "确认所有高置信度").exists, "no 确认所有高置信度")
         Thread.sleep(forTimeInterval: 1.5)
         add(screenshot(app, "b19_10_record_banner_\(device)"))
     }

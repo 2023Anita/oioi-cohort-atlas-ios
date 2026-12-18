@@ -164,15 +164,18 @@ final class AuditTourUITests: XCTestCase {
         shot(app, "引导3_已勾选")
         tap(app, "intro.startEmpty", wait: 5)
         Thread.sleep(forTimeInterval: 3)
-        shot(app, "空项目首页")
-        if !isPad { toSidebar(app) }
-        let newProject = app.buttons["projects.new"]
-        if !newProject.waitForExistence(timeout: 5) { revealSidebar(app) }
-        guard newProject.waitForExistence(timeout: 5) else { miss("projects.new"); return }
-        newProject.tap()
-        Thread.sleep(forTimeInterval: 2)
-        shot(app, "新建项目_空")
+        // b20 (A14): 开始使用 opens the new-project form directly.
         let name = el(app, "newProject.name")
+        if !name.waitForExistence(timeout: 5) {
+            shot(app, "空项目首页")
+            if !isPad { toSidebar(app) }
+            let newProject = app.buttons["projects.new"]
+            if !newProject.waitForExistence(timeout: 5) { revealSidebar(app) }
+            guard newProject.waitForExistence(timeout: 5) else { miss("projects.new"); return }
+            newProject.tap()
+            Thread.sleep(forTimeInterval: 2)
+        }
+        shot(app, "新建项目_空_开始使用直达")
         if name.waitForExistence(timeout: 5) {
             name.tap()
             name.typeText("慢阻肺急性加重队列（合成）")

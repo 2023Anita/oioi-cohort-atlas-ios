@@ -174,7 +174,7 @@ jobs:
           xcrun simctl launch "$U" com.apple.Preferences || true
           sleep 45
           xcrun simctl terminate "$U" com.apple.Preferences || true
-      - name: UI tests (P1UITests + B7UITests + B9UITests + B10UITests + B11UITests + B12UITests + B13UITests + B15UITests + B16UITests + B17UITests + B19UITests)
+      - name: UI tests (P1UITests + B7UITests + B9UITests + B10UITests + B11UITests + B12UITests + B13UITests + B15UITests + B16UITests + B17UITests + B19UITests + B20UITests)
         run: |
           set -o pipefail
           mkdir -p build/logs
@@ -193,6 +193,7 @@ jobs:
                 -only-testing:CohortAtlasUITests/B16UITests \
                 -only-testing:CohortAtlasUITests/B17UITests \
                 -only-testing:CohortAtlasUITests/B19UITests \
+                -only-testing:CohortAtlasUITests/B20UITests \
                 CODE_SIGNING_ALLOWED=NO > build/logs/ui.log 2>&1 ) &
             # b15: three more tests (today / inbox / 修正卡 / deep link); the iPad suite took 3885 s in CI 49432179694.
             pid=$!; ( sleep 5400; pkill -f "xcodebuild test" ) & watchdog=$!

@@ -39,12 +39,14 @@ final class P1UITests: XCTestCase {
         if (ack.value as? String) != "1" { ack.tap() }
         app.buttons["intro.startEmpty"].tap()
 
-        // New project from the perioperative template.
-        let newProject = app.buttons["projects.new"]
-        if !newProject.waitForExistence(timeout: 10) { revealSidebar(app) }
-        XCTAssertTrue(newProject.waitForExistence(timeout: 10), "sidebar shows New project")
-        newProject.tap()
+        // New project from the perioperative template. b20 (A14): 新建空项目 opens the new-project form directly.
         let name = app.textFields["newProject.name"]
+        if !name.waitForExistence(timeout: 10) {
+            let newProject = app.buttons["projects.new"]
+            if !newProject.waitForExistence(timeout: 10) { revealSidebar(app) }
+            XCTAssertTrue(newProject.waitForExistence(timeout: 10), "sidebar shows New project")
+            newProject.tap()
+        }
         XCTAssertTrue(name.waitForExistence(timeout: 10))
         name.tap(); name.typeText("UI 围术期测试")
         let template = element(app, "围术期 / 麻醉（通用）")
