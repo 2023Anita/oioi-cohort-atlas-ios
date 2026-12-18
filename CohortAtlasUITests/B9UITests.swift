@@ -58,10 +58,10 @@ final class B9UITests: XCTestCase {
         openSettings(app, row: rowB)
         // b20 (A24): 中心编码 / 伦理批件号 carry their labels, so 日期平移 starts below the fold of the iPad sheet.
         XCTAssertTrue(byId(app, "projectSettings.name").waitForExistence(timeout: 10))
-        XCTAssertTrue(scrollUntil(app, byId(app, "projectSettings.dateShift.locked"), swipes: 4), "date shift locked after import")
         XCTAssertTrue(app.textFields["projectSettings.name"].exists, "title editable")
         XCTAssertTrue(settingsName(app).contains("合成队列 B"), "settings of project B")
         XCTAssertTrue(byId(app, "projectSettings.template.picker").exists, "starting template can be switched")
+        XCTAssertTrue(scrollUntil(app, byId(app, "projectSettings.dateShift.locked"), swipes: 4), "date shift locked after import")
         add(screenshot(app, "b9_settings_locked"))
         app.buttons["projectSettings.cancel"].tap()
 
