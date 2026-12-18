@@ -196,14 +196,8 @@ final class AuditTour2UITests: XCTestCase {
     @MainActor
     func testC_Samples() {
         guard isPad else { return }
-        if let app = demo() {
-            Thread.sleep(forTimeInterval: 2)
-            shot(app, "iPad_今天")
-            visit(app, "fields", "iPad_变量目录", more: 0)
-            visit(app, "export", "iPad_导出", more: 0)
-            visit(app, "sharing", "iPad_协作", more: 0)
-            app.terminate()
-        }
+        // b20: no sidebar walk here (the 边栏 swipe failed on the iPad runner and ended the test, run 50242113800);
+        // the review card in landscape (side by side) and portrait (one column, A31).
         var app = start(["-CA_UITEST_FIXTURE", "b19"])
         if wait(app, "inbox.row.review.0", 45) {
             Thread.sleep(forTimeInterval: 1)
@@ -211,7 +205,13 @@ final class AuditTour2UITests: XCTestCase {
             let cr = containing(app, "肌酐")
             if cr.waitForExistence(timeout: 10) {
                 cr.tap()
-                if wait(app, "fix.card", 15) { Thread.sleep(forTimeInterval: 2); shot(app, "iPad_核对卡_不一致") }
+                if wait(app, "fix.card", 15) {
+                    _ = el(app, "fix.original.highlight").waitForExistence(timeout: 15)
+                    Thread.sleep(forTimeInterval: 2); shot(app, "iPad_核对卡_不一致_横屏")
+                    XCUIDevice.shared.orientation = .portrait
+                    Thread.sleep(forTimeInterval: 3); shot(app, "iPad_核对卡_不一致_竖屏")
+                    XCUIDevice.shared.orientation = .landscapeLeft
+                }
             }
         }
         app.terminate()

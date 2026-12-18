@@ -53,44 +53,51 @@ struct FixCardView: View {
         VStack(spacing: 0) {
             topBar
             if let item = session.current {
-                if hSize == .regular {
-                    // iPad: the original left (larger), the value, its input and the buttons right — b20 (A31): the
-                    // buttons sat at the very bottom of the screen under a half-empty right column.
-                    HStack(alignment: .top, spacing: 16) {
-                        ScrollView { originalCard(item).padding(.top, 4) }
-                            .frame(maxWidth: .infinity)
-                            .layoutPriority(1.2)
+                // b20 (A31, iPad CI shots I01–I07): side by side only when the sheet is wide enough (iPad landscape). In
+                // portrait the flexible original took the width and squeezed the right column to ~140 pt (DEMO-007 one
+                // letter per line, 原文/抽取 broken, 未查… cut). Portrait now uses the one-column card, as on iPhone.
+                GeometryReader { geo in
+                    if hSize == .regular && geo.size.width >= 960 {
+                        let right = min(460, max(400, geo.size.width * 0.4))
+                        HStack(alignment: .top, spacing: 16) {
+                            ScrollView { originalCard(item).padding(.top, 4) }
+                                .frame(width: geo.size.width - right - 48)
+                            VStack(spacing: 0) {
+                                ScrollView {
+                                    VStack(alignment: .leading, spacing: 12) {
+                                        subjectCard(item)
+                                        valueCard(item)
+                                        content(item)
+                                        recognizedCard(item)
+                                    }
+                                    .padding(.top, 4).padding(.bottom, 12)
+                                }
+                                .scrollDismissesKeyboard(.interactively)
+                                .scrollBounceBehavior(.basedOnSize)
+                                actions(item).clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                            }
+                            .frame(width: right)
+                        }
+                        .padding(.horizontal, 16)
+                    } else {
                         VStack(spacing: 0) {
                             ScrollView {
                                 VStack(alignment: .leading, spacing: 12) {
                                     subjectCard(item)
+                                    originalCard(item)
                                     valueCard(item)
                                     content(item)
                                     recognizedCard(item)
                                 }
-                                .padding(.top, 4).padding(.bottom, 12)
+                                .frame(maxWidth: 760)
+                                .frame(maxWidth: .infinity)
+                                .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 24)
                             }
                             .scrollDismissesKeyboard(.interactively)
                             .scrollBounceBehavior(.basedOnSize)
-                            actions(item).clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                            actions(item)
                         }
-                        .frame(maxWidth: 460)
                     }
-                    .padding(.horizontal, 16)
-                } else {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 12) {
-                            subjectCard(item)
-                            originalCard(item)
-                            valueCard(item)
-                            content(item)
-                            recognizedCard(item)
-                        }
-                        .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 24)
-                    }
-                    .scrollDismissesKeyboard(.interactively)
-                    .scrollBounceBehavior(.basedOnSize)
-                    actions(item)
                 }
             } else {
                 Spacer()
