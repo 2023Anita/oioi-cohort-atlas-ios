@@ -18,8 +18,11 @@ import Foundation
 extension TemplateDesignPrompt {
     /// b20: answer budget of one compact designer call.
     public static let compactAnswerCap = 900
-    /// At most this many changes in one answer.
+    /// At most this many changes in one answer (change request).
     public static let compactMaxItems = 20
+    /// A new draft lists this many additions (schema minItems / maxItems).
+    public static let compactMinItems = 8
+    public static let compactDesignMaxItems = 15
     /// Marker of a compact prompt (the scripted stand-in tells the two answer formats apart).
     static let compactMarker = "Answer format: compact"
 
@@ -31,19 +34,31 @@ extension TemplateDesignPrompt {
     Chinese (基本信息, 诊断, 检查, 治疗, 结局, 随访 …).
     t: "i" integer | "n" number | "t" text | "c" categorical | "d" date | "b" yes/no. u, lo, hi (unit, plausible \
     min / max): only for i and n. x: options of c as "1=label;2=label". q: 1 when required. d: definition, at most 15 words.
+    """
+
+    static let compactSafety = """
     Rules: design variables only — never compute statistics, never give patient data, never invent results. Use standard \
     definitions (GOLD 2024, CURB-65, PSI, Lung-RADS, ACT, AJCC 8th, CTCAE v5, ASA, ECOG).
     """
 
     /// New draft: only additions (o is always "a"). A device run (2026-12-18, CPU, greedy) asked to add / modify / remove
     /// listed nearly every base variable as "r" — the base is kept as it is and the person removes what they do not need.
-    static let compactDesignRules = compactFormat + """
-    o is always "a": list ONLY variables this study needs that are NOT already included below. The included variables \
-    are kept automatically — never list them again, never add a key or label that is already included. At most \(compactMaxItems) items.
+    /// b20 iteration 5 (work/b20/replay_new5.log, MedGemma 2 E4B on a CPU, greedy, constrained): one example item, "8 to
+    /// 15 items, each a different concept" and the candidate hints of the user message → 13 useful, non-repeating
+    /// additions, valid JSON, 85.6 s (b19 prompt: 164.5 s, cut off at the cap, invalid JSON).
+    static let compactDesignRules = compactFormat + "\n" + """
+    Example item: {"o":"a","k":"rr_admission","l":"入院呼吸频率","e":"Respiratory rate at admission","g":"检查","t":"i","u":"次/分","lo":5,"hi":60,"q":1}
+    Rules: design variables only — never compute statistics, never give patient data, never invent results. Use standard \
+    definitions (GOLD 2024, CURB-65, PSI, Lung-RADS, ACT, AJCC 8th, CTCAE v5, ASA, ECOG).o is always "a": list ONLY \
+    variables this study needs that are NOT already included below. The included variables are kept automatically — never \
+    list them again, never add a key or label that is already included. List \(compactMinItems) to \(compactDesignMaxItems) items, each a \
+    different concept (never two variants of one measurement): the outcome as the study defines it (and its date), the \
+    exposures and risk factors named in the study, severity scores, vital signs, key labs, treatments and confounders the \
+    study needs that are missing.
     """
 
     /// Change request: add / modify / remove as the request asks.
-    static let compactReviseRules = compactFormat + """
+    static let compactReviseRules = compactFormat + "\n" + compactSafety + """
     o: "a" add a new variable | "m" modify a current variable (k plus only the properties that change) | "r" remove a \
     current variable (only o and k). Change only what the request asks for; keep existing keys. At most \(compactMaxItems) items.
     """
@@ -59,6 +74,10 @@ extension TemplateDesignPrompt {
         let o = r.outcomes.trimmingCharacters(in: .whitespacesAndNewlines)
         if !o.isEmpty { user += "\nOutcomes of interest: \(o)" }
         user += "\nList the variables to add."
+        let hints = TemplateBase.candidateHints(r, base: base)
+        if !hints.isEmpty {
+            user += "\nOften needed in such studies (add the ones this study needs that are not included): " + hints.joined(separator: ", ") + "."
+        }
         return (compactDesignRules, user + "\n\nAlready included (kept as they are — do not list):\n" + baseMarker + "\n" + current)
     }
 
@@ -78,7 +97,9 @@ extension TemplateDesignPrompt {
     public static let compactSchemaJSON = #"{"type":"object","properties":{"c":{"type":"array","maxItems":25,"items":{"type":"object","properties":{"o":{"type":"string","enum":["a","m","r"]},"k":{"type":"string"},"l":{"type":"string"},"e":{"type":"string"},"g":{"type":"string"},"t":{"type":"string","enum":["i","n","t","c","d","b"]},"u":{"type":"string"},"lo":{"type":"number"},"hi":{"type":"number"},"x":{"type":"string"},"q":{"type":"integer"},"d":{"type":"string"}},"required":["o","k"]}}},"required":["c"]}"#
 
     /// b20: the new-draft schema — additions only.
-    public static let compactDesignSchemaJSON = compactSchemaJSON.replacingOccurrences(of: #""enum":["a","m","r"]"#, with: #""enum":["a"]"#)
+    /// b20 iteration 5: a short ASCII key, short labels and 6–15 items keep the model from writing long or repeating
+    /// answers (the decoder cannot loop past 15 items).
+    public static let compactDesignSchemaJSON = #"{"type":"object","properties":{"c":{"type":"array","maxItems":15,"items":{"type":"object","properties":{"o":{"type":"string","enum":["a"]},"k":{"type":"string","pattern":"^[a-z][a-z0-9]{0,15}(_[a-z0-9]{1,12}){0,4}$"},"l":{"type":"string","maxLength":24},"e":{"type":"string","maxLength":48},"g":{"type":"string","maxLength":8},"t":{"type":"string","enum":["i","n","t","c","d","b"]},"u":{"type":"string","maxLength":12},"lo":{"type":"number"},"hi":{"type":"number"},"x":{"type":"string","maxLength":120},"q":{"type":"integer"},"d":{"type":"string","maxLength":40}},"required":["o","k","l","e","g","t"],"additionalProperties":false},"minItems":6}},"required":["c"]}"#
 
     /// The same schema as a dictionary (for callers that take one).
     public static var compactSchema: [String: Any] {
@@ -115,6 +136,42 @@ public enum CompactChanges {
 
     /// How many complete items the streamed text holds so far (已列出 n 条).
     public static func countListed(_ partial: String) -> Int { items(in: partial).items.count }
+
+    /// b20: the answer has started to loop — a complete item repeats the key or the label of an earlier item of the same
+    /// answer, or keeps re-listing included variables (3 or more). The app stops the call there and keeps the items
+    /// listed before the first repeat.
+    public static func isLooping(_ partial: String, included: [FieldDefinition] = []) -> Bool {
+        loopCut(partial, included: included) != nil
+    }
+
+    /// Number of items to keep (those before the first repeat) when the answer loops; nil while it does not.
+    public static func loopCut(_ partial: String, included: [FieldDefinition] = []) -> Int? {
+        let list = items(in: partial).items
+        var keys = Set<String>(), labels = Set<String>()
+        let baseKeys = Set(included.map(\.key)), baseLabels = Set(included.map { TextNorm.key($0.label) }.filter { !$0.isEmpty })
+        var baseRepeats = 0
+        for (i, it) in list.enumerated() {
+            // Only additions can loop (a change request may modify / remove a key it also adds).
+            let op = (((it["o"] ?? it["op"]) as? String) ?? "a").lowercased()
+            guard op == "a" || op == "add" else { continue }
+            let k = FieldDictionaryLoader.sanitizeKey(((it["k"] ?? it["key"]) as? String) ?? "")
+            let l = TextNorm.key(((it["l"] ?? (it["field"] as? [String: Any])?["label"]) as? String) ?? "")
+            if (!k.isEmpty && keys.contains(k)) || (!l.isEmpty && labels.contains(l)) { return i }
+            if baseKeys.contains(k) || (!l.isEmpty && baseLabels.contains(l)) {
+                baseRepeats += 1
+                if baseRepeats >= 3 { return i }
+            }
+            if !k.isEmpty { keys.insert(k) }
+            if !l.isEmpty { labels.insert(l) }
+        }
+        return nil
+    }
+
+    /// The text of the first `n` complete items as a closed answer ({"c":[…]}), for a call stopped by the loop check.
+    public static func firstItems(_ partial: String, _ n: Int) -> String {
+        let list = Array(items(in: partial).items.prefix(n))
+        return TemplateDesignPrompt.json(["c": list])
+    }
 
     private static func arrayStart(_ c: [Unicode.Scalar]) -> Int? {
         let keys: [[Unicode.Scalar]] = [Array("\"c\"".unicodeScalars), Array("\"changes\"".unicodeScalars)]
@@ -291,6 +348,47 @@ extension TemplateBase {
         return b19
     }
 
+    /// b20 iteration 5: concepts studies of this kind usually need, named in the user message so a small model picks
+    /// useful additions instead of inventing variants (those already in the base are left out).
+    public static func candidateHints(_ r: TemplateDesignRequest, base: [FieldDefinition]) -> [String] {
+        let t = TextNorm.key(r.description + " " + r.outcomes)
+        func has(_ ws: [String]) -> Bool { ws.contains { t.contains(TextNorm.key($0)) } }
+        var hints: [(String, [String])] = []   // (hint, base keys that already cover it)
+        let respiratory = pickB20(r).id == "respiratory"
+        if respiratory {
+            hints += [("respiratory rate", ["rr_admission", "respiratory_rate_admission"]), ("heart rate", ["hr_admission", "heart_rate_admission"])]
+        }
+        if has(["无创通气", "niv", "呼吸衰竭", "插管", "慢阻肺急性加重", "aecopd"]) {
+            hints += [("Glasgow coma scale", ["gcs_admission"]), ("APACHE II", ["apache_ii_score", "apache_ii"]), ("BMI", ["bmi"]),
+                      ("serum albumin", ["albumin_admission", "serum_albumin_admission"]), ("pneumonia on admission", ["pneumonia_admission"]),
+                      ("heart failure", ["heart_failure"]), ("NIV start time", ["niv_start_time"]), ("IPAP/EPAP", ["ipap", "epap"]),
+                      ("pH and PaCO2 1–2 h after NIV start", ["ph_niv_2h", "paco2_niv_2h"]), ("NIV duration", ["niv_duration"]),
+                      ("NIV failure", ["niv_failure"]), ("time to intubation", ["time_to_intubation"]), ("in-hospital death", ["in_hospital_death"])]
+        } else if has(["慢阻肺", "慢性阻塞", "copd"]) {
+            hints += [("CAT score", ["cat_score"]), ("mMRC dyspnoea grade", ["mmrc"]), ("BMI", ["bmi"]), ("inhaled therapy (LAMA/LABA/ICS)", ["inhaled_therapy"]),
+                      ("systemic corticosteroids", ["systemic_steroid"]), ("readmission within 30 days", ["readmission_30d"]), ("in-hospital death", ["in_hospital_death"])]
+        }
+        if has(["肺炎", "pneumonia"]) {
+            hints += [("PSI class", ["psi_class"]), ("respiratory rate", ["rr_admission"]), ("systolic blood pressure", ["sbp_admission"]),
+                      ("blood urea nitrogen", ["bun_admission"]), ("time to clinical stability", ["time_to_stability"]), ("30-day mortality", ["death_30d"])]
+        }
+        if has(["肺结节", "nodule", "肺部结节"]) {
+            hints += [("nodule location (lobe)", ["nodule_lobe"]), ("spiculation", ["spiculation"]), ("nodule growth / volume doubling time", ["vdt"]),
+                      ("family history of lung cancer", ["family_history_lung_cancer"]), ("follow-up CT date", ["followup_ct_date"])]
+        }
+        if has(["哮喘", "asthma"]) {
+            hints += [("FeNO", ["feno"]), ("blood eosinophils", ["eosinophils"]), ("exacerbations in the past year", ["exacerbations_prev_year"]),
+                      ("GINA step", ["gina_step"]), ("oral corticosteroid courses", ["ocs_courses"])]
+        }
+        if !respiratory && hints.isEmpty {
+            hints += [("the primary outcome and its date", []), ("severity score", []), ("key vital signs", []), ("key labs", []),
+                      ("main treatment", []), ("main confounders", [])]
+        }
+        let have = Set(base.map(\.key))
+        var seen = Set<String>()
+        return hints.filter { h in !h.1.contains(where: have.contains) && seen.insert(h.0).inserted }.map(\.0)
+    }
+
     /// Common base + what most respiratory studies collect, + the disease's own block (by keyword).
     public static func respiratory(_ r: TemplateDesignRequest) -> [FieldDefinition] {
         let t = TextNorm.key(r.description + " " + r.outcomes)
@@ -365,9 +463,9 @@ public struct DesignSpeed: Codable, Sendable, Hashable {
     /// Before the first measurement (CPU-class device speeds measured 2026-12-18: decode ≈ 8 tok/s, prefill ≈ 40–75).
     public static let conservativeDecodeTPS = 8.0
     public static let conservativePrefillTPS = 60.0
-    /// A compact change item ≈ this many tokens (measured on b20 compact answers); a typical answer lists ~14.
-    public static let tokensPerItem = 38.0
-    public static let typicalItems = 14.0
+    /// A compact change item ≈ this many tokens (b20 iteration 5: 619 tokens for 13 items); a typical answer lists ~13.
+    public static let tokensPerItem = 47.0
+    public static let typicalItems = 13.0
 
     public mutating func record(decodeTPS d: Double?, prefillTPS p: Double?, keep: Int = 10) {
         if let d, d.isFinite, d > 0 { decodeTPS.append(d); if decodeTPS.count > keep { decodeTPS.removeFirst(decodeTPS.count - keep) } }

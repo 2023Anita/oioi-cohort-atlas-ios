@@ -203,6 +203,49 @@ final class B20DesignerTests: XCTestCase {
         XCTAssertThrowsError(try TemplateBase.draftB20(base: base, answer: "sorry, no JSON"))
     }
 
+    func testIteration5PromptHintsAndSchemaLimits() throws {
+        let base = TemplateBase.pickB20(copd).fields
+        let p = TemplateDesignPrompt.designCompact(copd, base: base)
+        XCTAssertTrue(p.system.contains("Example item:"))
+        XCTAssertTrue(p.system.contains("List 8 to 15 items"))
+        XCTAssertTrue(p.user.contains("Often needed in such studies"))
+        XCTAssertTrue(p.user.contains("NIV failure"))
+        let schema = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(TemplateDesignPrompt.compactDesignSchemaJSON.utf8)) as? [String: Any])
+        let c = try XCTUnwrap((schema["properties"] as? [String: Any])?["c"] as? [String: Any])
+        XCTAssertEqual(c["maxItems"] as? Int, 15)
+        // A hint the base already covers is not repeated.
+        var withRR = base
+        withRR.append(FieldDefinition(projectId: "", key: "rr_admission", fieldNumber: 9999, group: "检查", label: "入院呼吸频率", type: .integer))
+        XCTAssertFalse(TemplateBase.candidateHints(copd, base: withRR).contains("respiratory rate"))
+        XCTAssertTrue(TemplateBase.candidateHints(copd, base: base).contains("respiratory rate"))
+        // A non-respiratory study gets the generic hints only.
+        let dm = TemplateDesignRequest(description: "2 型糖尿病患者 SGLT2 抑制剂与急性肾损伤")
+        XCTAssertTrue(TemplateBase.candidateHints(dm, base: TemplateBase.common).contains("key labs"))
+        // The respiratory (non-COPD-NIV) and pneumonia hints.
+        let cap = TemplateDesignRequest(description: "社区获得性肺炎 30 天死亡")
+        XCTAssertTrue(TemplateBase.candidateHints(cap, base: TemplateBase.pickB20(cap).fields).contains("PSI class"))
+    }
+
+    func testALoopingAnswerIsStoppedAndKeepsWhatCameBefore() throws {
+        let base = TemplateBase.pickB20(copd).fields
+        let loop = #"{"c":[{"o":"a","k":"rr_admission","l":"入院呼吸频率"},{"o":"a","k":"hr_admission","l":"入院心率"},{"o":"a","k":"rr_admission_2","l":"入院呼吸频率"},{"o":"a","k":"x1","l":"甲"}"#
+        XCTAssertEqual(CompactChanges.loopCut(loop, included: base), 2, "the label repeats at item 3")
+        XCTAssertTrue(CompactChanges.isLooping(loop))
+        let kept = CompactChanges.firstItems(loop, 2)
+        let r = try TemplateBase.draftB20(base: base, answer: kept)
+        XCTAssertTrue(r.complete)
+        XCTAssertTrue(r.fields.contains { $0.key == "hr_admission" })
+        XCTAssertFalse(r.fields.contains { $0.key == "rr_admission_2" })
+        let sameKey = #"{"c":[{"o":"a","k":"a1","l":"甲"},{"o":"a","k":"a1","l":"乙"}]}"#
+        XCTAssertEqual(CompactChanges.loopCut(sameKey), 1)
+        // Re-listing included variables: three in a row is a loop, one is just dropped later.
+        let rebase = #"{"c":[{"o":"a","k":"sex","l":"性别"},{"o":"a","k":"q1","l":"丙"},{"o":"a","k":"age_years","l":"年龄"},{"o":"a","k":"los_days","l":"住院天数"}]}"#
+        XCTAssertEqual(CompactChanges.loopCut(rebase, included: base), 3)
+        XCTAssertNil(CompactChanges.loopCut(#"{"c":[{"o":"a","k":"sex","l":"性别"},{"o":"a","k":"q1","l":"丙"}]}"#, included: base))
+        XCTAssertNil(CompactChanges.loopCut(#"{"c":[{"o":"a","k":"k1","l":"甲"},{"o":"m","k":"sex","hi":2},{"o":"r","k":"age_years"},{"o":"r","k":"los_days"}]}"#, included: base),
+                     "modify / remove never count")
+    }
+
     func testLongFormAnswersStillWork() throws {
         let base = TemplateBase.common
         let long = #"{"changes":[{"op":"add","key":"egfr","field":{"key":"egfr","label":"EGFR 突变","group":"病理与分子","type":"categorical","options":[{"code":"1","label":"阳性"},{"code":"0","label":"阴性"}]},"reason":"x"},{"op":"add","key":"age_years","field":{"key":"age_years","label":"年龄","group":"基本信息","type":"integer"}}]}"#
@@ -309,6 +352,17 @@ final class B20DesignDumpTests: XCTestCase {
             "new": ["system": new.system, "user": new.user, "schema": TemplateDesignPrompt.compactDesignSchemaJSON,
                     "maxTokens": TemplateDesignPrompt.compactAnswerCap, "base": newBase.id, "baseKeys": newBase.fields.map(\.key)],
         ]
-        try JSONSerialization.data(withJSONObject: out, options: [.prettyPrinted]).write(to: URL(fileURLWithPath: path))
+        var all = out
+        // Two more studies for the replay: a pneumonia study (respiratory base, other hints) and a non-respiratory one.
+        for (id, req) in [("pneu", TemplateDesignRequest(description: "社区获得性肺炎住院患者，研究 30 天死亡的危险因素", studyType: .retrospectiveCohort,
+                                                       outcomes: "30 天全因死亡")),
+                          ("gen", TemplateDesignRequest(description: "2 型糖尿病患者，研究 SGLT2 抑制剂与急性肾损伤的关系", studyType: .retrospectiveCohort,
+                                                      outcomes: "住院期间急性肾损伤（KDIGO）"))] {
+            let b = TemplateBase.pickB20(req)
+            let pr = TemplateDesignPrompt.designCompact(req, base: b.fields)
+            all[id] = ["system": pr.system, "user": pr.user, "schema": TemplateDesignPrompt.compactDesignSchemaJSON,
+                       "maxTokens": TemplateDesignPrompt.compactAnswerCap, "base": b.id, "baseKeys": b.fields.map(\.key)]
+        }
+        try JSONSerialization.data(withJSONObject: all, options: [.prettyPrinted]).write(to: URL(fileURLWithPath: path))
     }
 }

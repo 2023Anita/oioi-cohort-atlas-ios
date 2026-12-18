@@ -13441,6 +13441,41 @@
         }
       }
     },
+    "designer.loopStopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Modell begann eine Variable zu wiederholen; nach Eintrag %lld gestoppt, die vorigen Einträge bleiben. Fehlendes unten ergänzen oder eine Änderung anfordern"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model began repeating a variable, so it was stopped after item %lld and the items before were kept; add anything missing below or ask for a change"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルが同じ変数を繰り返し始めたため、%lld 件目で止めてそれまでの項目を残しました。足りない項目は下で追加するか、もう一度修正を依頼してください"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型开始重复列出同一变量，已在第 %lld 条后停止并保留前面的条目；缺的可以在下面手动添加或再提一次修改"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型開始重複列出同一變數，已在第 %lld 條後停止並保留前面的條目；缺的可以在下面手動新增或再提一次修改"
+          }
+        }
+      }
+    },
     "designer.noModel.detail": {
       "extractionState": "manual",
       "localizations": {

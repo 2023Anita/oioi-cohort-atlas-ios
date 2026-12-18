@@ -53,7 +53,7 @@ enum TemplateDesignService {
 }
 
 /// b19 (D #1): why a designer call stopped before answering.
-enum DesignStop: Error { case timeout, cancelled }
+enum DesignStop: Error { case timeout, cancelled, looping }
 
 /// The answer streamed so far (written from the engine's thread, read on the main actor).
 final class StreamedText: @unchecked Sendable {
@@ -90,6 +90,8 @@ final class DesignCall {
     }
 
     func cancel() { finish(.failure(DesignStop.cancelled)) }
+    /// b20: the answer started repeating itself — stop the native call; the caller keeps the items before the repeat.
+    func stopLooping() { finish(.failure(DesignStop.looping)) }
 
     private func finish(_ r: Result<String, Error>) {
         guard let c = cont else { return }
@@ -132,6 +134,8 @@ struct TemplateDesignerView: View {
     @State private var outcomes = ""
     @State private var workspace: TemplateWorkspace?
     @State private var repairs: [TemplateRepair] = []
+    /// b20: the answer was stopped at this item because it began repeating (the items before it were kept).
+    @State private var loopStoppedAt: Int?
     @State private var generating = false
     @State private var error: String?
     @State private var instruction = ""
@@ -329,8 +333,10 @@ struct TemplateDesignerView: View {
     /// Run one designer call: phase + clock + watchdog; the duration is kept for the estimate and P50 (D #1, v2 #8).
     /// b20: the estimate comes from the expected answer length and the designer's own measured writing speed; the
     /// answer streams in (已列出 n 条); after a stop what was listed is kept for 用已列出的 n 条继续.
-    private func runCall(system: String, user: String, schemaJSON: String, maxTokens: Int) async throws -> String {
+    private func runCall(system: String, user: String, schemaJSON: String, maxTokens: Int,
+                         included: [FieldDefinition] = []) async throws -> String {
         startedAt = Date()
+        loopStoppedAt = nil
         phase = L("designer.phase.model")
         listed = 0
         partial = nil
@@ -345,7 +351,14 @@ struct TemplateDesignerView: View {
         let counter = Task { @MainActor in
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 500_000_000)
-                let n = CompactChanges.countListed(c.streamed.value)
+                let text = c.streamed.value
+                // b20: a repeated variable name or label means the answer loops — stop there, keep what came before.
+                if let cut = CompactChanges.loopCut(text, included: included) {
+                    loopStoppedAt = cut
+                    c.stopLooping()
+                    break
+                }
+                let n = CompactChanges.countListed(text)
                 if n != listed { listed = n }
             }
         }
@@ -365,6 +378,10 @@ struct TemplateDesignerView: View {
             return answer
         } catch {
             let text = c.streamed.value
+            if case .looping? = error as? DesignStop, let cut = loopStoppedAt {
+                phase = L("designer.phase.check")
+                return CompactChanges.firstItems(text, cut)
+            }
             if CompactChanges.countListed(text) > 0 { partial = text }
             throw error
         }
@@ -391,6 +408,11 @@ struct TemplateDesignerView: View {
                     }
                     Spacer(minLength: 8)
                     versionButtons(ws)
+                }
+                if let n = loopStoppedAt {
+                    Label(LF("designer.loopStopped", n), systemImage: "repeat")
+                        .font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if !repairs.isEmpty {
                     Label(LF("designer.repairs", repairs.count), systemImage: "wrench.and.screwdriver")
@@ -689,7 +711,7 @@ struct TemplateDesignerView: View {
             defer { generating = false }
             do {
                 let answer = try await runCall(system: p.system, user: p.user, schemaJSON: TemplateDesignPrompt.compactDesignSchemaJSON,
-                                               maxTokens: TemplateDesignPrompt.compactAnswerCap)
+                                               maxTokens: TemplateDesignPrompt.compactAnswerCap, included: base.fields)
                 takeDraft(answer, base: base.fields)
             } catch {
                 self.error = stopMessage(error, fallback: L("designer.error.generate"))
