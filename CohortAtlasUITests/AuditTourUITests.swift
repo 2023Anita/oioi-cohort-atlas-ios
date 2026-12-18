@@ -8,7 +8,7 @@
 
 import XCTest
 
-final class AuditTourUITests: XCTestCase {
+class AuditTourUITests: XCTestCase {
 
     @MainActor static var n = 0
 
@@ -18,7 +18,7 @@ final class AuditTourUITests: XCTestCase {
 
     // MARK: helpers
 
-    @MainActor private var outDir: URL? {
+    @MainActor fileprivate var outDir: URL? {
         let env = ProcessInfo.processInfo.environment
         guard let d = env["DEMO_OUT"], !d.isEmpty else { return nil }
         let u = URL(fileURLWithPath: d).appendingPathComponent("steps", isDirectory: true)
@@ -26,12 +26,12 @@ final class AuditTourUITests: XCTestCase {
         return u
     }
 
-    @MainActor private func start(_ extra: [String]) -> XCUIApplication {
+    @MainActor fileprivate func start(_ extra: [String]) -> XCUIApplication {
         if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
         return launch("zh-Hans", locale: "zh_CN", extra: extra)
     }
 
-    @MainActor private func shot(_ app: XCUIApplication, _ name: String) {
+    @MainActor fileprivate func shot(_ app: XCUIApplication, _ name: String) {
         Self.n += 1
         let fname = String(format: "%03d_%@", Self.n, name)
         let options = XCTExpectedFailure.Options()
@@ -45,7 +45,7 @@ final class AuditTourUITests: XCTestCase {
         try? s.pngRepresentation.write(to: outDir.appendingPathComponent(fname + ".png"))
     }
 
-    @MainActor private func miss(_ what: String) {
+    @MainActor fileprivate func miss(_ what: String) {
         let line = "AUDITMISS\t\(Self.n)\t\(what)"
         print(line)
         guard let outDir else { return }
@@ -54,7 +54,7 @@ final class AuditTourUITests: XCTestCase {
         try? (old + line + "\n").write(to: f, atomically: true, encoding: .utf8)
     }
 
-    @MainActor private func note(_ what: String) {
+    @MainActor fileprivate func note(_ what: String) {
         print("AUDITNOTE\t\(Self.n)\t\(what)")
         guard let outDir else { return }
         let f = outDir.appendingPathComponent("notes.txt")
@@ -62,15 +62,15 @@ final class AuditTourUITests: XCTestCase {
         try? (old + "\(Self.n)\t\(what)\n").write(to: f, atomically: true, encoding: .utf8)
     }
 
-    @MainActor private func el(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+    @MainActor fileprivate func el(_ app: XCUIApplication, _ id: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: id).firstMatch
     }
 
-    @MainActor private func label(_ e: XCUIElement) -> String { e.exists ? e.label : "" }
+    @MainActor fileprivate func label(_ e: XCUIElement) -> String { e.exists ? e.label : "" }
 
     /// Tap an element by identifier (scrolling to it when asked). Logs a miss and returns false when it is not there.
     @discardableResult
-    @MainActor private func tap(_ app: XCUIApplication, _ id: String, wait: TimeInterval = 10, scroll: Int = 0) -> Bool {
+    @MainActor fileprivate func tap(_ app: XCUIApplication, _ id: String, wait: TimeInterval = 10, scroll: Int = 0) -> Bool {
         let e = el(app, id)
         let there = e.waitForExistence(timeout: wait)
         if scroll > 0 && !(e.exists && e.isHittable) { _ = scrollUntil(app, e, swipes: scroll) }
@@ -79,22 +79,22 @@ final class AuditTourUITests: XCTestCase {
         return true
     }
 
-    @MainActor private func wait(_ app: XCUIApplication, _ id: String, _ t: TimeInterval) -> Bool {
+    @MainActor fileprivate func wait(_ app: XCUIApplication, _ id: String, _ t: TimeInterval) -> Bool {
         let ok = el(app, id).waitForExistence(timeout: t)
         if !ok { miss("wait \(id)") }
         return ok
     }
 
-    @MainActor private func gone(_ e: XCUIElement, within t: TimeInterval) -> Bool {
+    @MainActor fileprivate func gone(_ e: XCUIElement, within t: TimeInterval) -> Bool {
         let deadline = Date().addingTimeInterval(t)
         while e.exists && Date() < deadline { Thread.sleep(forTimeInterval: 0.3) }
         return !e.exists
     }
 
-    @MainActor private func top(_ app: XCUIApplication) { for _ in 0..<4 { app.swipeDown(velocity: .fast) } }
+    @MainActor fileprivate func top(_ app: XCUIApplication) { for _ in 0..<4 { app.swipeDown(velocity: .fast) } }
 
     /// Shot, then up to `more` extra shots while scrolling down.
-    @MainActor private func shotScroll(_ app: XCUIApplication, _ name: String, more: Int = 1) {
+    @MainActor fileprivate func shotScroll(_ app: XCUIApplication, _ name: String, more: Int = 1) {
         shot(app, name)
         for i in 0..<more {
             app.swipeUp(velocity: .slow)
@@ -103,7 +103,7 @@ final class AuditTourUITests: XCTestCase {
         }
     }
 
-    @MainActor private func acceptIntro(_ app: XCUIApplication) -> Bool {
+    @MainActor fileprivate func acceptIntro(_ app: XCUIApplication) -> Bool {
         let ack = app.switches["intro.ack"]
         guard ack.waitForExistence(timeout: 40) else { miss("intro.ack"); return false }
         ack.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
@@ -111,7 +111,7 @@ final class AuditTourUITests: XCTestCase {
         return true
     }
 
-    @MainActor private func demo(_ extra: [String] = []) -> XCUIApplication? {
+    @MainActor fileprivate func demo(_ extra: [String] = []) -> XCUIApplication? {
         let app = start(extra)
         guard acceptIntro(app), tap(app, "intro.startDemo", wait: 5) else { return nil }
         Thread.sleep(forTimeInterval: 4)
@@ -119,7 +119,7 @@ final class AuditTourUITests: XCTestCase {
     }
 
     /// A sidebar section (iPhone: via the sidebar root), its page, and optionally the first row's detail.
-    @MainActor private func visit(_ app: XCUIApplication, _ id: String, _ name: String, more: Int = 1, detail: Bool = false) {
+    @MainActor fileprivate func visit(_ app: XCUIApplication, _ id: String, _ name: String, more: Int = 1, detail: Bool = false) {
         let cell = app.descendants(matching: .any)["section.\(id)"]
         if !isPad { toSidebar(app) }
         if !cell.waitForExistence(timeout: 4) && isPad { revealSidebar(app) }
@@ -503,7 +503,13 @@ final class AuditTourUITests: XCTestCase {
         }
         app.terminate()
 
-        app = start(["-CA_UITEST_FIXTURE", "b12", "-CA_B12_SCREEN", "newpatient"])
+        newPatientScreens()
+    }
+
+    /// b20: the new-patient form with 姓名 / 住院号 and the form opened from a record (end of test07; run alone by
+    /// AuditTourTailUITests when a slow simulator cut test07 short).
+    @MainActor fileprivate func newPatientScreens() {
+        var app = start(["-CA_UITEST_FIXTURE", "b12", "-CA_B12_SCREEN", "newpatient"])
         if wait(app, "patients.add.name", 30) {
             Thread.sleep(forTimeInterval: 1)
             shotScroll(app, "新增患者_姓名住院号_未填不能创建", more: 1)
@@ -515,7 +521,7 @@ final class AuditTourUITests: XCTestCase {
         shotScroll(app, "用门诊病历新建患者", more: 1)
     }
 
-    @MainActor private func scrollUntilSearch(_ app: XCUIApplication, _ field: XCUIElement) -> Bool {
+    @MainActor fileprivate func scrollUntilSearch(_ app: XCUIApplication, _ field: XCUIElement) -> Bool {
         for _ in 0..<2 { app.swipeDown(velocity: .slow); if field.exists { return true } }
         return field.exists
     }
@@ -616,4 +622,19 @@ final class AuditTourUITests: XCTestCase {
             }
         }
     }
+}
+
+/// b20 re-run (demo-video only=AuditTourTailUITests): the part of the tour a 45-minute recording cut off on a slow
+/// runner — the new-patient screens (A4), 协作, 设置, dark samples. Steps 1–9 are skipped; shots are numbered from 201.
+final class AuditTourTailUITests: AuditTourUITests {
+    override func setUp() { super.setUp(); MainActor.assumeIsolated { if AuditTourUITests.n < 200 { AuditTourUITests.n = 200 } } }
+    @MainActor override func test01_FirstRunAndNewProject() {}
+    @MainActor override func test02_TemplateDesigner() {}
+    @MainActor override func test03_ProjectFieldsSettings() {}
+    @MainActor override func test04_AddRecordsImportSplit() {}
+    @MainActor override func test05_Extraction() {}
+    @MainActor override func test06_InboxReview() {}
+    @MainActor override func test07_Patients() { newPatientScreens() }
+    @MainActor override func test08_MissingQCCohort() {}
+    @MainActor override func test09_ExportVersionsEvaluation() {}
 }
