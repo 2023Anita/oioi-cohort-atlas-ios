@@ -625,7 +625,8 @@ class AuditTourUITests: XCTestCase {
 }
 
 /// b20 re-run (demo-video only=AuditTourTailUITests): the part of the tour a 45-minute recording cut off on a slow
-/// runner — the new-patient screens (A4), 协作, 设置, dark samples. Steps 1–9 are skipped; shots are numbered from 201.
+/// runner — the review cards again (test06, after the review.fromFact key fix), the new-patient screens (A4), 协作, 设置, dark
+/// samples. Steps 1–5 and 8–9 are skipped; shots are numbered from 201.
 final class AuditTourTailUITests: AuditTourUITests {
     override func setUp() { super.setUp(); MainActor.assumeIsolated { if AuditTourUITests.n < 200 { AuditTourUITests.n = 200 } } }
     @MainActor override func test01_FirstRunAndNewProject() {}
@@ -633,7 +634,6 @@ final class AuditTourTailUITests: AuditTourUITests {
     @MainActor override func test03_ProjectFieldsSettings() {}
     @MainActor override func test04_AddRecordsImportSplit() {}
     @MainActor override func test05_Extraction() {}
-    @MainActor override func test06_InboxReview() {}
     @MainActor override func test07_Patients() { newPatientScreens() }
     @MainActor override func test08_MissingQCCohort() {}
     @MainActor override func test09_ExportVersionsEvaluation() {}
