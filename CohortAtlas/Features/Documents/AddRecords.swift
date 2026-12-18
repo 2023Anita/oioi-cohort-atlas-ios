@@ -556,7 +556,7 @@ struct AddRecordsSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 if !run.archiveNames.isEmpty {
-                    Label(run.archiveNames.joined(separator: "、"), systemImage: "doc.zipper").font(Theme.body)
+                    Label(shownArchives(run), systemImage: "doc.zipper").font(Theme.body)
                         .foregroundStyle(Theme.textPrimary).lineLimit(2).truncationMode(.middle)
                         .accessibilityIdentifier("addRecords.archive.name")
                 }
@@ -634,6 +634,12 @@ struct AddRecordsSheet: View {
 
     /// b20 (A18): an archive folder is often named after the patient (病历_沈建明) — shown only on the identity-admin
     /// device outside privacy mode; elsewhere it reads 文件夹 1, 2 … (the folder name is never stored or exported).
+    /// b20 (A18, tour 036): the archive itself is often named after the patient too (病历_沈建明.zip) — same rule.
+    private func shownArchives(_ run: ImportRun) -> String {
+        if model.isIdentityAdmin && !model.privacyMode { return run.archiveNames.joined(separator: "、") }
+        return run.archiveNames.indices.map { LF("addRecords.archiveN", $0 + 1) }.joined(separator: "、")
+    }
+
     private func shownFolder(_ folder: String, _ run: ImportRun) -> String {
         if model.isIdentityAdmin && !model.privacyMode { return folder }
         var seen: [String] = []
