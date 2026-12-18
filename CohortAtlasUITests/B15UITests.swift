@@ -114,13 +114,14 @@ final class B15UITests: XCTestCase {
         let field = app.textFields["fix.input"]
         XCTAssertTrue(field.waitForExistence(timeout: 5), "value input")
         XCTAssertTrue(byId(app, "fix.missing.ND").exists && byId(app, "fix.missing.UV").exists, "four missing reasons")
-        // b20 (A10): the reasons are not under the pinned button bar.
-        XCTAssertTrue(byId(app, "fix.missing.ND").isHittable, "未查 can be tapped (not covered by the bottom bar)")
         // b19: the card opens on the original page (highlight when located, else the whole page); the recognized
         // text excerpt with the highlighted line is folded below it.
         let original = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier IN %@", ["fix.original.highlight", "fix.original.page"])).firstMatch
         XCTAssertTrue(original.waitForExistence(timeout: 15), "the original page of the LDH report")
+        // b20 (A10): the reasons are not under the pinned button bar. On iPhone the loaded page pushes them below the
+        // fold, so scroll the card to them first; hittable there means the bar leaves room for them.
+        XCTAssertTrue(scrollUntil(app, byId(app, "fix.missing.ND"), swipes: 4), "未查 can be tapped (not covered by the bottom bar)")
         add(screenshot(app, "b15_card_light_\(device)"))
         field.tap()
         // Return saves (onSubmit = 保存并下一条) — no query for the button while the keyboard is up.

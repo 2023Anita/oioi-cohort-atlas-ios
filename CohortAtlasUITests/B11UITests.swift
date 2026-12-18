@@ -89,6 +89,9 @@ final class B11UITests: XCTestCase {
         let app = start()
         let tab = byId(app, "tab.inbox")
         if tab.waitForExistence(timeout: 5) && tab.isHittable { tab.tap() } else { openSection(app, "inbox", isPad: isPad) }
+        // 全部 lists 冲突 and 缺失 before 待核对; on an iPhone the review rows are below the fold — use the segment.
+        let seg = byId(app, "inbox.seg.review")
+        if seg.waitForExistence(timeout: 15) { seg.tap() }
         let row = byId(app, "inbox.row.review.0")
         XCTAssertTrue(row.waitForExistence(timeout: 20), "a value waiting in 待处理 · 待核对")
         let before = reviewCount(app)
