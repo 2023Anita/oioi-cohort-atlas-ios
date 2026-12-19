@@ -58,6 +58,22 @@ final class B22UITests: XCTestCase {
         return Int(digits)
     }
 
+    /// "大模型 第 1/2 块 · 准备中 · 已等 12 秒" → ("1/2", 12), both from the same label.
+    @MainActor private func waitedInPart(_ app: XCUIApplication) -> (String, Int) {
+        let e = containing(app, "已等")
+        guard e.exists else { return ("", 0) }
+        let l = e.label
+        var part = ""
+        if let a = l.range(of: "第 "), let b = l.range(of: " 块", range: a.upperBound..<l.endIndex) {
+            part = String(l[a.upperBound..<b.lowerBound])
+        }
+        var secs = 0
+        if let r = l.range(of: "已等") {
+            secs = Int(String(l[r.upperBound...].drop { !$0.isNumber }.prefix { $0.isNumber })) ?? 0
+        }
+        return (part, secs)
+    }
+
     // ① two uploads
     @MainActor
     func testLateUploadGetsQuickResultsWhileTheModelHangs() {
@@ -82,15 +98,27 @@ final class B22UITests: XCTestCase {
                              "-ca.model.unresponsiveSeconds", "600", "-CA_B22_HANG_PREPARE", "1", "-CA_B22_HANG_SECONDS", "180"])
         openDetail(app)
         XCTAssertTrue(containing(app, "准备中").waitForExistence(timeout: 90), "first part in 准备中")
-        let w1 = waited(app) ?? 0
+        // 准备中 has its own 30 s limit (ModelWatchdog.prepareLimit, b20 design): on a slow CI simulator the first
+        // reading can come at 已等 2x 秒 and the next one after part 1 ran over that limit, in 第 2/2 块 at 已等 4 秒
+        // (demo-video 50473568396, iPad). So compare the seconds within one part: if the part changed in between,
+        // take two fresh readings in the new part.
+        var (p1, w1) = waitedInPart(app)
         Thread.sleep(forTimeInterval: 3)
-        let w2 = waited(app) ?? 0
-        XCTAssertGreaterThan(w2, w1, "the seconds keep moving (\(w1) → \(w2))")
+        var (p2, w2) = waitedInPart(app)
+        if p2 != p1 {
+            (p1, w1) = (p2, w2)
+            Thread.sleep(forTimeInterval: 3)
+            (p2, w2) = waitedInPart(app)
+        }
+        XCTAssertEqual(p2, p1, "same part for both readings")
+        XCTAssertGreaterThan(w2, w1, "the seconds keep moving within \(p1) (\(w1) → \(w2))")
         let force = byId(app, "extract.forceSkip")
         XCTAssertTrue(force.waitForExistence(timeout: 10), "大模型无响应 · 强制跳过 after 3 s in 准备中")
         add(screenshot(app, "b22_02_force_skip_\(device)"))
-        let t0 = Date()
+        // Time from the moment the tap has been delivered: XCUITest's own find / interrupting-element check before the
+        // synthesized touch took ~2 s on the CI simulator (demo-video 50473568396: 5.15 s in all, the text came ≤2 s after).
         force.tap()
+        let t0 = Date()
         XCTAssertTrue(containing(app, "已保留快速结果（已跳过大模型）").waitForExistence(timeout: 2), "the record ends at once")
         XCTAssertLessThan(Date().timeIntervalSince(t0), 4)
         // The next record starts its model step (waiting for the engine the stuck call still holds).
