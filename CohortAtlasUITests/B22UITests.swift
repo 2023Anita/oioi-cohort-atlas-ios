@@ -1,0 +1,143 @@
+// b22 UI tests (demo-video.yml only=B22UITests; screenshots are evidence): build 16 on an iPhone — six records
+// uploaded at once, two queued later stayed 排队中 behind a stuck model part; that part showed "准备中 · 已等 1 秒" for
+// good and 跳过 did nothing (work/proposal-b22-multi-upload-hang.md). b22 fixture (one synthetic patient, six records,
+// 第 5、6 份 = 补充) with the stand-in model (-CA_B17_SIM) and its b22 真阻塞 switches:
+//  ① two uploads (-CA_B22_SPLIT_ENQUEUE): all six quick results are out while the first model part still hangs;
+//  ② a part that blocks its thread in 准备中 (-CA_B22_HANG_PREPARE 1): the seconds keep moving, 大模型无响应 · 强制跳过
+//     appears, and tapping it ends that record at once while the next one starts;
+//  ③ 跳过这份 then 全部跳过 while the cancelled call's teardown holds the engine actor (-CA_B22_BLOCK_ACTOR);
+//  ④ terminate while the 补充 records still read their pages, launch again: they get their quick results on their own,
+//     the rest are 待补全 and 补跑大模型 finishes them.
+// Synthetic data only.
+
+import XCTest
+
+final class B22UITests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    @MainActor var device: String { UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone" }
+
+    @MainActor private func label(_ e: XCUIElement) -> String { e.exists ? e.label : "" }
+
+    @MainActor private func waitLabel(_ e: XCUIElement, contains text: String, timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !label(e).contains(text) && Date() < deadline { Thread.sleep(forTimeInterval: 0.5) }
+        return label(e).contains(text)
+    }
+
+    @MainActor private func launchB22(_ extra: [String], flags: [String] = ["-CA_B17_AUTOSTART"]) -> XCUIApplication {
+        // Value pairs first (UserDefaults argument domain), flags last.
+        launch("zh-Hans", locale: "zh_CN", extra: extra + ["-CA_UITEST_FIXTURE", "b22", "-CA_B17_SIM"] + flags)
+    }
+
+    @MainActor private func openDetail(_ app: XCUIApplication) {
+        let bar = byId(app, "extract.bar")
+        XCTAssertTrue(bar.waitForExistence(timeout: 60), "extraction bar")
+        bar.tap()
+        XCTAssertTrue(byId(app, "extract.overall").waitForExistence(timeout: 25), "detail sheet")
+    }
+
+    /// "已等 12 秒" → 12 (the first number after 已等).
+    @MainActor private func waited(_ app: XCUIApplication) -> Int? {
+        let e = containing(app, "已等")
+        guard e.exists, let r = e.label.range(of: "已等") else { return nil }
+        let digits = e.label[r.upperBound...].drop { !$0.isNumber }.prefix { $0.isNumber }
+        return Int(digits)
+    }
+
+    // ① two uploads
+    @MainActor
+    func testLateUploadGetsQuickResultsWhileTheModelHangs() {
+        let app = launchB22(["-ca.model.timeoutFloor", "600", "-ca.model.timeoutCeiling", "600", "-CA_B18_HANG", "1"],
+                            flags: ["-CA_B17_AUTOSTART", "-CA_B22_SPLIT_ENQUEUE"])
+        openDetail(app)
+        XCTAssertTrue(containing(app, "快速结果 4/4 份").waitForExistence(timeout: 60), "first upload: four quick results")
+        XCTAssertTrue(containing(app, "已等").waitForExistence(timeout: 60), "first model part running (it never answers)")
+        // The second upload arrives 10 s after the first; its quick results come although the model part still hangs.
+        XCTAssertTrue(byId(app, "extract.job.5").waitForExistence(timeout: 30), "second upload listed")
+        XCTAssertTrue(containing(app, "快速结果 6/6 份").waitForExistence(timeout: 40), "all six quick results")
+        XCTAssertTrue(containing(app, "已等").exists, "the first model part is still running")
+        XCTAssertFalse(containing(app, "排队中").exists, "nothing left 排队中 behind the model")
+        Thread.sleep(forTimeInterval: 1)
+        add(screenshot(app, "b22_01_quick_all_first_\(device)"))
+    }
+
+    // ② 准备中 blocks a thread
+    @MainActor
+    func testPreparingHangKeepsCountingAndForceSkipWorks() {
+        let app = launchB22(["-ca.model.timeoutFloor", "600", "-ca.model.timeoutCeiling", "600", "-ca.model.stallSeconds", "3",
+                             "-ca.model.unresponsiveSeconds", "600", "-CA_B22_HANG_PREPARE", "1", "-CA_B22_HANG_SECONDS", "25"])
+        openDetail(app)
+        XCTAssertTrue(containing(app, "准备中").waitForExistence(timeout: 90), "first part in 准备中")
+        let w1 = waited(app) ?? 0
+        Thread.sleep(forTimeInterval: 3)
+        let w2 = waited(app) ?? 0
+        XCTAssertGreaterThan(w2, w1, "the seconds keep moving (\(w1) → \(w2))")
+        let force = byId(app, "extract.forceSkip")
+        XCTAssertTrue(force.waitForExistence(timeout: 10), "大模型无响应 · 强制跳过 after 3 s in 准备中")
+        add(screenshot(app, "b22_02_force_skip_\(device)"))
+        let t0 = Date()
+        force.tap()
+        XCTAssertTrue(containing(app, "已保留快速结果（已跳过大模型）").waitForExistence(timeout: 2), "the record ends at once")
+        XCTAssertLessThan(Date().timeIntervalSince(t0), 4)
+        // The next record starts its model step (waiting for the engine the stuck call still holds).
+        let next = byId(app, "extract.job.1")
+        XCTAssertTrue(waitLabel(next, contains: "大模型", timeout: 10), "next record in its model step: \(label(next))")
+        Thread.sleep(forTimeInterval: 2)
+        add(screenshot(app, "b22_03_after_force_skip_\(device)"))
+    }
+
+    // ③ skip one, then all, while the engine actor is held
+    @MainActor
+    func testSkipOneThenAllWhileTheEngineIsHeld() {
+        let app = launchB22(["-ca.model.timeoutFloor", "600", "-ca.model.timeoutCeiling", "600", "-ca.model.unresponsiveSeconds", "600",
+                             "-CA_B22_BLOCK_ACTOR", "20"], flags: ["-CA_B17_AUTOSTART", "-CA_B18_HANG_ALL"])
+        openDetail(app)
+        XCTAssertTrue(containing(app, "已等").waitForExistence(timeout: 90), "model step running")
+        let current = byId(app, "extract.skip.current")
+        XCTAssertTrue(current.waitForExistence(timeout: 10))
+        current.tap()
+        let first = byId(app, "extract.job.0")
+        XCTAssertTrue(waitLabel(first, contains: "已跳过大模型", timeout: 2), "this record skipped within 2 s: \(label(first))")
+        let second = byId(app, "extract.job.1")
+        XCTAssertTrue(waitLabel(second, contains: "大模型", timeout: 10), "the next record starts: \(label(second))")
+        Thread.sleep(forTimeInterval: 2)
+        add(screenshot(app, "b22_04_skipped_one_\(device)"))
+        let all = byId(app, "extract.skip.all")
+        XCTAssertTrue(all.waitForExistence(timeout: 5))
+        let t0 = Date()
+        all.tap()
+        XCTAssertTrue(containing(app, "抽取完成").waitForExistence(timeout: 5), "everything finished within 5 s although the engine actor is held")
+        XCTAssertLessThan(Date().timeIntervalSince(t0), 7)
+        XCTAssertTrue(containing(app, "快速结果 6/6 份").exists, "quick results kept")
+        add(screenshot(app, "b22_05_skipped_all_\(device)"))
+    }
+
+    // ④ terminate + launch
+    @MainActor
+    func testRelaunchRerunsRulesAndOffersTheModel() {
+        let first = launchB22(["-ca.model.timeoutFloor", "600", "-ca.model.timeoutCeiling", "600", "-CA_B22_SLOW_PAGES", "6"],
+                              flags: ["-CA_B17_AUTOSTART", "-CA_B22_SPLIT_ENQUEUE", "-CA_B18_HANG_ALL", "-CA_B22_DISKDB", "-CA_B22_RESET"])
+        openDetail(first)
+        XCTAssertTrue(containing(first, "已等").waitForExistence(timeout: 90), "first upload in its model step")
+        XCTAssertTrue(byId(first, "extract.job.5").waitForExistence(timeout: 30), "second upload listed")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(containing(first, "快速结果 6/6 份").exists, "补充 records still read their pages")
+        add(screenshot(first, "b22_06_before_terminate_\(device)"))
+        first.terminate()
+
+        let app = launchB22([], flags: ["-CA_B22_DISKDB"])
+        openDetail(app)
+        let deferred = byId(app, "extract.deferred")
+        XCTAssertTrue(deferred.waitForExistence(timeout: 60), "待补全 listed after the relaunch")
+        XCTAssertTrue(containing(app, "抽取完成").waitForExistence(timeout: 60), "补充 records re-read (rules only)")
+        XCTAssertTrue(waitLabel(deferred, contains: "6 份病历待补全", timeout: 30), "all six wait for the model: \(label(deferred))")
+        XCTAssertTrue(containing(app, "已保留快速结果 · 待补全大模型").exists)
+        add(screenshot(app, "b22_07_after_relaunch_\(device)"))
+        let resume = byId(app, "extract.resume")
+        XCTAssertTrue(resume.waitForExistence(timeout: 5), "补跑大模型")
+        resume.tap()
+        XCTAssertTrue(containing(app, "完成（规则 + 大模型）").waitForExistence(timeout: 240), "补跑 finishes with the model")
+        add(screenshot(app, "b22_08_resumed_\(device)"))
+    }
+}

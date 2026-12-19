@@ -759,7 +759,7 @@ actor SimulatedExtractionModel: OnDeviceModel {
         if n == hangPrepareCall {
             // b22: a native 准备中 that holds its thread and this actor, deaf to cancellation.
             monitor.set(.preparing)
-            Thread.sleep(forTimeInterval: hangPrepareSeconds)
+            Self.blockThread(hangPrepareSeconds)
             monitor.crumb.set(nil)
             throw CancellationError()
         }
@@ -788,7 +788,9 @@ actor SimulatedExtractionModel: OnDeviceModel {
             Task.detached { await self.holdActor() }
         }
     }
-    private func holdActor() { Thread.sleep(forTimeInterval: blockActorSeconds) }
+    private func holdActor() { Self.blockThread(blockActorSeconds) }
+    /// A synchronous native call (not allowed as Thread.sleep directly inside async code).
+    private nonisolated static func blockThread(_ s: Double) { Thread.sleep(forTimeInterval: s) }
     nonisolated func finishExtraction(error: (any Error)?) -> (ModelRunMetrics, String) { (ModelRunMetrics(), "fresh") }
     func runMetrics() -> ModelRunMetrics { ModelRunMetrics() }
     func deviceTest() async -> ModelDeviceTest {

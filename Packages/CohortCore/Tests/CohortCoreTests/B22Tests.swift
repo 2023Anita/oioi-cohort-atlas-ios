@@ -12,6 +12,9 @@ private actor BlockedEngine {
     func quick() -> Int { 42 }
 }
 
+/// A synchronous native call (Thread.sleep is not allowed directly in async code).
+private func blockThread(_ s: Double) { Thread.sleep(forTimeInterval: s) }
+
 private final class Flag: @unchecked Sendable {
     private let lock = NSLock()
     private var v: [String] = []
@@ -155,10 +158,11 @@ final class B22Tests: XCTestCase {
     func testTicketReleasesTheConversationOutsideItsLock() async {
         let flag = Flag()
         let ticket = ModelCallTicket(kind: .extraction)
-        var conv: SlowNative? = SlowNative(seconds: 0.1, flag: flag, ticket: ticket)
-        let c = conv!
-        conv = nil
-        XCTAssertTrue(ticket.attach { _ = c })
+        do {
+            // Only the cancel closure holds the conversation (as in MedGemmaEngine.send).
+            let c = SlowNative(seconds: 0.1, flag: flag, ticket: ticket)
+            XCTAssertTrue(ticket.attach { _ = c })
+        }
         // finish() under the b16 code released the closure (and so the conversation) inside the ticket's lock; the
         // conversation's teardown reading the ticket then deadlocked.
         let done = await withDeadline(seconds: 3) { ticket.finish(); return true }
@@ -186,7 +190,7 @@ final class B22Tests: XCTestCase {
         XCTAssertTrue(actorSide)
         // A blocking call on the model threads leaves the cooperative pool free.
         let blocker = Task.detached {
-            await withTaskExecutorPreference(ModelThreadExecutor.shared) { () async -> Void in Thread.sleep(forTimeInterval: 1.5) }
+            await withTaskExecutorPreference(ModelThreadExecutor.shared) { () async -> Void in blockThread(1.5) }
         }
         let t0 = Date()
         try? await Task.sleep(nanoseconds: 100_000_000)

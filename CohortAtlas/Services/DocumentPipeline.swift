@@ -278,7 +278,7 @@ enum ExtractionRunner {
                 stages.modelCalls = plan.calls.count; stages.pagesToModel = plan.pagesToModel.count; stages.pagesSkipped = plan.skippedPages.count
                 stages.promptCharacters = plan.promptCharacters; stages.maxTokensTotal = plan.maxTokensTotal; stages.fieldsToModel = llm.count
                 let tm = clock.now
-                await model.beginExtraction()
+                model.beginExtraction()
                 var failure: (any Error)?
                 var merged = out
                 // b18: each call under the watchdog (no measured rate here → the ceiling); a part over its limit is skipped.
@@ -299,7 +299,7 @@ enum ExtractionRunner {
                 }
                 stages.modelCallEnds = ends
                 stages.modelTimeouts = ends.filter { $0 == .timeout || $0 == .busy }.count
-                let (metrics, prefix) = await model.finishExtraction(error: failure)
+                let (metrics, prefix) = model.finishExtraction(error: failure)
                 modelMetrics = metrics
                 stages.modelTraces = metrics.callTraces
                 stages.prefixReuse = prefix
