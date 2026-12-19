@@ -9,7 +9,7 @@ import CohortCore
 import CohortStore
 
 enum B23Fixture {
-    nonisolated static let inAppPicker = AppModel.isUITest && AppModel.launchValue("-CA_UITEST_FIXTURE") == "b23"
+    static let inAppPicker = AppModel.isUITest && AppModel.launchValue("-CA_UITEST_FIXTURE") == "b23"
     static let projectName = "合成胸水队列（模板导入）"
     static let files = ["redcap-data-dictionary_pleural-test-44.csv", "odm-1.3_pleural-test-44.xml"]
 }

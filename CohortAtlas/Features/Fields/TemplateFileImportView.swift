@@ -109,7 +109,7 @@ struct TemplateFileImportSheet: View {
                 .font(Theme.caption).foregroundStyle(Theme.textSecondary)
             }
             .padding(.vertical, 2)
-            if case .project = mode, let plan {
+            if case .project = mode, let plan = plan {
                 if plan.add.isEmpty {
                     Label(L("templateImport.plan.none"), systemImage: "checkmark.circle").font(Theme.body).foregroundStyle(Theme.textSecondary)
                 } else {
@@ -134,7 +134,7 @@ struct TemplateFileImportSheet: View {
             }
         }
         Section(L("templateImport.types.header")) {
-            ForEach(p.typeCounts, id: \.type) { t in
+            ForEach(Array(p.typeCounts.enumerated()), id: \.offset) { _, t in
                 LabeledContent(L("fieldType.\(t.type.rawValue)")) { Text(verbatim: "\(t.count)").font(Theme.mono(.body)) }
             }
         }
@@ -277,12 +277,13 @@ struct TemplateFilePicker: ViewModifier {
     @Binding var isPresented: Bool
     let onPick: (URL) -> Void
 
+    @ViewBuilder
     func body(content: Content) -> some View {
         if StoryMode.isOn || B23Fixture.inAppPicker {
             content.sheet(isPresented: $isPresented) {
                 StoryFilePicker(types: TemplateFileImportSheet.fileTypes, multiple: false) { urls in
                     isPresented = false
-                    if let u = urls.first { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { onPick(u) } }
+                    if let u = urls.first { onPick(u) }
                 }
             }
         } else {
