@@ -5,12 +5,15 @@
 // b18: the running part shows its phase (加载模型 / 准备 / 读入 / 生成 / 等待回到前台) and the seconds waited; 跳过大模型
 // (this record / all) ends the model step and keeps the quick result; diagnostics list each part's end (完成 / 超时 /
 // 回前台重试 / 已跳过 / 无响应), its time limit and the number of timeouts and retries.
+// b22: the seconds count from the part's start time (TimelineView — they keep moving even when nothing ticks); a part
+// that hangs in 准备中 / 等待上一块, or whose watchdog stopped ticking, shows 大模型无响应 · 强制跳过; records whose model
+// step is still to be done are 待补全 with 补跑大模型; an unresponsive engine says so at the top.
 
 import SwiftUI
 import CohortCore
 
 enum ExtractionText {
-    @MainActor static func step(_ j: ExtractionJobProgress) -> String {
+    @MainActor static func step(_ j: ExtractionJobProgress, now: Date = Date()) -> String {
         switch j.step {
         case .queued: return L("extract.step.queued")
         case .reading: return LF("extract.step.reading", j.pagesRead, j.pageCount)
@@ -21,11 +24,12 @@ enum ExtractionText {
             if let p = j.callPhase {
                 // b20: waiting for the previous part / the template designer is its own state, not counted in the limit.
                 let shown = p == .waitingForEngine && j.waitingForDesigner ? L("extract.phase.waitingForDesigner") : phase(p)
-                return LF("extract.step.modelLive", k, n, shown, duration(j.callWaited))
+                return LF("extract.step.modelLive", k, n, shown, duration(ModelStall.shownSeconds(startedAt: j.callStartedAt, fallback: j.callWaited, now: now)))
             }
             return LF("extract.step.model", k, n)
         case .saving: return L("extract.step.saving")
         case .done:
+            if j.modelDeferred { return L("extract.step.doneDeferred") }
             if j.error != nil { return L("extract.step.doneModelFailed") }
             if !j.usesModel { return L("extract.step.doneQuick") }
             if j.modelSkippedByUser { return L("extract.step.doneModelSkipped") }
@@ -69,6 +73,8 @@ enum ExtractionText {
         if t.cancelResends > 0 { parts.append(LF("extract.trace.resends", t.cancelResends)) }
         if t.reset { parts.append(L("extract.trace.reset")) }
         if t.designerBusy { parts.append(L("extract.trace.designer")) }
+        if let r = t.reaperSeconds { parts.append(LF("extract.trace.reaper", secs(r))) }
+        if t.onModelThread == true { parts.append(L("extract.trace.modelThread")) }
         switch t.outcome {
         case "ok": parts.append(L("extract.trace.outcome.ok"))
         case "busy": parts.append(L("extract.trace.outcome.busy"))
@@ -127,9 +133,11 @@ struct ExtractionStatusBar: View {
                             }
                         }
                         if let c = q.current, q.isActive {
-                            Text("\(c.title) · \(ExtractionText.step(c))")
-                                .font(Theme.caption).foregroundStyle(Theme.textSecondary).lineLimit(1).truncationMode(.middle)
-                                .accessibilityIdentifier("extract.bar.step")
+                            TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                                Text("\(c.title) · \(ExtractionText.step(c, now: ctx.date))")
+                                    .font(Theme.caption).foregroundStyle(Theme.textSecondary).lineLimit(1).truncationMode(.middle)
+                            }
+                            .accessibilityIdentifier("extract.bar.step")
                         }
                         ProgressView(value: q.fraction).tint(q.isActive ? Theme.accent : Theme.success)
                     }
@@ -137,6 +145,16 @@ struct ExtractionStatusBar: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("extract.bar")
+                if !q.isActive && !q.deferredJobs.isEmpty && !q.engineUnresponsive {
+                    // b22 (P6): records whose model step is still to be done (after a force quit / an unresponsive engine).
+                    Button { q.resumeDeferred(model: model) } label: {
+                        Label(LF("extract.deferred.resumeCount", q.deferredJobs.count), systemImage: "arrow.clockwise")
+                            .font(Theme.body.weight(.semibold))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityIdentifier("extract.bar.resume")
+                }
                 if !q.isActive && model.workQueue.review.count > 0 {
                     Button { model.openInbox(filter: nil) } label: {
                         Label(L("extract.row.review"), systemImage: "tray").font(Theme.body.weight(.semibold))
@@ -203,6 +221,33 @@ struct ExtractionProgressView: View {
                     Text(L("extract.detail.footer"))
                 }
 
+                // b22 (P4/P6): engine unresponsive / records 待补全.
+                if q.engineUnresponsive || !q.deferredJobs.isEmpty {
+                    Section {
+                        if q.engineUnresponsive {
+                            Label(L("extract.unresponsive.banner"), systemImage: "exclamationmark.triangle")
+                                .font(Theme.body).foregroundStyle(Theme.textPrimary)
+                                .accessibilityIdentifier("extract.unresponsive")
+                        }
+                        if !q.deferredJobs.isEmpty {
+                            Text(LF("extract.deferred.title", q.deferredJobs.count))
+                                .font(Theme.body).foregroundStyle(Theme.textPrimary)
+                                .accessibilityIdentifier("extract.deferred")
+                            if q.suggestsDeviceTest {
+                                Text(L("extract.deferred.deviceTest")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                            }
+                            if !q.engineUnresponsive && !q.isActive {
+                                Button { q.resumeDeferred(model: model) } label: {
+                                    Label(L("extract.deferred.resume"), systemImage: "arrow.clockwise")
+                                }
+                                .accessibilityIdentifier("extract.resume")
+                            }
+                        }
+                    } footer: {
+                        Text(L("extract.deferred.footer"))
+                    }
+                }
+
                 // b18: 跳过大模型 — this record's model step, or every record's; the quick results stay for review.
                 if q.isActive && q.canSkipModel {
                     Section {
@@ -223,7 +268,8 @@ struct ExtractionProgressView: View {
 
                 Section(L("extract.detail.records")) {
                     ForEach(Array(q.jobs.enumerated()), id: \.element.id) { i, j in
-                        JobRow(job: j).accessibilityElement(children: .contain).accessibilityIdentifier("extract.job.\(i)")
+                        JobRow(job: j, stallSeconds: q.stallSeconds) { q.forceSkip(j.id) }
+                            .accessibilityElement(children: .contain).accessibilityIdentifier("extract.job.\(i)")
                     }
                 }
 
@@ -288,12 +334,22 @@ struct ExtractionProgressView: View {
 
 private struct JobRow: View {
     let job: ExtractionJobProgress
+    var stallSeconds: Double = ModelStall.defaultStallSeconds
+    var forceSkip: () -> Void = {}
 
     var body: some View {
+        // b22 (P5): redrawn every second from the part's start time, so the seconds move and 强制跳过 appears even when
+        // nothing else updates the row.
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            content(now: ctx.date)
+        }
+    }
+
+    private func content(now: Date) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(job.title).font(Theme.body).foregroundStyle(Theme.textPrimary).lineLimit(1).truncationMode(.middle)
             HStack(spacing: 6) {
-                Text(ExtractionText.step(job))
+                Text(ExtractionText.step(job, now: now))
                     .font(Theme.caption).foregroundStyle(job.step == .failed ? Theme.critical : Theme.textSecondary)
                     .lineLimit(2)
                     .accessibilityIdentifier("extract.step.\(job.step.rawValue)")
@@ -304,6 +360,17 @@ private struct JobRow: View {
                 }
             }
             ProgressView(value: job.fraction).tint(job.step == .failed ? Theme.critical : Theme.accent)
+            if job.step == .model && !job.modelSkippedByUser,
+               ModelStall.offersForceSkip(phase: job.callPhase, phaseSeconds: job.phaseSince.map { now.timeIntervalSince($0) } ?? 0,
+                                          lastHeartbeat: job.lastHeartbeat, now: now, stallSeconds: stallSeconds) {
+                Button(action: forceSkip) {
+                    Label(L("extract.forceSkip"), systemImage: "forward.end.fill")
+                        .font(Theme.caption.weight(.semibold))
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(Theme.critical)
+                .accessibilityIdentifier("extract.forceSkip")
+            }
             if let e = job.error, job.step == .failed || job.step == .done {
                 Text(e).font(Theme.caption).foregroundStyle(Theme.critical).lineLimit(3)
             }
@@ -314,7 +381,7 @@ private struct JobRow: View {
     private var fullState: Chip.Mode {
         switch job.step {
         case .done:
-            if job.modelSkippedByUser || job.modelSkippedReason != nil || job.error != nil { return .skipped }
+            if job.modelSkippedByUser || job.modelSkippedReason != nil || job.error != nil || job.modelDeferred { return .skipped }
             if job.timeouts + job.busyParts > 0 && !(job.stages.modelCallEnds ?? []).contains(.ok) { return .skipped }
             return .done
         case .model, .saving: return .running
@@ -391,6 +458,11 @@ private struct StageTable: View {
                     }
                 }
             }
+            if let stuck = s.modelStuckAt, !stuck.isEmpty {
+                // b22 (P5): where each part that ended without an answer stood (gate / reaper / load / create / send / cancel).
+                row(L("extract.diag.stuck"), stuck.joined(separator: " · "))
+            }
+            if s.modelDeferred == true { row(L("extract.diag.deferred"), "") }
             row(L("extract.diag.total"), ExtractionText.secs(s.totalSeconds))
         }
         .padding(.vertical, 2)
@@ -425,7 +497,8 @@ private struct LiveCallRow: View {
             Text(job.title).font(Theme.caption.weight(.semibold)).lineLimit(1).truncationMode(.middle)
             Text(LF("extract.diag.live", min(job.modelTotal, job.modelDone + 1), max(1, job.modelTotal),
                     job.callPhase.map { ExtractionText.phase($0) } ?? "—",
-                    ExtractionText.duration(job.callWaited), Int(job.callLimit.rounded())))
+                    ExtractionText.duration(ModelStall.shownSeconds(startedAt: job.callStartedAt, fallback: job.callWaited, now: Date())),
+                    Int(job.callLimit.rounded())))
                 .font(Theme.caption.monospacedDigit()).foregroundStyle(Theme.textPrimary)
             Text(LF("extract.diag.timeouts", job.timeouts + job.busyParts, job.retries))
                 .font(Theme.caption).foregroundStyle(Theme.textSecondary)

@@ -28,11 +28,13 @@ protocol OnDeviceModel: Sendable {
     var versionTag: String { get }
     /// b17: one document's planned model calls (CohortCore.ModelPlanner): begin → generate per call → finish.
     /// The engine stays loaded between documents (resident); answers are validated and merged by ModelPlanner.apply.
-    func beginExtraction() async
+    /// b22 (P2): begin / finish never enter the engine actor (metrics sit in a locked store) — a native call that holds
+    /// the actor can no longer stop the queue between records.
+    func beginExtraction()
     func generate(_ call: ModelCall, ticket: ModelCallTicket) async throws -> String
     /// Metrics of the calls since `beginExtraction` (load time, memory, token rates, b20 call traces), plus how the
     /// system-prompt prefix was handled ("clone" = KV state of the shared system prompt reused, "fresh" = new conversation per call).
-    func finishExtraction(error: (any Error)?) async -> (ModelRunMetrics, String)
+    func finishExtraction(error: (any Error)?) -> (ModelRunMetrics, String)
     /// Load time, memory and token rates of the last run (also after it threw).
     func runMetrics() async -> ModelRunMetrics
     /// Load (if needed) and answer one fixed synthetic prompt; never throws (errors are in the metrics).
@@ -46,7 +48,8 @@ protocol OnDeviceModel: Sendable {
     var monitor: ModelCallMonitor { get }
     /// b20: cancel one call (watchdog timeout, 跳过大模型, suspension, 取消设计). Returns at once; the native call may
     /// come back later — the gate stays closed until it does, and the next call shows 等待上一块结束.
-    func cancel(_ ticket: ModelCallTicket) async
+    /// b22 (P2): synchronous and outside the engine actor — the native cancel is sent on its own queue, never awaited.
+    func cancelCall(_ ticket: ModelCallTicket)
     /// b20: a designer call holds or waits for the engine (the extraction progress says so).
     var designerBusy: Bool { get }
 }
@@ -60,12 +63,41 @@ struct CallStats: Sendable {
     var prefillTPS: Double?, decodeTPS: Double?, ttft: Double?
     var createSeconds: Double?
     var runSeconds: Double?
+    /// b22: the native part ran on ModelThreadExecutor's threads.
+    var onModelThread: Bool?
 }
 
 /// Seconds since `t0`.
 private func since(_ t0: ContinuousClock.Instant) -> Double {
     let d = ContinuousClock.now - t0
     return Double(d.components.seconds) + Double(d.components.attoseconds) / 1e18
+}
+
+/// b22 (P2): the run's metrics and flags, shared between the actor and the nonisolated begin / finish / cancel — those
+/// never wait for the actor, which a native call may hold.
+final class EngineSideState: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _metrics = ModelRunMetrics()
+    private var _prefixMode = "fresh"
+    private var _dropBase = false
+    private var _reuseOff = false
+
+    var metrics: ModelRunMetrics { lock.lock(); defer { lock.unlock() }; return _metrics }
+    func update(_ f: (inout ModelRunMetrics) -> Void) { lock.lock(); f(&_metrics); lock.unlock() }
+    func reset(availableMemory: Int64?) {
+        lock.lock(); _metrics = ModelRunMetrics(); _metrics.availableMemoryBeforeBytes = availableMemory; lock.unlock()
+    }
+    var prefixMode: String {
+        get { lock.lock(); defer { lock.unlock() }; return _prefixMode }
+        set { lock.lock(); _prefixMode = newValue; lock.unlock() }
+    }
+    var reuseOff: Bool {
+        get { lock.lock(); defer { lock.unlock() }; return _reuseOff }
+        set { lock.lock(); _reuseOff = newValue; lock.unlock() }
+    }
+    func requestDropBase() { lock.lock(); _dropBase = true; lock.unlock() }
+    /// True once after a drop was requested.
+    func takeDropBase() -> Bool { lock.lock(); defer { lock.unlock() }; let v = _dropBase; _dropBase = false; return v }
 }
 
 actor MedGemmaEngine: OnDeviceModel {
@@ -77,14 +109,13 @@ actor MedGemmaEngine: OnDeviceModel {
 
     private let modelPath: String
     private var engine: Engine?
-    private var metrics = ModelRunMetrics()
+    /// b22: metrics + flags outside the actor.
+    nonisolated let side = EngineSideState()
     /// b17: one conversation per shared system prompt whose KV state is cloned for each call (LiteRT-LM
     /// Conversation.clone, v0.20.1). b18: off by default (build 13 hung with it on); b20 keeps it off (hang-b15: the
     /// clone takes the same executor lock and saves only ~1.4 s of prefill). The diagnostics switch stays.
     private var base: (key: String, conversation: Conversation)?
-    private var prefixMode = "fresh"
     static var prefixReuseEnabled: Bool { UserDefaults.standard.object(forKey: "ca.model.prefixReuse") as? Bool ?? false }
-    private var reuseOffThisSession = false
 
     /// b18 watchdog support (extraction calls only; the designer shows its own phase).
     nonisolated let monitor = ModelCallMonitor()
@@ -97,8 +128,18 @@ actor MedGemmaEngine: OnDeviceModel {
 
     init(modelPath: String) { self.modelPath = modelPath }
 
-    private func loaded() async throws -> Engine {
+    /// b22 (P3/P4): the old engine must be gone (released on the reaper queue) before a new 4.7 GB one is loaded;
+    /// a release that does not finish within EngineHealth.reaperLimit makes the engine unresponsive for this process.
+    private func loaded(_ trace: inout ModelCallTrace) async throws -> Engine {
         if let e = engine { return e }
+        if !ModelReaper.shared.isIdle {
+            monitor.crumb.set(.reaper)
+            let t0 = ContinuousClock.now
+            let ok = await ModelReaper.shared.waitIdle(timeout: EngineHealth.reaperLimit)
+            trace.reaperSeconds = since(t0)
+            if !ok { throw ModelUnresponsiveError(step: ModelStep.reaper.rawValue) }
+        }
+        monitor.crumb.set(.load)
         let cache = FileManager.default.temporaryDirectory.appendingPathComponent("litertlm-cache").path
         try? FileManager.default.createDirectory(atPath: cache, withIntermediateDirectories: true)
         Self.enableBenchmarks()
@@ -108,7 +149,8 @@ actor MedGemmaEngine: OnDeviceModel {
         UserDefaults.standard.set(true, forKey: "ca.model.loadInProgress")
         defer { UserDefaults.standard.set(false, forKey: "ca.model.loadInProgress") }
         try await e.initialize()
-        metrics.loadSeconds = since(t0)
+        let secs = since(t0)
+        side.update { $0.loadSeconds = secs }
         engine = e
         return e
     }
@@ -119,47 +161,67 @@ actor MedGemmaEngine: OnDeviceModel {
         ExperimentalFlags.enableBenchmark = true
     }
 
+    /// b22 (P3): the shared-prompt conversation and the engine are released on the reaper queue, never here.
+    private func dropBase() {
+        var c = base?.conversation
+        base = nil
+        ModelReaper.shared.release(&c)
+    }
+
+    private func dropEngine() {
+        dropBase()
+        var e = engine
+        engine = nil
+        ModelReaper.shared.release(&e)
+    }
+
     /// Drop the engine (memory warning / model deleted): now when no native call runs, otherwise before the next call.
     func unload() {
-        base = nil
-        if gate.isBusy { resetWhenIdle = true } else { engine = nil }
+        dropBase()
+        if gate.isBusy { resetWhenIdle = true } else { dropEngine() }
     }
 
     /// b20: cancel one ticket (sticky; the gate re-sends it while the native call keeps running).
-    func cancel(_ ticket: ModelCallTicket) {
-        reuseOffThisSession = true
-        base = nil
+    /// b22 (P2): outside the actor; the base conversation is dropped by the actor at the next call.
+    nonisolated func cancelCall(_ ticket: ModelCallTicket) {
+        side.reuseOff = true
+        side.requestDropBase()
+        monitor.crumb.set(.cancel)
         ticket.cancel()
     }
 
     /// Cancel whatever runs now (memory warning).
-    func cancelCurrent() { gate.current?.cancel() }
+    nonisolated func cancelCurrent() { gate.current?.cancel() }
 
-    func runMetrics() -> ModelRunMetrics { metrics }
+    func runMetrics() -> ModelRunMetrics { side.metrics }
 
-    private func beginRun() {
-        metrics = ModelRunMetrics()
-        metrics.availableMemoryBeforeBytes = MemoryProbe.available()
+    private nonisolated func beginRun() {
+        side.reset(availableMemory: MemoryProbe.available())
     }
 
-    private func endRun(error: (any Error)?) {
+    private nonisolated func endRun(error: (any Error)?) {
         let fp = MemoryProbe.footprint()
-        metrics.noteMemory(footprint: fp?.current, peak: fp?.peak)
-        if let error {
-            let message = String(describing: error)
-            metrics.errorMessage = String(message.prefix(300))
-            metrics.errorKind = ModelErrorKind.classify(message + " " + error.localizedDescription, availableMemoryBytes: metrics.availableMemoryBeforeBytes)
+        side.update { m in
+            m.noteMemory(footprint: fp?.current, peak: fp?.peak)
+            if let error {
+                let message = String(describing: error)
+                m.errorMessage = String(message.prefix(300))
+                m.errorKind = ModelErrorKind.classify(message + " " + error.localizedDescription, availableMemoryBytes: m.availableMemoryBeforeBytes)
+            }
         }
     }
 
     /// b20: one native call through the gate. Waits for the previous call (等待上一块结束, not counted in any limit),
     /// loads the engine if needed, runs `body`, then opens the gate again and keeps the engine unless the call came back
     /// long after its cancel or the runtime threw. Every call leaves a trace in the run's metrics.
+    /// b22: no GPU work while the app is in the background (waits holding the gate); loading and the native body run
+    /// on ModelThreadExecutor (P3); native objects are released on the reaper queue; each step leaves a breadcrumb.
     private func gated<T: Sendable>(_ ticket: ModelCallTicket, watch: Bool,
                                     _ body: @Sendable (Engine) async throws -> (T, CallStats)) async throws -> (T, CallStats) {
         var trace = ModelCallTrace(kind: ticket.kind)
         trace.designerBusy = ticket.kind != .design && gate.designerBusy
         if watch { monitor.set(.waitingForEngine) }
+        monitor.crumb.set(.gate)
         do {
             trace.queueSeconds = try await gate.acquire(ticket)
         } catch let stuck as ModelGateStuckError {
@@ -167,42 +229,60 @@ actor MedGemmaEngine: OnDeviceModel {
             trace.queueSeconds = stuck.waited
             trace.outcome = "busy"
             resetWhenIdle = true
-            metrics.addTrace(trace)
+            let t = trace
+            side.update { $0.addTrace(t) }
             throw ModelBusyError()
         } catch {
             trace.outcome = "cancelled"
             trace.cancelled = true
-            metrics.addTrace(trace)
+            let t = trace
+            side.update { $0.addTrace(t) }
             throw error
         }
-        if resetWhenIdle { base = nil; engine = nil; resetWhenIdle = false }
+        if side.takeDropBase() { dropBase() }
+        if resetWhenIdle { dropEngine(); resetWhenIdle = false }
+        if AppActivity.shared.isBackground && !ticket.isCancelled {
+            if watch { monitor.set(.waitingForeground) }
+            monitor.crumb.set(.foreground)
+            while AppActivity.shared.isBackground && !ticket.isCancelled {
+                try? await Task.sleep(for: .milliseconds(300))
+            }
+        }
         if watch { monitor.set(engine == nil ? .loading : .preparing) }
         var failure: (any Error)?
         var result: (T, CallStats)?
         do {
-            let hadEngine = engine != nil
-            let e = try await loaded()
-            if !hadEngine { trace.loadSeconds = metrics.loadSeconds }
             if ticket.isCancelled { throw CancellationError() }
-            if watch { monitor.set(.preparing) }
-            result = try await body(e)
+            let hadEngine = engine != nil
+            var tr = trace
+            let r: (T, CallStats) = try await withTaskExecutorPreference(ModelThreadExecutor.shared) {
+                let e = try await self.loaded(&tr)
+                if ticket.isCancelled { throw CancellationError() }
+                if watch { self.monitor.set(.preparing) }
+                return try await body(e)
+            }
+            trace = tr
+            if !hadEngine { trace.loadSeconds = side.metrics.loadSeconds }
+            result = r
         } catch {
             failure = error
         }
         let released = gate.release(ticket, error: failure)
+        if gate.current == nil { monitor.crumb.set(nil) }
         trace.cancelled = ticket.isCancelled
         trace.stopSeconds = released.stopSeconds
         trace.cancelResends = ticket.resendCount
         trace.createSeconds = result?.1.createSeconds
         trace.runSeconds = result?.1.runSeconds
+        trace.onModelThread = result?.1.onModelThread
         if released.reset {
-            // Synchronously, before the next waiter runs on this actor: the next call loads a fresh engine.
+            // Before the next waiter runs on this actor: the next call loads a fresh engine (once the old one is gone).
             trace.reset = true
-            base = nil
-            engine = nil
+            dropEngine()
         }
         trace.outcome = ticket.isCancelled ? "cancelled" : (failure == nil ? "ok" : "error")
-        metrics.addTrace(trace)
+        let t = trace
+        side.update { $0.addTrace(t) }
         if let failure { throw failure }
         if ticket.isCancelled { throw CancellationError() }    // answered after the caller gave up: discarded
         return result!
@@ -212,12 +292,13 @@ actor MedGemmaEngine: OnDeviceModel {
         beginRun()
         var preview = "", answerSeconds: Double?
         let ticket = ModelCallTicket(kind: .deviceTest)
+        let monitor = self.monitor
         do {
             let t0 = ContinuousClock.now
             let (a, st) = try await gated(ticket, watch: false) { e in
                 try await Self.run(e, system: "You extract laboratory results from synthetic test reports. Answer with JSON only.",
                                    user: ModelDeviceTest.syntheticPrompt, schemaJSON: nil, maxTokens: 256, ticket: ticket, monitor: nil,
-                                   prefillTPS: nil, onText: nil)
+                                   crumb: monitor.crumb, prefillTPS: nil, onText: nil)
             }
             note(st)
             answerSeconds = since(t0)
@@ -227,14 +308,16 @@ actor MedGemmaEngine: OnDeviceModel {
             endRun(error: error)
         }
         return ModelDeviceTest(deviceModel: MemoryProbe.deviceModel, physicalMemoryBytes: Int64(ProcessInfo.processInfo.physicalMemory),
-                               modelFileBytes: 0, runtime: "litertlm-0.20.1", metrics: metrics, answerSeconds: answerSeconds, answerPreview: preview)
+                               modelFileBytes: 0, runtime: "litertlm-0.20.1", metrics: side.metrics, answerSeconds: answerSeconds, answerPreview: preview)
     }
 
-    private func note(_ st: CallStats) {
-        metrics.addCall(prefillTokens: st.prefillTokens, prefillTokensPerSecond: st.prefillTPS, decodeTokens: st.decodeTokens,
-                        decodeTokensPerSecond: st.decodeTPS, timeToFirstToken: st.ttft)
+    private nonisolated func note(_ st: CallStats) {
         let fp = MemoryProbe.footprint()
-        metrics.noteMemory(footprint: fp?.current, peak: fp?.peak)
+        side.update { m in
+            m.addCall(prefillTokens: st.prefillTokens, prefillTokensPerSecond: st.prefillTPS, decodeTokens: st.decodeTokens,
+                      decodeTokensPerSecond: st.decodeTPS, timeToFirstToken: st.ttft)
+            m.noteMemory(footprint: fp?.current, peak: fp?.peak)
+        }
     }
 
     /// Token counts of one call: the runtime benchmark when available, else the conversation's KV-cache size.
@@ -248,9 +331,10 @@ actor MedGemmaEngine: OnDeviceModel {
 
     /// Ask on one conversation: sticky cancel (the ticket is attached before the native task exists and re-sends its
     /// cancel every 0.75 s while the call runs), stream when `onText` wants the answer as it comes.
+    /// b22 (P2): the native cancel is sent on its own queue and never awaited.
     private nonisolated static func send(_ conv: Conversation, user: String, maxTokens: Int, format: ResponseFormat?, ticket: ModelCallTicket,
                                          onText: (@Sendable (String) -> Void)?) async throws -> String {
-        guard ticket.attach({ try? conv.cancel() }) else { throw CancellationError() }
+        guard ticket.attach({ ModelReaper.shared.cancelQueue.async { try? conv.cancel() } }) else { throw CancellationError() }
         let pump = ticket.keepCancelling()
         defer { pump.cancel() }
         if let onText {
@@ -271,26 +355,30 @@ actor MedGemmaEngine: OnDeviceModel {
     /// Constrained JSON decoding first; if the runtime / model refuses the schema, ask without it (the answer is
     /// validated by ModelFacts / LLMExtraction either way). A cancelled call never falls back to another request.
     private nonisolated static func run(_ e: Engine, system: String, user: String, schemaJSON: String?, maxTokens: Int,
-                                        ticket: ModelCallTicket, monitor: ModelCallMonitor?, prefillTPS: Double?,
+                                        ticket: ModelCallTicket, monitor: ModelCallMonitor?, crumb: ModelBreadcrumb, prefillTPS: Double?,
                                         onText: (@Sendable (String) -> Void)?) async throws -> (String, CallStats) {
         let chars = system.count + user.count
         if let schemaJSON {
             do {
                 monitor?.set(.preparing)
+                crumb.set(.create)
                 let t0 = ContinuousClock.now
                 let config = ConversationConfig(systemMessage: Message(system),
                                                 samplerConfig: try SamplerConfig(topK: 1, topP: 1.0, temperature: 0.0),
                                                 thinkingConfig: ThinkingConfig(enableThinking: false, thinkingTokenBudget: 0),
                                                 enableResponseFormat: true)
                 let conv = try await e.createConversation(with: config)
+                let onThread = ModelThreadExecutor.isCurrent
                 let format = try ResponseFormat.json(schema: schemaJSON)
                 let created = since(t0)
                 monitor?.set(.prefill, promptCharacters: chars, prefillTokensPerSecond: prefillTPS)
+                crumb.set(.send)
                 let t1 = ContinuousClock.now
                 let answer = try await send(conv, user: user, maxTokens: maxTokens, format: format, ticket: ticket, onText: onText)
                 var st = stats(conv)
                 st.createSeconds = created
                 st.runSeconds = since(t1)
+                st.onModelThread = onThread
                 return (answer, st)
             } catch {
                 if ticket.isCancelled { throw error }
@@ -298,30 +386,35 @@ actor MedGemmaEngine: OnDeviceModel {
             }
         }
         monitor?.set(.preparing)
+        crumb.set(.create)
         let t0 = ContinuousClock.now
         let config = ConversationConfig(systemMessage: Message(system),
                                         samplerConfig: try SamplerConfig(topK: 1, topP: 1.0, temperature: 0.0),
                                         thinkingConfig: ThinkingConfig(enableThinking: false, thinkingTokenBudget: 0))
         let conv = try await e.createConversation(with: config)
+        let onThread = ModelThreadExecutor.isCurrent
         let created = since(t0)
         monitor?.set(.prefill, promptCharacters: chars, prefillTokensPerSecond: prefillTPS)
+        crumb.set(.send)
         let t1 = ContinuousClock.now
         let answer = try await send(conv, user: user, maxTokens: maxTokens, format: nil, ticket: ticket, onText: onText)
         var st = stats(conv)
         st.createSeconds = created
         st.runSeconds = since(t1)
+        st.onModelThread = onThread
         return (answer, st)
     }
 
     func complete(system: String, user: String, schemaJSON: String?, maxTokens: Int, ticket: ModelCallTicket,
                   onText: (@Sendable (String) -> Void)?) async throws -> String {
         beginRun()
+        let crumb = monitor.crumb
         do {
             // Prompt + answer must fit the 8192-token context.
             let cap = min(maxTokens, Self.maxTokens - 1_500)
             let (answer, st) = try await gated(ticket, watch: false) { e in
                 try await Self.run(e, system: system, user: user, schemaJSON: schemaJSON, maxTokens: cap, ticket: ticket, monitor: nil,
-                                   prefillTPS: nil, onText: onText)
+                                   crumb: crumb, prefillTPS: nil, onText: onText)
             }
             note(st)
             endRun(error: nil)
@@ -332,20 +425,23 @@ actor MedGemmaEngine: OnDeviceModel {
         }
     }
 
-    func beginExtraction() {
+    /// b22: outside the actor (P2).
+    nonisolated func beginExtraction() {
         beginRun()
-        prefixMode = "fresh"
+        side.prefixMode = "fresh"
     }
 
-    func finishExtraction(error: (any Error)?) -> (ModelRunMetrics, String) {
+    /// b22: outside the actor (P2); the base conversation is dropped (on the reaper queue) at the next call.
+    nonisolated func finishExtraction(error: (any Error)?) -> (ModelRunMetrics, String) {
         endRun(error: error)
-        base = nil
-        return (metrics, prefixMode)
+        side.requestDropBase()
+        return (side.metrics, side.prefixMode)
     }
 
     func generate(_ call: ModelCall, ticket: ModelCallTicket) async throws -> String {
         let key = (call.schemaJSON == nil ? "u|" : "c|") + call.system
-        let reuse = Self.prefixReuseEnabled && !reuseOffThisSession
+        if side.takeDropBase() { dropBase() }
+        let reuse = Self.prefixReuseEnabled && !side.reuseOff
         let tps = lastPrefillTPS
         let monitor = self.monitor
         let r: ReuseResult
@@ -359,14 +455,14 @@ actor MedGemmaEngine: OnDeviceModel {
             }
             r = out.0
         } catch {
-            reuseOffThisSession = reuseOffThisSession || ticket.isCancelled || !(error is CancellationError)
-            if ticket.isCancelled { base = nil }
+            if ticket.isCancelled || !(error is CancellationError) { side.reuseOff = true }
+            if ticket.isCancelled { dropBase() }
             throw error    // the guard clears the monitor (a late return must not clear the next call's phase)
         }
-        if base?.key != key || !reuse { base = nil }         // only the current step's base stays in memory
+        if base?.key != key || !reuse { dropBase() }         // only the current step's base stays in memory
         if let t = r.stats.prefillTPS, t > 0 { lastPrefillTPS = t }
         if let b = r.newBase { base = (key, b) }
-        if r.cloned { prefixMode = "clone" }
+        if r.cloned { side.prefixMode = "clone" }
         note(r.stats)
         return r.answer
     }
@@ -383,6 +479,7 @@ actor MedGemmaEngine: OnDeviceModel {
         if reuse, let schemaJSON {
             do {
                 monitor.set(.preparing)
+                monitor.crumb.set(.create)
                 let t0 = ContinuousClock.now
                 let b: Conversation
                 if let base { b = base } else {
@@ -393,14 +490,17 @@ actor MedGemmaEngine: OnDeviceModel {
                     b = try await e.createConversation(with: config)
                 }
                 let conv = try b.clone()
+                let onThread = ModelThreadExecutor.isCurrent
                 let format = try ResponseFormat.json(schema: schemaJSON)
                 let created = since(t0)
                 monitor.set(.prefill, promptCharacters: user.count, prefillTokensPerSecond: prefillTPS)
+                monitor.crumb.set(.send)
                 let t1 = ContinuousClock.now
                 let answer = try await send(conv, user: user, maxTokens: maxTokens, format: format, ticket: ticket, onText: nil)
                 var st = stats(conv)
                 st.createSeconds = created
                 st.runSeconds = since(t1)
+                st.onModelThread = onThread
                 return ReuseResult(answer: answer, stats: st, newBase: b, cloned: true)
             } catch {
                 if ticket.isCancelled { throw error }
@@ -408,7 +508,7 @@ actor MedGemmaEngine: OnDeviceModel {
             }
         }
         let (answer, st) = try await run(e, system: system, user: user, schemaJSON: schemaJSON, maxTokens: maxTokens,
-                                         ticket: ticket, monitor: monitor, prefillTPS: prefillTPS, onText: nil)
+                                         ticket: ticket, monitor: monitor, crumb: monitor.crumb, prefillTPS: prefillTPS, onText: nil)
         return ReuseResult(answer: answer, stats: st, newBase: nil, cloned: false)
     }
 }

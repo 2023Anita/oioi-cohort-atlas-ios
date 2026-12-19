@@ -20581,6 +20581,181 @@
         }
       }
     },
+    "extract.deferred.deviceTest": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Modell hat zweimal nacheinander nicht reagiert: zuerst Einstellungen → Gerätetest ausführen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model stopped responding twice in a row: run Settings → Device test first"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルが2回続けて応答しませんでした。先に 設定 → デバイステスト を実行してください"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大模型已连续两次无响应，建议先到 设置 → 设备测试 跑一次再补跑"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大模型已連續兩次無回應，建議先到 設定 → 裝置測試 跑一次再補跑"
+          }
+        }
+      }
+    },
+    "extract.deferred.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Schnellergebnisse sind gespeichert und warten auf Prüfung. Während des Modellschritts in der App bleiben."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quick results are saved and waiting for review. Stay in the app while the model runs."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速報結果は保存済みで「要確認」にあります。やり直し中はこのアプリを前面に表示したままにしてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快速结果已保存，在“待核对”里。补跑时请停留在本 App 前台。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快速結果已儲存，在「待核對」裡。補跑時請停留在本 App 前景。"
+          }
+        }
+      }
+    },
+    "extract.deferred.resume": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modellschritt nachholen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run the model now"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデル処理をやり直す"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "补跑大模型"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "補跑大模型"
+          }
+        }
+      }
+    },
+    "extract.deferred.resumeCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modellschritt nachholen (%lld ausstehend)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run the model (%lld pending)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデル処理をやり直す（未完了 %lld 件）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "补跑大模型（%lld 份待补全）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "補跑大模型（%lld 份待補全）"
+          }
+        }
+      }
+    },
+    "extract.deferred.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Akten warten auf den Modellschritt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld records still need the model step"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 件の記録でモデル処理が未完了"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 份病历待补全大模型"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 份病歷待補全大模型"
+          }
+        }
+      }
+    },
     "extract.detail.footer": {
       "extractionState": "manual",
       "localizations": {
@@ -20752,6 +20927,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "第 %lld 塊"
+          }
+        }
+      }
+    },
+    "extract.diag.deferred": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modell reagiert nicht · ausstehend"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model not responding · pending"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデル応答なし · 未完了"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大模型无响应 · 待补全"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大模型無回應 · 待補全"
           }
         }
       }
@@ -21316,6 +21526,41 @@
         }
       }
     },
+    "extract.diag.stuck": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unbeantwortete Teile stoppten bei"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unanswered parts stopped at"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未回答のブロックの停止位置"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未答的块停在"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未答的塊停在"
+          }
+        }
+      }
+    },
     "extract.diag.timeouts": {
       "extractionState": "manual",
       "localizations": {
@@ -21771,6 +22016,41 @@
         }
       }
     },
+    "extract.forceSkip": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modell reagiert nicht · Überspringen erzwingen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model not responding · force skip"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデル応答なし · 強制スキップ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大模型无响应 · 强制跳过"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大模型無回應 · 強制跳過"
+          }
+        }
+      }
+    },
     "extract.mode.full": {
       "extractionState": "manual",
       "localizations": {
@@ -22222,6 +22502,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "跳過後立即結束大模型步驟，保留規則讀到的快速結果，待核對。以後可以對這份病歷重新抽取。"
+          }
+        }
+      }
+    },
+    "extract.step.doneDeferred": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schnellergebnis behalten · Modellschritt ausstehend"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quick result kept · model step pending"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速報結果を保持 · モデル処理は未完了"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保留快速结果 · 待补全大模型"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保留快速結果 · 待補全大模型"
           }
         }
       }
@@ -22856,6 +23171,41 @@
         }
       }
     },
+    "extract.toast.unresponsive": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modell reagiert nicht: Schnellergebnisse behalten (Modellschritt ausstehend)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model not responding: quick results kept (model step pending)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデル応答なし：速報結果を保持（モデル処理は未完了）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大模型无响应，已保留快速结果（待补全）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大模型無回應，已保留快速結果（待補全）"
+          }
+        }
+      }
+    },
     "extract.trace.call": {
       "extractionState": "manual",
       "localizations": {
@@ -23136,6 +23486,41 @@
         }
       }
     },
+    "extract.trace.modelThread": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modell-Thread"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "model thread"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルスレッド"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型线程"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型執行緒"
+          }
+        }
+      }
+    },
     "extract.trace.outcome.busy": {
       "extractionState": "manual",
       "localizations": {
@@ -23311,6 +23696,41 @@
         }
       }
     },
+    "extract.trace.reaper": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warten auf Freigabe der alten Engine %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "old engine released after %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "旧エンジン解放待ち %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等旧引擎释放 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等舊引擎釋放 %@"
+          }
+        }
+      }
+    },
     "extract.trace.resends": {
       "extractionState": "manual",
       "localizations": {
@@ -23447,6 +23867,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "取消後 %@ 停止"
+          }
+        }
+      }
+    },
+    "extract.unresponsive.banner": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Modell reagiert nicht; die Schnellergebnisse bleiben erhalten. App beenden und neu öffnen, dann den Modellschritt mit einem Tipp nachholen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model is not responding; quick results are kept. Swipe the app away and open it again to re-run the model in one tap"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルが応答しません。速報結果は保持されています。アプリを終了して開き直すと、ワンタップでモデル処理をやり直せます"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大模型无响应，已保留快速结果。从后台划掉后重新打开 App，可一键补跑大模型"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大模型無回應，已保留快速結果。從背景滑掉後重新開啟 App，可一鍵補跑大模型"
           }
         }
       }

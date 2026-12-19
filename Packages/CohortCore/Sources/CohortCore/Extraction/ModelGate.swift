@@ -46,6 +46,10 @@ public struct ModelCallTrace: Codable, Sendable, Hashable {
     public var designerBusy = false
     /// ok · cancelled · error · busy (gave up waiting behind a stuck call).
     public var outcome: String = "ok"
+    /// b22: the native part ran on the model threads (ModelThreadExecutor), not on the Swift cooperative pool.
+    public var onModelThread: Bool?
+    /// b22: seconds waited for the old engine's release before loading a new one.
+    public var reaperSeconds: Double?
 
     public init(kind: ModelCallKind) { self.kind = kind }
 }
@@ -95,9 +99,16 @@ public final class ModelCallTicket: @unchecked Sendable {
         return true
     }
 
-    /// The native call is back: no more cancels for it.
+    /// The native call is back: no more cancels for it. b22 (P3): the cancel closure holds the last reference to the
+    /// conversation, so it is taken out under the lock and released on the reaper queue — the conversation's native
+    /// teardown (which may wait for the GPU) never runs under this lock, on an actor or on the main thread.
     public func finish() {
-        lock.lock(); finished = true; nativeCancel = nil; lock.unlock()
+        lock.lock()
+        finished = true
+        var c = nativeCancel
+        nativeCancel = nil
+        lock.unlock()
+        ModelReaper.shared.release(&c)
     }
 
     /// While the native call runs: re-send a pending cancel every `interval` seconds until `finish()`.

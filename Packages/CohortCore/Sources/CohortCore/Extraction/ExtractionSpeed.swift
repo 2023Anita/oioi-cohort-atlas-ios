@@ -634,6 +634,10 @@ public struct ExtractionStages: Codable, Sendable, Hashable {
     /// b20: what each native model call of this record did (queue wait, conversation creation, cancel → stop, reset,
     /// designer running), in the order the engine ran them.
     public var modelTraces: [ModelCallTrace]?
+    /// b22: where each part that ended without an answer stood (ModelStep + seconds, e.g. "create 31 s").
+    public var modelStuckAt: [String]?
+    /// b22: the model was off (engine unresponsive) — quick result kept, model step to be re-run (待补全).
+    public var modelDeferred: Bool?
     public init() {}
 
     public var secondsPerPageRead: Double? { pages > 0 && readSeconds > 0 ? readSeconds / Double(pages) : nil }
@@ -671,6 +675,14 @@ public struct ExtractionJobProgress: Sendable, Hashable, Identifiable {
     public var retries = 0
     /// The person tapped 跳过大模型 (this record or all).
     public var modelSkippedByUser = false
+    /// b22 (P5): when the running part started and its phase began (the row counts from these, so the seconds keep
+    /// moving even when nothing ticks), and the watchdog's last tick (heartbeat).
+    public var callStartedAt: Date?
+    public var phaseSince: Date?
+    public var lastHeartbeat: Date?
+    /// b22 (P4/P6): quick result kept, the model step still to be done (待补全): engine unresponsive, or the app was
+    /// closed before it ran.
+    public var modelDeferred = false
 
     public init(id: String, title: String, pageCount: Int, usesModel: Bool) {
         self.id = id; self.title = title; self.pageCount = max(1, pageCount); self.usesModel = usesModel

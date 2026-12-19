@@ -53,7 +53,7 @@ final class B18HostedTests: XCTestCase {
             XCTAssertEqual(j.timeouts, 0, j.title)
             XCTAssertEqual(j.stages.modelCallEnds?.allSatisfy { $0 == .ok }, true, "later records answered: \(j.title)")
         }
-        let cancels = await sim.cancels
+        let cancels = sim.cancels
         XCTAssertEqual(cancels, 1, "the stuck conversation was cancelled once")
         let calls = await sim.calls
         XCTAssertGreaterThanOrEqual(calls, 5, "every record's model step ran")
@@ -119,7 +119,7 @@ final class B18HostedTests: XCTestCase {
         XCTAssertEqual(first.stages.modelCallEnds?.prefix(2).map { $0 }, [.suspended, .ok])
         XCTAssertEqual(first.stages.modelAttemptParts?.prefix(2).map { $0 }, [0, 0], "the same part, once more")
         XCTAssertEqual(first.stages.modelRetries, 1)
-        let cancels = await sim.cancels
+        let cancels = sim.cancels
         XCTAssertEqual(cancels, 1)
     }
 

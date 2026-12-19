@@ -100,7 +100,7 @@ final class DesignCall {
         if case .failure = r {
             // The native call stops too (decode stops within ~0.1 s; a prefill runs to its end).
             ticket.cancel()
-            if let e = ModelManager.shared.loadableEngine(), !AppModel.isUITest { Task { await e.cancel(ticket) } }
+            if let e = ModelManager.shared.loadableEngine(), !AppModel.isUITest { e.cancelCall(ticket) }   // b22: never waits for the engine
         }
         c.resume(with: r)
     }

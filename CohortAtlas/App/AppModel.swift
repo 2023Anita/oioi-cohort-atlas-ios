@@ -169,7 +169,8 @@ final class AppModel {
         // b16: an import that was interrupted (app killed while unpacking) leaves no unpacked records behind.
         ArchiveExpander.sweep()
         if Self.isUITest {
-            repository = try? CohortRepository(AppDatabase.inMemory())
+            // b22 relaunch test (-CA_B22_DISKDB): a database on disk that outlives the process.
+            repository = try? CohortRepository(B22Fixture.keepsJournal ? B22Fixture.diskDatabase() : AppDatabase.inMemory())
             startupError = nil
             UserDefaults.standard.set(false, forKey: "ca.introSeen")
             reloadProjects()
@@ -320,6 +321,7 @@ final class AppModel {
         selectedProjectId = projectId
         reload()
         autoEnableIdentityIfOwner()   // b19 (proposal C)
+        if projectId != nil { extraction.recover(model: self) }   // b22 (P6): the queue after a force quit
     }
 
     func reload() {

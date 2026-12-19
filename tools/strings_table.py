@@ -1810,3 +1810,9 @@ from strings_b21 import B21 as _B21
 for _k, _v in _B21.items():
     T[_k] = tuple(_v[:4])
     B16_HANT[_k] = _v[4]
+
+# b22 (多份上传卡住：待补全 / 补跑大模型 / 强制跳过 / 大模型无响应): five-language rows, zh-Hant via the same table.
+from strings_b22 import B22 as _B22
+for _k, _v in _B22.items():
+    T[_k] = tuple(_v[:4])
+    B16_HANT[_k] = _v[4]
