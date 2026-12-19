@@ -761,7 +761,9 @@ actor SimulatedExtractionModel: OnDeviceModel {
             monitor.set(.preparing)
             Self.blockThread(hangPrepareSeconds)
             monitor.crumb.set(nil)
-            throw CancellationError()
+            // A native prepare that finally returns goes on with the call, unless it was skipped meanwhile
+            // (build 18 demo-video: throwing here showed the stand-in's own CancellationError as 大模型出错).
+            if ticket.isCancelled { throw CancellationError() }
         }
         monitor.set(.prefill, promptCharacters: call.system.count + call.user.count, prefillTokensPerSecond: 4_000)
         monitor.crumb.set(.send)

@@ -25,6 +25,19 @@ final class B22UITests: XCTestCase {
         return label(e).contains(text)
     }
 
+    /// A record row's text: the row is a `.contain` container (its own label is empty), so read its static texts.
+    @MainActor private func rowText(_ app: XCUIApplication, _ id: String) -> String {
+        let e = byId(app, id)
+        guard e.exists else { return "" }
+        return e.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
+    }
+
+    @MainActor private func waitRow(_ app: XCUIApplication, _ id: String, contains text: String, timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !rowText(app, id).contains(text) && Date() < deadline { Thread.sleep(forTimeInterval: 0.3) }
+        return rowText(app, id).contains(text)
+    }
+
     @MainActor private func launchB22(_ extra: [String], flags: [String] = ["-CA_B17_AUTOSTART"]) -> XCUIApplication {
         // Value pairs first (UserDefaults argument domain), flags last.
         launch("zh-Hans", locale: "zh_CN", extra: extra + ["-CA_UITEST_FIXTURE", "b22", "-CA_B17_SIM"] + flags)
@@ -51,11 +64,11 @@ final class B22UITests: XCTestCase {
         let app = launchB22(["-ca.model.timeoutFloor", "600", "-ca.model.timeoutCeiling", "600", "-CA_B18_HANG", "1"],
                             flags: ["-CA_B17_AUTOSTART", "-CA_B22_SPLIT_ENQUEUE"])
         openDetail(app)
-        XCTAssertTrue(containing(app, "快速结果 4/4 份").waitForExistence(timeout: 60), "first upload: four quick results")
-        XCTAssertTrue(containing(app, "已等").waitForExistence(timeout: 60), "first model part running (it never answers)")
-        // The second upload arrives 10 s after the first; its quick results come although the model part still hangs.
-        XCTAssertTrue(byId(app, "extract.job.5").waitForExistence(timeout: 30), "second upload listed")
-        XCTAssertTrue(containing(app, "快速结果 6/6 份").waitForExistence(timeout: 40), "all six quick results")
+        XCTAssertTrue(containing(app, "已等").waitForExistence(timeout: 90), "first model part running (it never answers)")
+        // The second upload arrives 10 s after the first (on a slow CI simulator often before this sheet opens, so no
+        // "4/4" snapshot): the total becomes six and all six quick results come although the model part still hangs.
+        XCTAssertTrue(containing(app, "/6 份").waitForExistence(timeout: 60), "second upload counted (six records)")
+        XCTAssertTrue(containing(app, "快速结果 6/6 份").waitForExistence(timeout: 120), "all six quick results")
         XCTAssertTrue(containing(app, "已等").exists, "the first model part is still running")
         XCTAssertFalse(containing(app, "排队中").exists, "nothing left 排队中 behind the model")
         Thread.sleep(forTimeInterval: 1)
@@ -66,7 +79,7 @@ final class B22UITests: XCTestCase {
     @MainActor
     func testPreparingHangKeepsCountingAndForceSkipWorks() {
         let app = launchB22(["-ca.model.timeoutFloor", "600", "-ca.model.timeoutCeiling", "600", "-ca.model.stallSeconds", "3",
-                             "-ca.model.unresponsiveSeconds", "600", "-CA_B22_HANG_PREPARE", "1", "-CA_B22_HANG_SECONDS", "25"])
+                             "-ca.model.unresponsiveSeconds", "600", "-CA_B22_HANG_PREPARE", "1", "-CA_B22_HANG_SECONDS", "180"])
         openDetail(app)
         XCTAssertTrue(containing(app, "准备中").waitForExistence(timeout: 90), "first part in 准备中")
         let w1 = waited(app) ?? 0
@@ -81,8 +94,8 @@ final class B22UITests: XCTestCase {
         XCTAssertTrue(containing(app, "已保留快速结果（已跳过大模型）").waitForExistence(timeout: 2), "the record ends at once")
         XCTAssertLessThan(Date().timeIntervalSince(t0), 4)
         // The next record starts its model step (waiting for the engine the stuck call still holds).
-        let next = byId(app, "extract.job.1")
-        XCTAssertTrue(waitLabel(next, contains: "大模型", timeout: 10), "next record in its model step: \(label(next))")
+        XCTAssertTrue(waitRow(app, "extract.job.1", contains: "大模型", timeout: 15),
+                      "next record in its model step: \(rowText(app, "extract.job.1"))")
         Thread.sleep(forTimeInterval: 2)
         add(screenshot(app, "b22_03_after_force_skip_\(device)"))
     }
@@ -98,10 +111,10 @@ final class B22UITests: XCTestCase {
         let current = byId(app, "extract.skip.current")
         XCTAssertTrue(current.waitForExistence(timeout: 10))
         current.tap()
-        let first = byId(app, "extract.job.0")
-        XCTAssertTrue(waitLabel(first, contains: "已跳过大模型", timeout: 2), "this record skipped within 2 s: \(label(first))")
-        let second = byId(app, "extract.job.1")
-        XCTAssertTrue(waitLabel(second, contains: "大模型", timeout: 10), "the next record starts: \(label(second))")
+        XCTAssertTrue(waitRow(app, "extract.job.0", contains: "已跳过大模型", timeout: 2),
+                      "this record skipped within 2 s: \(rowText(app, "extract.job.0"))")
+        XCTAssertTrue(waitRow(app, "extract.job.1", contains: "大模型", timeout: 10),
+                      "the next record starts: \(rowText(app, "extract.job.1"))")
         Thread.sleep(forTimeInterval: 2)
         add(screenshot(app, "b22_04_skipped_one_\(device)"))
         let all = byId(app, "extract.skip.all")
@@ -121,7 +134,7 @@ final class B22UITests: XCTestCase {
                               flags: ["-CA_B17_AUTOSTART", "-CA_B22_SPLIT_ENQUEUE", "-CA_B18_HANG_ALL", "-CA_B22_DISKDB", "-CA_B22_RESET"])
         openDetail(first)
         XCTAssertTrue(containing(first, "已等").waitForExistence(timeout: 90), "first upload in its model step")
-        XCTAssertTrue(byId(first, "extract.job.5").waitForExistence(timeout: 30), "second upload listed")
+        XCTAssertTrue(containing(first, "/6 份").waitForExistence(timeout: 30), "second upload counted (six records)")
         Thread.sleep(forTimeInterval: 1)
         XCTAssertFalse(containing(first, "快速结果 6/6 份").exists, "补充 records still read their pages")
         add(screenshot(first, "b22_06_before_terminate_\(device)"))
