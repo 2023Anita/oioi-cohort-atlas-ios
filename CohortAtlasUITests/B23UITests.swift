@@ -51,7 +51,9 @@ final class B23UITests: XCTestCase {
         pick(app, "redcap-data-dictionary_pleural-test-44.csv")
         XCTAssertTrue(byId(app, "templateImport.fieldCount").label.contains("44"), "REDCap: 44 fields")
         XCTAssertTrue(containing(app, "REDCap").exists, "REDCap recognised")
-        XCTAssertTrue(byId(app, "templateImport.plan.add").label.contains("42"), "42 to add")
+        // The 将追加 row is a Label: its identifier also lands on the icon and the text, so take the first match.
+        let planAdd = byId(app, "templateImport.plan.add").firstMatch
+        XCTAssertTrue(planAdd.label.contains("42") || containing(app, "将追加 42").exists, "42 to add: \(planAdd.label)")
         XCTAssertTrue(containing(app, "2 个已存在").exists, "2 already present")
         add(screenshot(app, "b23_4_preview_redcap"))
         for _ in 0..<3 { app.swipeUp(velocity: .slow) }
