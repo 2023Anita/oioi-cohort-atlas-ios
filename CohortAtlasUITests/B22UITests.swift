@@ -154,10 +154,13 @@ final class B22UITests: XCTestCase {
         add(screenshot(app, "b22_04_skipped_one_\(device)"))
         let all = byId(app, "extract.skip.all")
         XCTAssertTrue(all.waitForExistence(timeout: 5))
-        let t0 = Date()
+        // Time from the delivered tap: the tap's own find / interrupting-element / idle checks took ~8.5 s on the CI iPhone
+        // (demo-video 50479979608: 9.75 s in all, 抽取完成 there at the first check). The engine actor is held 20 s
+        // (-CA_B22_BLOCK_ACTOR 20), so anything under that proves 全部跳过 does not wait for it.
         all.tap()
+        let t0 = Date()
         XCTAssertTrue(containing(app, "抽取完成").waitForExistence(timeout: 5), "everything finished within 5 s although the engine actor is held")
-        XCTAssertLessThan(Date().timeIntervalSince(t0), 7)
+        XCTAssertLessThan(Date().timeIntervalSince(t0), 15, "well before the held actor (20 s) is released")
         XCTAssertTrue(containing(app, "快速结果 6/6 份").exists, "quick results kept")
         add(screenshot(app, "b22_05_skipped_all_\(device)"))
     }
