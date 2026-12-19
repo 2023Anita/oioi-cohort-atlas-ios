@@ -27,9 +27,14 @@ final class B22UITests: XCTestCase {
 
     /// A record row's text: the row is a `.contain` container (its own label is empty), so read its static texts.
     @MainActor private func rowText(_ app: XCUIApplication, _ id: String) -> String {
+        // One snapshot of the row (enumerating staticTexts element by element failed when the row changed in between:
+        // demo-video 50476930450 iPad "No matches found for Element at index 4").
         let e = byId(app, id)
-        guard e.exists else { return "" }
-        return e.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
+        guard e.exists, let snap = try? e.snapshot() else { return "" }
+        func texts(_ s: XCUIElementSnapshot) -> [String] {
+            (s.elementType == .staticText ? [s.label] : []) + s.children.flatMap { texts($0) }
+        }
+        return texts(snap).joined(separator: " ")
     }
 
     @MainActor private func waitRow(_ app: XCUIApplication, _ id: String, contains text: String, timeout: TimeInterval) -> Bool {
@@ -115,12 +120,14 @@ final class B22UITests: XCTestCase {
         let force = byId(app, "extract.forceSkip")
         XCTAssertTrue(force.waitForExistence(timeout: 10), "大模型无响应 · 强制跳过 after 3 s in 准备中")
         add(screenshot(app, "b22_02_force_skip_\(device)"))
-        // Time from the moment the tap has been delivered: XCUITest's own find / interrupting-element check before the
-        // synthesized touch took ~2 s on the CI simulator (demo-video 50473568396: 5.15 s in all, the text came ≤2 s after).
+        // "At once" = the text is there by the first check (wait ≤ 2 s) after the tap is delivered. The wall clock around
+        // it measures XCUITest itself on a slow CI simulator (one tree snapshot of this sheet took ~6 s on the iPad,
+        // demo-video 50476930450; the tap's own find/idle checks ~6 s before that), so it only has to stay far below the
+        // stand-in's 180 s hang in 准备中.
         force.tap()
         let t0 = Date()
         XCTAssertTrue(containing(app, "已保留快速结果（已跳过大模型）").waitForExistence(timeout: 2), "the record ends at once")
-        XCTAssertLessThan(Date().timeIntervalSince(t0), 4)
+        XCTAssertLessThan(Date().timeIntervalSince(t0), 30, "ended long before the 180 s hang would have")
         // The next record starts its model step (waiting for the engine the stuck call still holds).
         XCTAssertTrue(waitRow(app, "extract.job.1", contains: "大模型", timeout: 15),
                       "next record in its model step: \(rowText(app, "extract.job.1"))")
