@@ -253,8 +253,10 @@ public final class ModelThreadExecutor: TaskExecutor, @unchecked Sendable {
 // MARK: - P4 engine health
 
 public enum EngineHealth {
-    /// A cancelled native call not back after this long while the next part cannot start → unresponsive.
-    public static let unresponsiveAfter: Double = 30
+    /// A cancelled native call not back after this long while the next part cannot start → unresponsive. 90 s, not
+    /// the 30 s of ModelCallGate.stuckAfterCancel: a cancelled prefill runs to its end (b20 measurements), and the next
+    /// part offers 强制跳过 long before this (ModelStall); same bound as the gate's own maxQueueWait.
+    public static let unresponsiveAfter: Double = 90
     /// Releasing the old engine took longer than this → no new engine in this process.
     public static let reaperLimit: Double = 30
     public static let unresponsiveKey = "ca.model.unresponsiveSeconds"
@@ -268,7 +270,7 @@ public enum EngineHealth {
     /// `threshold` seconds, or the old engine's release has taken that long.
     public static func isUnresponsive(phase: ModelCallPhase?, oldestCancelledSeconds: Double?, reaperBusySeconds: Double?,
                                       threshold: Double = unresponsiveAfter) -> Bool {
-        if let r = reaperBusySeconds, r >= threshold { return true }
+        if let r = reaperBusySeconds, r >= min(threshold, reaperLimit) { return true }
         guard let c = oldestCancelledSeconds, c >= threshold else { return false }
         switch phase {
         case .waitingForEngine?, .loading?, .preparing?: return true

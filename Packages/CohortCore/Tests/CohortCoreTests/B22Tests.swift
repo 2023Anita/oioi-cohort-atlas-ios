@@ -201,16 +201,17 @@ final class B22Tests: XCTestCase {
     // MARK: P4
 
     func testEngineUnresponsiveRule() {
-        XCTAssertFalse(EngineHealth.isUnresponsive(phase: .waitingForEngine, oldestCancelledSeconds: 10, reaperBusySeconds: nil))
-        XCTAssertTrue(EngineHealth.isUnresponsive(phase: .waitingForEngine, oldestCancelledSeconds: 31, reaperBusySeconds: nil))
-        XCTAssertTrue(EngineHealth.isUnresponsive(phase: .preparing, oldestCancelledSeconds: 31, reaperBusySeconds: nil))
+        XCTAssertFalse(EngineHealth.isUnresponsive(phase: .waitingForEngine, oldestCancelledSeconds: 31, reaperBusySeconds: nil),
+                       "a cancelled prefill may run to its end: wait longer than 30 s")
+        XCTAssertTrue(EngineHealth.isUnresponsive(phase: .waitingForEngine, oldestCancelledSeconds: 91, reaperBusySeconds: nil))
+        XCTAssertTrue(EngineHealth.isUnresponsive(phase: .preparing, oldestCancelledSeconds: 31, reaperBusySeconds: nil, threshold: 30))
         XCTAssertFalse(EngineHealth.isUnresponsive(phase: .generating, oldestCancelledSeconds: 120, reaperBusySeconds: nil),
                        "the next part runs normally beside the old stuck call: not unresponsive")
         XCTAssertTrue(EngineHealth.isUnresponsive(phase: nil, oldestCancelledSeconds: nil, reaperBusySeconds: 30))
         XCTAssertTrue(EngineHealth.isUnresponsive(phase: .loading, oldestCancelledSeconds: 9, reaperBusySeconds: nil, threshold: 8))
         let d = UserDefaults(suiteName: "b22.health")!
         d.removeObject(forKey: EngineHealth.unresponsiveKey)
-        XCTAssertEqual(EngineHealth.threshold(d), 30)
+        XCTAssertEqual(EngineHealth.threshold(d), 90)
         d.set(8.0, forKey: EngineHealth.unresponsiveKey)
         XCTAssertEqual(EngineHealth.threshold(d), 8)
     }
