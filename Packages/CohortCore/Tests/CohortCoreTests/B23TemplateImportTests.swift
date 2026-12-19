@@ -51,7 +51,7 @@ final class B23TemplateImportTests: XCTestCase {
         XCTAssertEqual(f["sex"]?.type, .categorical)
         XCTAssertEqual(f["sex"]?.codingTable?.codes.map(\.code), ["male", "female"])
         XCTAssertEqual(f["sex"]?.codingTable?.codes.map(\.label), ["男", "女"])
-        XCTAssertEqual(f["ana_titer"]?.codingTable?.codes.map(\.code), ["neg", "1:80", "1:160", "1:320"])
+        XCTAssertEqual(f["ana_titer"]?.codingTable?.codes.map(\.code), ["neg", "1:80", "1:160", "1:320", "1:640"])
         XCTAssertEqual(f["admit_date"]?.type, .date)
         XCTAssertEqual(f["age_years"]?.type, .integer)
         XCTAssertEqual(f["wbc"]?.type, .number)

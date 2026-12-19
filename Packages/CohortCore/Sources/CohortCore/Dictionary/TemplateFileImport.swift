@@ -285,7 +285,7 @@ public enum TemplateFileImport {
             if rType == "truefalse" { codes = [Code(code: "1", label: "正确", labelEn: "True"), Code(code: "0", label: "错误", labelEn: "False")] }
             let note = stripHTML(v(cNote))
             var (label, unit) = splitUnit(label: rawLabel)
-            let noteUnit = unit(inNote: note)
+            let noteUnit = Self.unit(inNote: note)
             if !noteUnit.isEmpty { unit = noteUnit }
             if label.isEmpty { label = rawName }
             // Definition: the Field Note, unless it only carried the unit.

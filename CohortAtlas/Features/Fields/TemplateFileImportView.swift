@@ -123,6 +123,7 @@ struct TemplateFileImportSheet: View {
                 }
             }
             Button(L("templateImport.chooseOther")) { picking = true }.font(Theme.caption)
+                .accessibilityIdentifier("templateImport.chooseOther")
         }
 
         Section(L("templateImport.groups.header")) {
