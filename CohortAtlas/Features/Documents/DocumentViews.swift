@@ -27,6 +27,7 @@ struct DocumentListView: View {
     enum PendingAction { case files, scan }
 
     var body: some View {
+        let _ = B22MainProbe.shared.count("docList")
         let docs = (model.snapshot?.documents ?? []).filter { !model.isPendingDelete($0.id) }
         List(selection: Binding<String?>(get: { if case .document(let id) = detail { id } else { nil } }, set: { detail = $0.map(DetailSelection.document) })) {
             if model.readOnly { ReadOnlyBanner() }

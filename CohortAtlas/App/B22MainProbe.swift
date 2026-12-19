@@ -35,14 +35,26 @@ final class B22MainProbe: @unchecked Sendable {
     private func loop() {
         while true {
             DispatchQueue.main.async { [weak self] in self?.pong() }
+            let t0 = Date()
             Thread.sleep(forTimeInterval: 0.25)
+            let late = Date().timeIntervalSince(t0) - 0.25
             lock.lock()
+            // The probe's own thread woke late: the whole process (or the simulator) was not running — not main's doing.
+            if late > maxLate { maxLate = late }
+            if late > 1 { processStalls += 1 }
             let gap = Date().timeIntervalSince(lastPong)
             if gap > maxGap { maxGap = gap; maxGapCrumb = crumb }
+            if late < 0.5 && gap > mainOnlyMax { mainOnlyMax = gap; mainOnlyCrumb = crumb }
             if gap > 2 && !inGap { inGap = true; gapsOver2 += 1 }
             lock.unlock()
         }
     }
+    private var maxLate = 0.0
+    private var processStalls = 0
+    /// Longest main gap seen while the probe's thread itself ran on time (main busy while the process was running).
+    private var mainOnlyMax = 0.0
+    private var mainOnlyCrumb = ""
+
 
     private func pong() { lock.lock(); lastPong = Date(); inGap = false; lock.unlock() }
 
@@ -66,11 +78,20 @@ final class B22MainProbe: @unchecked Sendable {
         return try body()
     }
 
+    /// How often a view's body ran (re-render storms show up here).
+    private var counts: [String: Int] = [:]
+    func count(_ what: String) {
+        guard Self.enabled else { return }
+        lock.lock(); counts[what, default: 0] += 1; lock.unlock()
+    }
+
     var summary: String {
         lock.lock(); defer { lock.unlock() }
         let s = steps.sorted { $0.value.1 > $1.value.1 }.prefix(8).map {
             "\($0.key) n\($0.value.0) Σ\(String(format: "%.1f", $0.value.1))s max\(String(format: "%.1f", $0.value.2))s"
         }.joined(separator: "; ")
-        return "mainGapMax \(String(format: "%.1f", maxGap))s@\(maxGapCrumb) gaps>2s \(gapsOver2) | \(s)"
+        return "mainGapMax \(String(format: "%.1f", maxGap))s@\(maxGapCrumb) gaps>2s \(gapsOver2) "
+            + "mainOnlyMax \(String(format: "%.1f", mainOnlyMax))s@\(mainOnlyCrumb) probeLateMax \(String(format: "%.1f", maxLate))s "
+            + "procStalls>1s \(processStalls) | \(s) | bodies " + counts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " ")
     }
 }

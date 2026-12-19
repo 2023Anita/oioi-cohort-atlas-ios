@@ -114,6 +114,7 @@ struct ExtractionStatusBar: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        let _ = B22MainProbe.shared.count("bar")
         let q = model.extraction
         if !q.jobs.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
@@ -196,6 +197,7 @@ struct ExtractionProgressView: View {
     @State private var diagOpen = false
 
     var body: some View {
+        let _ = B22MainProbe.shared.count("sheet")
         let q = model.extraction
         NavigationStack {
             List {
