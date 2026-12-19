@@ -94,6 +94,7 @@ final class B22UITests: XCTestCase {
                              "-CA_B22_BLOCK_ACTOR", "20"], flags: ["-CA_B17_AUTOSTART", "-CA_B18_HANG_ALL"])
         openDetail(app)
         XCTAssertTrue(containing(app, "已等").waitForExistence(timeout: 90), "model step running")
+        XCTAssertTrue(containing(app, "快速结果 6/6 份").waitForExistence(timeout: 60), "quick results of all six (the quick line never waits)")
         let current = byId(app, "extract.skip.current")
         XCTAssertTrue(current.waitForExistence(timeout: 10))
         current.tap()
