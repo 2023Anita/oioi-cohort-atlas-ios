@@ -1,0 +1,442 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic test template (OiOi Cohort Atlas test pack 2026-12-19). Same 44 fields as redcap-data-dictionary_pleural-test-44.csv. -->
+<ODM xmlns="http://www.cdisc.org/ns/odm/v1.3" xmlns:xml="http://www.w3.org/XML/1998/namespace" ODMVersion="1.3.2" FileType="Snapshot" FileOID="OIOI.TP44.ODM" CreationDateTime="2026-12-19T14:00:00+08:00">
+ <Study OID="ST.PLEURAL.TP44">
+  <GlobalVariables>
+   <StudyName>胸腔积液真机测试 · 44 字段（合成，ODM）</StudyName>
+   <StudyDescription>与 TP01–TP06 六份合成病历对应的测试模板（CDISC ODM 1.3 版）。仅合成数据。</StudyDescription>
+   <ProtocolName>OIOI-TP44</ProtocolName>
+  </GlobalVariables>
+  <BasicDefinitions>
+   <MeasurementUnit OID="MU.1" Name="岁"><Symbol><TranslatedText xml:lang="en">岁</TranslatedText></Symbol></MeasurementUnit>
+   <MeasurementUnit OID="MU.2" Name="°C"><Symbol><TranslatedText xml:lang="en">°C</TranslatedText></Symbol></MeasurementUnit>
+   <MeasurementUnit OID="MU.3" Name="次/分"><Symbol><TranslatedText xml:lang="en">次/分</TranslatedText></Symbol></MeasurementUnit>
+   <MeasurementUnit OID="MU.4" Name="mmHg"><Symbol><TranslatedText xml:lang="en">mmHg</TranslatedText></Symbol></MeasurementUnit>
+   <MeasurementUnit OID="MU.5" Name="%"><Symbol><TranslatedText xml:lang="en">%</TranslatedText></Symbol></MeasurementUnit>
+   <MeasurementUnit OID="MU.6" Name="10^9/L"><Symbol><TranslatedText xml:lang="en">10^9/L</TranslatedText></Symbol></MeasurementUnit>
+   <MeasurementUnit OID="MU.7" Name="g/L"><Symbol><TranslatedText xml:lang="en">g/L</TranslatedText></Symbol></MeasurementUnit>
+   <MeasurementUnit OID="MU.8" Name="mg/L"><Symbol><TranslatedText xml:lang="en">mg/L</TranslatedText></Symbol></MeasurementUnit>
+   <MeasurementUnit OID="MU.9" Name="ng/mL"><Symbol><TranslatedText xml:lang="en">ng/mL</TranslatedText></Symbol></MeasurementUnit>
+   <MeasurementUnit OID="MU.10" Name="mm/h"><Symbol><TranslatedText xml:lang="en">mm/h</TranslatedText></Symbol></MeasurementUnit>
+   <MeasurementUnit OID="MU.11" Name="U/L"><Symbol><TranslatedText xml:lang="en">U/L</TranslatedText></Symbol></MeasurementUnit>
+   <MeasurementUnit OID="MU.12" Name="mmol/L"><Symbol><TranslatedText xml:lang="en">mmol/L</TranslatedText></Symbol></MeasurementUnit>
+   <MeasurementUnit OID="MU.13" Name="pg/mL"><Symbol><TranslatedText xml:lang="en">pg/mL</TranslatedText></Symbol></MeasurementUnit>
+   <MeasurementUnit OID="MU.14" Name="10^6/L"><Symbol><TranslatedText xml:lang="en">10^6/L</TranslatedText></Symbol></MeasurementUnit>
+  </BasicDefinitions>
+  <MetaDataVersion OID="MDV.1" Name="v1">
+   <Protocol><StudyEventRef StudyEventOID="SE.ADMISSION" OrderNumber="1" Mandatory="Yes"/></Protocol>
+   <StudyEventDef OID="SE.ADMISSION" Name="本次住院" Repeating="No" Type="Unscheduled"><FormRef FormOID="F.PLEURAL" Mandatory="Yes"/></StudyEventDef>
+   <FormDef OID="F.PLEURAL" Name="pleural_test" Repeating="No">
+    <ItemGroupRef ItemGroupOID="IG.BASE" Mandatory="No"/>
+    <ItemGroupRef ItemGroupOID="IG.EXAM" Mandatory="No"/>
+    <ItemGroupRef ItemGroupOID="IG.BLOOD" Mandatory="No"/>
+    <ItemGroupRef ItemGroupOID="IG.PF" Mandatory="No"/>
+    <ItemGroupRef ItemGroupOID="IG.DX" Mandatory="No"/>
+   </FormDef>
+   <ItemGroupDef OID="IG.BASE" Name="基线与病史" Repeating="No">
+    <Description><TranslatedText xml:lang="zh">基线与病史</TranslatedText><TranslatedText xml:lang="en">Baseline and history</TranslatedText></Description>
+    <ItemRef ItemOID="IT.AGE_YEARS" Mandatory="Yes"/>
+    <ItemRef ItemOID="IT.SEX" Mandatory="Yes"/>
+    <ItemRef ItemOID="IT.ADMIT_DATE" Mandatory="Yes"/>
+    <ItemRef ItemOID="IT.DISCHARGE_DATE" Mandatory="Yes"/>
+    <ItemRef ItemOID="IT.SMOKING_STATUS" Mandatory="No"/>
+    <ItemRef ItemOID="IT.PRIOR_MALIGNANCY" Mandatory="No"/>
+    <ItemRef ItemOID="IT.TB_HISTORY" Mandatory="No"/>
+    <ItemRef ItemOID="IT.HF_HISTORY" Mandatory="No"/>
+    <ItemRef ItemOID="IT.DRUG_ALLERGY" Mandatory="No"/>
+   </ItemGroupDef>
+   <ItemGroupDef OID="IG.EXAM" Name="入院查体" Repeating="No">
+    <Description><TranslatedText xml:lang="zh">入院查体</TranslatedText><TranslatedText xml:lang="en">Admission examination</TranslatedText></Description>
+    <ItemRef ItemOID="IT.TEMP_ADMIT" Mandatory="Yes"/>
+    <ItemRef ItemOID="IT.HEART_RATE" Mandatory="No"/>
+    <ItemRef ItemOID="IT.SBP" Mandatory="No"/>
+    <ItemRef ItemOID="IT.SPO2" Mandatory="No"/>
+    <ItemRef ItemOID="IT.EFFUSION_SIDE" Mandatory="Yes"/>
+   </ItemGroupDef>
+   <ItemGroupDef OID="IG.BLOOD" Name="血液检验" Repeating="No">
+    <Description><TranslatedText xml:lang="zh">血液检验</TranslatedText><TranslatedText xml:lang="en">Blood tests</TranslatedText></Description>
+    <ItemRef ItemOID="IT.WBC" Mandatory="Yes"/>
+    <ItemRef ItemOID="IT.NEUT_PCT" Mandatory="No"/>
+    <ItemRef ItemOID="IT.HB" Mandatory="No"/>
+    <ItemRef ItemOID="IT.CRP" Mandatory="Yes"/>
+    <ItemRef ItemOID="IT.PCT" Mandatory="No"/>
+    <ItemRef ItemOID="IT.ESR" Mandatory="Yes"/>
+    <ItemRef ItemOID="IT.SERUM_TP" Mandatory="Yes"/>
+    <ItemRef ItemOID="IT.SERUM_ALB" Mandatory="No"/>
+    <ItemRef ItemOID="IT.SERUM_LDH" Mandatory="Yes"/>
+    <ItemRef ItemOID="IT.SERUM_GLU" Mandatory="No"/>
+    <ItemRef ItemOID="IT.NT_PROBNP" Mandatory="No"/>
+    <ItemRef ItemOID="IT.SERUM_CEA" Mandatory="Yes"/>
+    <ItemRef ItemOID="IT.ANA_TITER" Mandatory="No"/>
+    <ItemRef ItemOID="IT.TSPOT" Mandatory="No"/>
+   </ItemGroupDef>
+   <ItemGroupDef OID="IG.PF" Name="胸水检查" Repeating="No">
+    <Description><TranslatedText xml:lang="zh">胸水检查</TranslatedText><TranslatedText xml:lang="en">Pleural fluid</TranslatedText></Description>
+    <ItemRef ItemOID="IT.THORACENTESIS_DATE" Mandatory="Yes"/>
+    <ItemRef ItemOID="IT.PF_APPEARANCE" Mandatory="No"/>
+    <ItemRef ItemOID="IT.PF_RIVALTA" Mandatory="No"/>
+    <ItemRef ItemOID="IT.PF_WBC" Mandatory="Yes"/>
+    <ItemRef ItemOID="IT.PF_LYM_PCT" Mandatory="No"/>
+    <ItemRef ItemOID="IT.PF_TP" Mandatory="Yes"/>
+    <ItemRef ItemOID="IT.PF_LDH" Mandatory="Yes"/>
+    <ItemRef ItemOID="IT.PF_GLU" Mandatory="No"/>
+    <ItemRef ItemOID="IT.PF_ADA" Mandatory="Yes"/>
+    <ItemRef ItemOID="IT.PF_CEA" Mandatory="Yes"/>
+    <ItemRef ItemOID="IT.PF_PH" Mandatory="No"/>
+    <ItemRef ItemOID="IT.PF_CYTOLOGY" Mandatory="Yes"/>
+    <ItemRef ItemOID="IT.PF_CULTURE" Mandatory="No"/>
+   </ItemGroupDef>
+   <ItemGroupDef OID="IG.DX" Name="诊断与转归" Repeating="No">
+    <Description><TranslatedText xml:lang="zh">诊断与转归</TranslatedText><TranslatedText xml:lang="en">Diagnosis and outcome</TranslatedText></Description>
+    <ItemRef ItemOID="IT.ETIOLOGY" Mandatory="Yes"/>
+    <ItemRef ItemOID="IT.CHEST_DRAIN" Mandatory="No"/>
+    <ItemRef ItemOID="IT.DISCHARGE_STATUS" Mandatory="Yes"/>
+   </ItemGroupDef>
+   <ItemDef OID="IT.AGE_YEARS" Name="age_years" SASFieldName="AGE_YEAR" DataType="integer">
+    <Description><TranslatedText xml:lang="zh">入院记录记载的年龄（整岁）。 位置：入院记录首页表头“年龄：xx岁”。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">年龄</TranslatedText><TranslatedText xml:lang="en">Age</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.1"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>0</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>120</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.SEX" Name="sex" SASFieldName="SEX" DataType="text">
+    <Description><TranslatedText xml:lang="zh">病历记载的性别。 位置：入院记录表头“性别：男/女”。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">性别</TranslatedText><TranslatedText xml:lang="en">Sex</TranslatedText></Question>
+    <CodeListRef CodeListOID="CL.SEX"/>
+   </ItemDef>
+   <ItemDef OID="IT.ADMIT_DATE" Name="admit_date" SASFieldName="ADMIT_DA" DataType="date">
+    <Description><TranslatedText xml:lang="zh">本次住院入院日期。 位置：每页表头或入院记录“入院日期：”。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">入院日期</TranslatedText><TranslatedText xml:lang="en">Admission date</TranslatedText></Question>
+   </ItemDef>
+   <ItemDef OID="IT.DISCHARGE_DATE" Name="discharge_date" SASFieldName="DISCHARG" DataType="date">
+    <Description><TranslatedText xml:lang="zh">本次住院出院日期（含自动出院）。 位置：出院记录“出院日期：”。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">出院日期</TranslatedText><TranslatedText xml:lang="en">Discharge date</TranslatedText></Question>
+   </ItemDef>
+   <ItemDef OID="IT.SMOKING_STATUS" Name="smoking_status" SASFieldName="SMOKING_" DataType="text">
+    <Description><TranslatedText xml:lang="zh">个人史中的吸烟情况；“吸烟史不详”填缺失码 NR（未记录）。 位置：入院记录“个人史”。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">吸烟史</TranslatedText><TranslatedText xml:lang="en">Smoking status</TranslatedText></Question>
+    <CodeListRef CodeListOID="CL.SMOKING_STATUS"/>
+   </ItemDef>
+   <ItemDef OID="IT.PRIOR_MALIGNANCY" Name="prior_malignancy" SASFieldName="PRIOR_MA" DataType="text">
+    <Description><TranslatedText xml:lang="zh">本次入院前已确诊的恶性肿瘤。“否认肿瘤史”= 无。本次住院新确诊的不算。 位置：入院记录“既往史”。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">既往恶性肿瘤史</TranslatedText><TranslatedText xml:lang="en">Prior malignancy</TranslatedText></Question>
+    <CodeListRef CodeListOID="CL.PRIOR_MALIGNANCY"/>
+   </ItemDef>
+   <ItemDef OID="IT.TB_HISTORY" Name="tb_history" SASFieldName="TB_HISTO" DataType="text">
+    <Description><TranslatedText xml:lang="zh">既往结核病史（含接触史不算）。“否认结核病史”= 无。 位置：入院记录“既往史”。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">既往结核病史</TranslatedText><TranslatedText xml:lang="en">Prior tuberculosis</TranslatedText></Question>
+    <CodeListRef CodeListOID="CL.TB_HISTORY"/>
+   </ItemDef>
+   <ItemDef OID="IT.HF_HISTORY" Name="hf_history" SASFieldName="HF_HISTO" DataType="text">
+    <Description><TranslatedText xml:lang="zh">入院前已诊断的慢性心力衰竭 / 心脏病史。 位置：入院记录“既往史”。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">心力衰竭病史</TranslatedText><TranslatedText xml:lang="en">History of heart failure</TranslatedText></Question>
+    <CodeListRef CodeListOID="CL.HF_HISTORY"/>
+   </ItemDef>
+   <ItemDef OID="IT.DRUG_ALLERGY" Name="drug_allergy" SASFieldName="DRUG_ALL" DataType="text">
+    <Description><TranslatedText xml:lang="zh">有明确药物过敏 = 有；“否认药物过敏史”= 无。 位置：入院记录“过敏史”。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">药物过敏史</TranslatedText><TranslatedText xml:lang="en">Drug allergy</TranslatedText></Question>
+    <CodeListRef CodeListOID="CL.DRUG_ALLERGY"/>
+   </ItemDef>
+   <ItemDef OID="IT.TEMP_ADMIT" Name="temp_admit" SASFieldName="TEMP_ADM" DataType="float">
+    <Description><TranslatedText xml:lang="zh">入院体格检查的体温。 位置：入院记录“体格检查：T ...℃”。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">入院体温</TranslatedText><TranslatedText xml:lang="en">Temperature on admission</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.2"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>34</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>43</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.HEART_RATE" Name="heart_rate" SASFieldName="HEART_RA" DataType="integer">
+    <Description><TranslatedText xml:lang="zh">入院体格检查的脉搏 / 心率（P）。 位置：入院记录“体格检查：P ...次/分”。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">心率</TranslatedText><TranslatedText xml:lang="en">Heart rate</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.3"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>20</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>250</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.SBP" Name="sbp" SASFieldName="SBP" DataType="integer">
+    <Description><TranslatedText xml:lang="zh">入院体格检查血压的收缩压（BP 前一个数）。 位置：入院记录“BP 132/78mmHg”取 132。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">收缩压</TranslatedText><TranslatedText xml:lang="en">Systolic blood pressure</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.4"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>50</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>260</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.SPO2" Name="spo2" SASFieldName="SPO2" DataType="integer">
+    <Description><TranslatedText xml:lang="zh">入院时未吸氧状态下的指脉氧饱和度。 位置：入院记录“SpO2 ..%”。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">指脉氧饱和度</TranslatedText><TranslatedText xml:lang="en">SpO2</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.5"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>50</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>100</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.EFFUSION_SIDE" Name="effusion_side" SASFieldName="EFFUSION" DataType="text">
+    <Description><TranslatedText xml:lang="zh">影像所见胸腔积液的侧别；双侧积液填双侧（即使只穿刺一侧）。 位置：胸部 CT / 超声报告“印象”。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">胸腔积液侧别</TranslatedText><TranslatedText xml:lang="en">Effusion side</TranslatedText></Question>
+    <CodeListRef CodeListOID="CL.EFFUSION_SIDE"/>
+   </ItemDef>
+   <ItemDef OID="IT.WBC" Name="wbc" SASFieldName="WBC" DataType="float">
+    <Description><TranslatedText xml:lang="zh">入院后首次血常规的白细胞计数。复查值不取。 位置：血常规检验单 WBC。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">白细胞计数</TranslatedText><TranslatedText xml:lang="en">WBC</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.6"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>0</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>500</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.NEUT_PCT" Name="neut_pct" SASFieldName="NEUT_PCT" DataType="float">
+    <Description><TranslatedText xml:lang="zh">入院后首次血常规的中性粒细胞百分比（NEUT%）。 位置：血常规检验单 NEUT%。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">中性粒细胞百分比</TranslatedText><TranslatedText xml:lang="en">Neutrophil %</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.5"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>0</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>100</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.HB" Name="hb" SASFieldName="HB" DataType="integer">
+    <Description><TranslatedText xml:lang="zh">入院后首次血常规的血红蛋白。 位置：血常规检验单 HGB。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">血红蛋白</TranslatedText><TranslatedText xml:lang="en">Haemoglobin</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.7"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>20</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>250</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.CRP" Name="crp" SASFieldName="CRP" DataType="float">
+    <Description><TranslatedText xml:lang="zh">入院后首次 CRP。 位置：血常规/炎症指标检验单 CRP。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">C反应蛋白</TranslatedText><TranslatedText xml:lang="en">CRP</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.8"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>0</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>1000</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.PCT" Name="pct" SASFieldName="PCT" DataType="float">
+    <Description><TranslatedText xml:lang="zh">入院后首次 PCT；“&lt;0.05”按原样保留比较符。 位置：炎症指标检验单 PCT。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">降钙素原</TranslatedText><TranslatedText xml:lang="en">Procalcitonin</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.9"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>0</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>1000</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.ESR" Name="esr" SASFieldName="ESR" DataType="integer">
+    <Description><TranslatedText xml:lang="zh">入院后首次红细胞沉降率。 位置：检验单 ESR（单位可能写 mm/1h）。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">血沉</TranslatedText><TranslatedText xml:lang="en">ESR</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.10"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>0</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>200</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.SERUM_TP" Name="serum_tp" SASFieldName="SERUM_TP" DataType="float">
+    <Description><TranslatedText xml:lang="zh">胸穿当日或最近一次血清总蛋白（与胸水配对）。 位置：生化检验单 TP，或病程记录 Light 标准对照表“血清”列。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">血清总蛋白</TranslatedText><TranslatedText xml:lang="en">Serum total protein</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.7"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>10</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>150</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.SERUM_ALB" Name="serum_alb" SASFieldName="SERUM_AL" DataType="float">
+    <Description><TranslatedText xml:lang="zh">入院后首次血清白蛋白。 位置：生化检验单 ALB。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">血清白蛋白</TranslatedText><TranslatedText xml:lang="en">Serum albumin</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.7"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>5</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>80</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.SERUM_LDH" Name="serum_ldh" SASFieldName="SERUM_LD" DataType="integer">
+    <Description><TranslatedText xml:lang="zh">胸穿当日或最近一次血清 LDH（与胸水配对）。不要取成胸水 LDH。 位置：生化检验单 LDH，或 Light 标准对照表“血清”列。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">血清乳酸脱氢酶</TranslatedText><TranslatedText xml:lang="en">Serum LDH</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.11"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>0</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>50000</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.SERUM_GLU" Name="serum_glu" SASFieldName="SERUM_GL" DataType="float">
+    <Description><TranslatedText xml:lang="zh">生化检验单的血清葡萄糖。 位置：生化检验单 GLU。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">血糖</TranslatedText><TranslatedText xml:lang="en">Serum glucose</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.12"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>0.5</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>100</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.NT_PROBNP" Name="nt_probnp" SASFieldName="NT_PROBN" DataType="float">
+    <Description><TranslatedText xml:lang="zh">入院后首次 NT-proBNP；ng/L 与 pg/mL 数值相同。 位置：生化/心肌标志物检验单。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">NT-proBNP</TranslatedText><TranslatedText xml:lang="en">NT-proBNP</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.13"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>0</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>100000</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.SERUM_CEA" Name="serum_cea" SASFieldName="SERUM_CE" DataType="float">
+    <Description><TranslatedText xml:lang="zh">血清癌胚抗原；μg/L 与 ng/mL 数值相同。不要取成胸水 CEA。 位置：肿瘤标志物检验单“血清”，或 Light 对照表。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">血清CEA</TranslatedText><TranslatedText xml:lang="en">Serum CEA</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.9"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>0</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>100000</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.ANA_TITER" Name="ana_titer" SASFieldName="ANA_TITE" DataType="text">
+    <Description><TranslatedText xml:lang="zh">抗核抗体（ANA，间接免疫荧光）滴度；“&lt;1:80”记阴性。 位置：免疫检验单 ANA。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">抗核抗体滴度</TranslatedText><TranslatedText xml:lang="en">ANA titre</TranslatedText></Question>
+    <CodeListRef CodeListOID="CL.ANA_TITER"/>
+   </ItemDef>
+   <ItemDef OID="IT.TSPOT" Name="tspot" SASFieldName="TSPOT" DataType="text">
+    <Description><TranslatedText xml:lang="zh">结核感染 T 细胞斑点试验结果。 位置：免疫检验单 T-SPOT.TB。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">T-SPOT.TB</TranslatedText><TranslatedText xml:lang="en">T-SPOT.TB</TranslatedText></Question>
+    <CodeListRef CodeListOID="CL.TSPOT"/>
+   </ItemDef>
+   <ItemDef OID="IT.THORACENTESIS_DATE" Name="thoracentesis_date" SASFieldName="THORACEN" DataType="date">
+    <Description><TranslatedText xml:lang="zh">本次住院首次诊断性胸腔穿刺的日期。 位置：胸腔穿刺记录“操作时间”。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">首次胸腔穿刺日期</TranslatedText><TranslatedText xml:lang="en">First thoracentesis date</TranslatedText></Question>
+   </ItemDef>
+   <ItemDef OID="IT.PF_APPEARANCE" Name="pf_appearance" SASFieldName="PF_APPEA" DataType="text">
+    <Description><TranslatedText xml:lang="zh">首次胸水肉眼外观；草黄色微浑、微黄微浑均归“黄色浑浊”。 位置：胸水常规检验单“颜色/透明度”或穿刺记录。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">胸水外观</TranslatedText><TranslatedText xml:lang="en">Pleural fluid appearance</TranslatedText></Question>
+    <CodeListRef CodeListOID="CL.PF_APPEARANCE"/>
+   </ItemDef>
+   <ItemDef OID="IT.PF_RIVALTA" Name="pf_rivalta" SASFieldName="PF_RIVAL" DataType="text">
+    <Description><TranslatedText xml:lang="zh">胸水黏蛋白定性（Rivalta）。 位置：胸水常规检验单。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">李凡他试验</TranslatedText><TranslatedText xml:lang="en">Rivalta test</TranslatedText></Question>
+    <CodeListRef CodeListOID="CL.PF_RIVALTA"/>
+   </ItemDef>
+   <ItemDef OID="IT.PF_WBC" Name="pf_wbc" SASFieldName="PF_WBC" DataType="integer">
+    <Description><TranslatedText xml:lang="zh">首次胸水有核细胞计数，统一换算为 10^6/L（×10^9/L 的数值 ×1000）。 位置：胸水常规检验单。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">胸水有核细胞计数</TranslatedText><TranslatedText xml:lang="en">Pleural fluid nucleated cells</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.14"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>0</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>1000000</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.PF_LYM_PCT" Name="pf_lym_pct" SASFieldName="PF_LYM_P" DataType="float">
+    <Description><TranslatedText xml:lang="zh">首次胸水单个核/淋巴细胞百分比。 位置：胸水常规检验单。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">胸水淋巴细胞百分比</TranslatedText><TranslatedText xml:lang="en">Pleural fluid lymphocyte %</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.5"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>0</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>100</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.PF_TP" Name="pf_tp" SASFieldName="PF_TP" DataType="float">
+    <Description><TranslatedText xml:lang="zh">首次胸水总蛋白。不要取成血清总蛋白。 位置：胸水生化检验单，或 Light 对照表“胸水”列。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">胸水总蛋白</TranslatedText><TranslatedText xml:lang="en">Pleural fluid total protein</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.7"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>0</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>120</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.PF_LDH" Name="pf_ldh" SASFieldName="PF_LDH" DataType="integer">
+    <Description><TranslatedText xml:lang="zh">首次胸水 LDH；“&gt;2500”按原样保留比较符。 位置：胸水生化检验单，或 Light 对照表“胸水”列。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">胸水乳酸脱氢酶</TranslatedText><TranslatedText xml:lang="en">Pleural fluid LDH</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.11"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>0</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>50000</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.PF_GLU" Name="pf_glu" SASFieldName="PF_GLU" DataType="float">
+    <Description><TranslatedText xml:lang="zh">首次胸水葡萄糖；“&lt;1.1”按原样保留比较符。 位置：胸水生化检验单。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">胸水葡萄糖</TranslatedText><TranslatedText xml:lang="en">Pleural fluid glucose</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.12"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>0</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>60</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.PF_ADA" Name="pf_ada" SASFieldName="PF_ADA" DataType="float">
+    <Description><TranslatedText xml:lang="zh">首次胸水腺苷脱氨酶；IU/L 与 U/L 数值相同。结果未回报填 NR。 位置：胸水生化检验单。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">胸水ADA</TranslatedText><TranslatedText xml:lang="en">Pleural fluid ADA</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.11"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>0</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>2000</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.PF_CEA" Name="pf_cea" SASFieldName="PF_CEA" DataType="float">
+    <Description><TranslatedText xml:lang="zh">首次胸水癌胚抗原；“&lt;0.5”按原样保留比较符。 位置：胸水肿瘤标志物检验单，或 Light 对照表“胸水”列。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">胸水CEA</TranslatedText><TranslatedText xml:lang="en">Pleural fluid CEA</TranslatedText></Question>
+    <MeasurementUnitRef MeasurementUnitOID="MU.9"/>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>0</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>100000</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.PF_PH" Name="pf_ph" SASFieldName="PF_PH" DataType="float">
+    <Description><TranslatedText xml:lang="zh">首次胸水 pH（血气分析仪）。 位置：胸水生化检验单或穿刺记录。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">胸水pH</TranslatedText><TranslatedText xml:lang="en">Pleural fluid pH</TranslatedText></Question>
+    <RangeCheck Comparator="GE" SoftHard="Soft"><CheckValue>6.0</CheckValue></RangeCheck>
+    <RangeCheck Comparator="LE" SoftHard="Soft"><CheckValue>8.0</CheckValue></RangeCheck>
+   </ItemDef>
+   <ItemDef OID="IT.PF_CYTOLOGY" Name="pf_cytology" SASFieldName="PF_CYTOL" DataType="text">
+    <Description><TranslatedText xml:lang="zh">首次胸水细胞学结论；报告未回填 NR。 位置：胸水细胞学报告“诊断意见”。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">胸水脱落细胞学</TranslatedText><TranslatedText xml:lang="en">Pleural fluid cytology</TranslatedText></Question>
+    <CodeListRef CodeListOID="CL.PF_CYTOLOGY"/>
+   </ItemDef>
+   <ItemDef OID="IT.PF_CULTURE" Name="pf_culture" SASFieldName="PF_CULTU" DataType="text">
+    <Description><TranslatedText xml:lang="zh">胸水需氧+厌氧培养；有菌生长 = 阳性。送检未回填 NR。 位置：病程记录或出院记录“胸水培养”。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">胸水细菌培养</TranslatedText><TranslatedText xml:lang="en">Pleural fluid culture</TranslatedText></Question>
+    <CodeListRef CodeListOID="CL.PF_CULTURE"/>
+   </ItemDef>
+   <ItemDef OID="IT.ETIOLOGY" Name="etiology" SASFieldName="ETIOLOGY" DataType="text">
+    <Description><TranslatedText xml:lang="zh">出院诊断给出的胸腔积液病因（主要诊断）。“胸腔积液原因待查”= 病因未明。 位置：出院记录“出院诊断”。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">胸腔积液病因</TranslatedText><TranslatedText xml:lang="en">Effusion aetiology</TranslatedText></Question>
+    <CodeListRef CodeListOID="CL.ETIOLOGY"/>
+   </ItemDef>
+   <ItemDef OID="IT.CHEST_DRAIN" Name="chest_drain" SASFieldName="CHEST_DR" DataType="text">
+    <Description><TranslatedText xml:lang="zh">本次住院是否行胸腔闭式引流 / 中心静脉导管置管引流（单纯穿刺抽液 = 否）。 位置：胸腔穿刺记录 / 诊疗经过。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">胸腔置管引流</TranslatedText><TranslatedText xml:lang="en">Chest drain placed</TranslatedText></Question>
+    <CodeListRef CodeListOID="CL.CHEST_DRAIN"/>
+   </ItemDef>
+   <ItemDef OID="IT.DISCHARGE_STATUS" Name="discharge_status" SASFieldName="DISCHARG" DataType="text">
+    <Description><TranslatedText xml:lang="zh">出院记录的出院情况 / 离院方式；患者要求出院且未完成诊治 = 自动出院。 位置：出院记录“出院情况”。</TranslatedText></Description>
+    <Question><TranslatedText xml:lang="zh">出院情况</TranslatedText><TranslatedText xml:lang="en">Discharge status</TranslatedText></Question>
+    <CodeListRef CodeListOID="CL.DISCHARGE_STATUS"/>
+   </ItemDef>
+   <CodeList OID="CL.SEX" Name="sex" DataType="text">
+    <CodeListItem CodedValue="male"><Decode><TranslatedText xml:lang="zh">男</TranslatedText><TranslatedText xml:lang="en">Male</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="female"><Decode><TranslatedText xml:lang="zh">女</TranslatedText><TranslatedText xml:lang="en">Female</TranslatedText></Decode></CodeListItem>
+   </CodeList>
+   <CodeList OID="CL.SMOKING_STATUS" Name="smoking_status" DataType="text">
+    <CodeListItem CodedValue="never"><Decode><TranslatedText xml:lang="zh">从不吸烟</TranslatedText><TranslatedText xml:lang="en">Never</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="former"><Decode><TranslatedText xml:lang="zh">已戒烟</TranslatedText><TranslatedText xml:lang="en">Former</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="current"><Decode><TranslatedText xml:lang="zh">目前吸烟</TranslatedText><TranslatedText xml:lang="en">Current</TranslatedText></Decode></CodeListItem>
+   </CodeList>
+   <CodeList OID="CL.PRIOR_MALIGNANCY" Name="prior_malignancy" DataType="text">
+    <CodeListItem CodedValue="1"><Decode><TranslatedText xml:lang="zh">有</TranslatedText><TranslatedText xml:lang="en">Yes</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="0"><Decode><TranslatedText xml:lang="zh">无</TranslatedText><TranslatedText xml:lang="en">No</TranslatedText></Decode></CodeListItem>
+   </CodeList>
+   <CodeList OID="CL.TB_HISTORY" Name="tb_history" DataType="text">
+    <CodeListItem CodedValue="1"><Decode><TranslatedText xml:lang="zh">有</TranslatedText><TranslatedText xml:lang="en">Yes</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="0"><Decode><TranslatedText xml:lang="zh">无</TranslatedText><TranslatedText xml:lang="en">No</TranslatedText></Decode></CodeListItem>
+   </CodeList>
+   <CodeList OID="CL.HF_HISTORY" Name="hf_history" DataType="text">
+    <CodeListItem CodedValue="1"><Decode><TranslatedText xml:lang="zh">有</TranslatedText><TranslatedText xml:lang="en">Yes</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="0"><Decode><TranslatedText xml:lang="zh">无</TranslatedText><TranslatedText xml:lang="en">No</TranslatedText></Decode></CodeListItem>
+   </CodeList>
+   <CodeList OID="CL.DRUG_ALLERGY" Name="drug_allergy" DataType="text">
+    <CodeListItem CodedValue="1"><Decode><TranslatedText xml:lang="zh">有</TranslatedText><TranslatedText xml:lang="en">Yes</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="0"><Decode><TranslatedText xml:lang="zh">无</TranslatedText><TranslatedText xml:lang="en">No</TranslatedText></Decode></CodeListItem>
+   </CodeList>
+   <CodeList OID="CL.EFFUSION_SIDE" Name="effusion_side" DataType="text">
+    <CodeListItem CodedValue="left"><Decode><TranslatedText xml:lang="zh">左侧</TranslatedText><TranslatedText xml:lang="en">Left</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="right"><Decode><TranslatedText xml:lang="zh">右侧</TranslatedText><TranslatedText xml:lang="en">Right</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="bilateral"><Decode><TranslatedText xml:lang="zh">双侧</TranslatedText><TranslatedText xml:lang="en">Bilateral</TranslatedText></Decode></CodeListItem>
+   </CodeList>
+   <CodeList OID="CL.ANA_TITER" Name="ana_titer" DataType="text">
+    <CodeListItem CodedValue="neg"><Decode><TranslatedText xml:lang="zh">阴性</TranslatedText><TranslatedText xml:lang="en">Negative</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="1:80"><Decode><TranslatedText xml:lang="zh">1:80</TranslatedText><TranslatedText xml:lang="en">1:80</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="1:160"><Decode><TranslatedText xml:lang="zh">1:160</TranslatedText><TranslatedText xml:lang="en">1:160</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="1:320"><Decode><TranslatedText xml:lang="zh">1:320</TranslatedText><TranslatedText xml:lang="en">1:320</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="1:640"><Decode><TranslatedText xml:lang="zh">1:640</TranslatedText><TranslatedText xml:lang="en">1:640</TranslatedText></Decode></CodeListItem>
+   </CodeList>
+   <CodeList OID="CL.TSPOT" Name="tspot" DataType="text">
+    <CodeListItem CodedValue="pos"><Decode><TranslatedText xml:lang="zh">阳性</TranslatedText><TranslatedText xml:lang="en">Positive</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="neg"><Decode><TranslatedText xml:lang="zh">阴性</TranslatedText><TranslatedText xml:lang="en">Negative</TranslatedText></Decode></CodeListItem>
+   </CodeList>
+   <CodeList OID="CL.PF_APPEARANCE" Name="pf_appearance" DataType="text">
+    <CodeListItem CodedValue="clear"><Decode><TranslatedText xml:lang="zh">淡黄清亮</TranslatedText><TranslatedText xml:lang="en">Pale yellow, clear</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="turbid"><Decode><TranslatedText xml:lang="zh">黄色浑浊</TranslatedText><TranslatedText xml:lang="en">Yellow, turbid</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="bloody"><Decode><TranslatedText xml:lang="zh">血性</TranslatedText><TranslatedText xml:lang="en">Bloody</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="purulent"><Decode><TranslatedText xml:lang="zh">脓性</TranslatedText><TranslatedText xml:lang="en">Purulent</TranslatedText></Decode></CodeListItem>
+   </CodeList>
+   <CodeList OID="CL.PF_RIVALTA" Name="pf_rivalta" DataType="text">
+    <CodeListItem CodedValue="pos"><Decode><TranslatedText xml:lang="zh">阳性</TranslatedText><TranslatedText xml:lang="en">Positive</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="neg"><Decode><TranslatedText xml:lang="zh">阴性</TranslatedText><TranslatedText xml:lang="en">Negative</TranslatedText></Decode></CodeListItem>
+   </CodeList>
+   <CodeList OID="CL.PF_CYTOLOGY" Name="pf_cytology" DataType="text">
+    <CodeListItem CodedValue="malignant"><Decode><TranslatedText xml:lang="zh">找到恶性肿瘤细胞</TranslatedText><TranslatedText xml:lang="en">Malignant cells found</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="negative"><Decode><TranslatedText xml:lang="zh">未找到恶性肿瘤细胞</TranslatedText><TranslatedText xml:lang="en">No malignant cells</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="atypical"><Decode><TranslatedText xml:lang="zh">可疑或非典型细胞</TranslatedText><TranslatedText xml:lang="en">Suspicious / atypical</TranslatedText></Decode></CodeListItem>
+   </CodeList>
+   <CodeList OID="CL.PF_CULTURE" Name="pf_culture" DataType="text">
+    <CodeListItem CodedValue="pos"><Decode><TranslatedText xml:lang="zh">阳性</TranslatedText><TranslatedText xml:lang="en">Positive</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="neg"><Decode><TranslatedText xml:lang="zh">阴性</TranslatedText><TranslatedText xml:lang="en">Negative</TranslatedText></Decode></CodeListItem>
+   </CodeList>
+   <CodeList OID="CL.ETIOLOGY" Name="etiology" DataType="text">
+    <CodeListItem CodedValue="malignant"><Decode><TranslatedText xml:lang="zh">恶性胸腔积液</TranslatedText><TranslatedText xml:lang="en">Malignant</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="tb"><Decode><TranslatedText xml:lang="zh">结核性胸膜炎</TranslatedText><TranslatedText xml:lang="en">Tuberculous</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="parapneumonic"><Decode><TranslatedText xml:lang="zh">肺炎旁胸腔积液</TranslatedText><TranslatedText xml:lang="en">Parapneumonic</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="hf"><Decode><TranslatedText xml:lang="zh">心力衰竭所致漏出液</TranslatedText><TranslatedText xml:lang="en">Heart-failure transudate</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="empyema"><Decode><TranslatedText xml:lang="zh">脓胸</TranslatedText><TranslatedText xml:lang="en">Empyema</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="undetermined"><Decode><TranslatedText xml:lang="zh">病因未明</TranslatedText><TranslatedText xml:lang="en">Undetermined</TranslatedText></Decode></CodeListItem>
+   </CodeList>
+   <CodeList OID="CL.CHEST_DRAIN" Name="chest_drain" DataType="text">
+    <CodeListItem CodedValue="1"><Decode><TranslatedText xml:lang="zh">是</TranslatedText><TranslatedText xml:lang="en">Yes</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="0"><Decode><TranslatedText xml:lang="zh">否</TranslatedText><TranslatedText xml:lang="en">No</TranslatedText></Decode></CodeListItem>
+   </CodeList>
+   <CodeList OID="CL.DISCHARGE_STATUS" Name="discharge_status" DataType="text">
+    <CodeListItem CodedValue="improved"><Decode><TranslatedText xml:lang="zh">好转</TranslatedText><TranslatedText xml:lang="en">Improved</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="cured"><Decode><TranslatedText xml:lang="zh">治愈</TranslatedText><TranslatedText xml:lang="en">Cured</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="unhealed"><Decode><TranslatedText xml:lang="zh">未愈</TranslatedText><TranslatedText xml:lang="en">Not improved</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="ama"><Decode><TranslatedText xml:lang="zh">自动出院</TranslatedText><TranslatedText xml:lang="en">Left against advice</TranslatedText></Decode></CodeListItem>
+    <CodeListItem CodedValue="died"><Decode><TranslatedText xml:lang="zh">死亡</TranslatedText><TranslatedText xml:lang="en">Died</TranslatedText></Decode></CodeListItem>
+   </CodeList>
+  </MetaDataVersion>
+ </Study>
+</ODM>

@@ -16,6 +16,8 @@ struct TemplateLibraryView: View {
     @State private var saving = false
     @State private var newName = ""
     @State private var importing = false
+    /// b23: 从文件导入模板 (REDCap CSV / ODM XML / template JSON) with a preview.
+    @State private var showFileImport = false
     @State private var message: String?
     @State private var pendingDelete: PendingDelete?
 
@@ -54,7 +56,7 @@ struct TemplateLibraryView: View {
                             newName = (model.project?.name ?? "") + " " + L("templates.suffix"); saving = true
                         }
                         .disabled(model.snapshot?.fields.isEmpty ?? true)
-                        Button(L("templates.import"), systemImage: "doc.badge.plus") { importing = true }
+                        Button(L("templateImport.entry"), systemImage: "doc.badge.plus") { showFileImport = true }
                     } label: { Image(systemName: "plus.circle") }
                     .accessibilityLabel(L("templates.add"))
                 }
@@ -73,6 +75,9 @@ struct TemplateLibraryView: View {
                 Button(L("common.cancel"), role: .cancel) { applying = nil }
             } message: {
                 Text(L("templates.apply.message"))
+            }
+            .sheet(isPresented: $showFileImport, onDismiss: reload) {
+                TemplateFileImportSheet(mode: .library) { _ in reload() }.appLanguage()
             }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
                 guard case .success(let url) = result else { return }

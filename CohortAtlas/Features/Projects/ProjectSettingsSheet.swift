@@ -58,6 +58,8 @@ struct ProjectSettingsSheet: View {
     @State private var confirming: TemplateOption?
     /// b16: 用本机大模型修改模板.
     @State private var showDesigner = false
+    /// b23: 从文件导入模板 (REDCap CSV / ODM XML / template JSON → preview → append).
+    @State private var showFileImport = false
     @State private var error: String?
 
     private var chosen: TemplateOption? { chosenId.flatMap { id in options.first { $0.id == id } } }
@@ -115,6 +117,16 @@ struct ProjectSettingsSheet: View {
                             Text(L("projectSettings.template.nothingToAdd")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                         }
                     }
+                    // b23: a template file (REDCap data dictionary CSV, CDISC ODM 1.3 XML, the app's JSON) → preview → append.
+                    Button { showFileImport = true } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Label(L("templateImport.entry"), systemImage: "doc.badge.plus").font(Theme.body)
+                            Text(L("templateImport.entry.detail")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .disabled(readOnly)
+                    .accessibilityIdentifier("projectSettings.template.importFile")
                     // b16: change the field dictionary with the on-device model (changes listed and confirmed one by one).
                     Button { showDesigner = true } label: {
                         Label(L("designer.entry.project"), systemImage: "sparkles")
@@ -176,6 +188,9 @@ struct ProjectSettingsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showDesigner) {
                 TemplateDesignerView(mode: .project(projectId: projectId)).appLanguage()
+            }
+            .sheet(isPresented: $showFileImport, onDismiss: load) {
+                TemplateFileImportSheet(mode: .project(projectId: projectId)).appLanguage()
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

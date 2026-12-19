@@ -1816,3 +1816,9 @@ from strings_b22 import B22 as _B22
 for _k, _v in _B22.items():
     T[_k] = tuple(_v[:4])
     B16_HANT[_k] = _v[4]
+
+# b23 (从文件导入模板：REDCap CSV / CDISC ODM XML / 模板 JSON): five-language rows, zh-Hant via the same table.
+from strings_b23 import B23 as _B23
+for _k, _v in _B23.items():
+    T[_k] = tuple(_v[:4])
+    B16_HANT[_k] = _v[4]

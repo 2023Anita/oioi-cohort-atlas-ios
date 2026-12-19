@@ -6,7 +6,8 @@
 //  (2) a generic JSON array / {fields:[…]} using common key spellings (name|key|field_id|variable,
 //      label|label_zh|field_label, type|field_type, unit|units, codes|choices|allowed_codes, required);
 //  (3) a REDCap data dictionary CSV (Variable / Field Name, Form Name, Field Type, Field Label,
-//      Choices, Calculations, OR Slider Labels, Text Validation Min/Max, Required Field?).
+//      Choices, Calculations, OR Slider Labels, Text Validation Min/Max, Required Field?) — b23: parsed by
+//      TemplateFileImport.redcap, which reads units too.
 // Field numbers are assigned 1001, 1002 … in file order; existing numbers are kept by key on re-import.
 
 import Foundation
@@ -104,42 +105,15 @@ public enum FieldDictionaryLoader {
             fields: fields)
     }
 
-    /// REDCap data dictionary CSV.
+    /// REDCap data dictionary CSV. b23: read through TemplateFileImport.redcap, which also reads units (Field Note
+    /// "单位：…" or a bare unit, else the unit in brackets at the end of the Field Label), branching logic and
+    /// yesno / truefalse codes, and leaves out descriptive / file / calc rows.
     public static func load(redcapCSV text: String, projectId: String) throws -> FieldDictionary {
-        let rows = CSV.parse(text)
-        guard let header = rows.first else { throw FieldDictionaryError.unreadable }
-        func col(_ names: String...) -> Int? {
-            header.firstIndex { h in names.contains { h.lowercased().hasPrefix($0) } }
+        let r = TemplateFileImport.redcap(text)
+        guard !r.fields.isEmpty else {
+            throw CSV.parse(text).first == nil ? FieldDictionaryError.unreadable : FieldDictionaryError.noFields
         }
-        guard let cName = col("variable / field name", "field name", "variable") else { throw FieldDictionaryError.unreadable }
-        let cForm = col("form name"), cType = col("field type"), cLabel = col("field label"),
-            cChoices = col("choices, calculations", "choices"), cMin = col("text validation min"),
-            cMax = col("text validation max"), cReq = col("required field"), cNote = col("field note"),
-            cValid = col("text validation type")
-        var fields: [FieldDefinition] = []
-        for (i, r) in rows.dropFirst().enumerated() {
-            func v(_ c: Int?) -> String { c.flatMap { $0 < r.count ? r[$0] : nil } ?? "" }
-            let key = sanitizeKey(v(cName))
-            guard !key.isEmpty else { continue }
-            let rType = v(cType).lowercased()
-            var type: FieldType = ["radio", "dropdown", "checkbox"].contains(rType) ? .categorical
-                : rType == "yesno" || rType == "truefalse" ? .boolean : .text
-            let valid = v(cValid).lowercased()
-            if type == .text {
-                if valid.hasPrefix("integer") { type = .integer }
-                else if valid.hasPrefix("number") { type = .number }
-                else if valid.hasPrefix("datetime") { type = .datetime }
-                else if valid.hasPrefix("date") { type = .date }
-            }
-            let codes = type == .categorical ? parseCodes(v(cChoices)) : []
-            fields.append(FieldDefinition(projectId: projectId, key: key, fieldNumber: 1001 + i, group: v(cForm),
-                                          label: v(cLabel).isEmpty ? key : v(cLabel), type: type,
-                                          codingTable: codes.isEmpty ? nil : CodingTable(name: key, codes: codes),
-                                          requirement: v(cReq).lowercased() == "y" ? .required : .optional,
-                                          definition: v(cNote), minValue: Double(v(cMin)), maxValue: Double(v(cMax)),
-                                          sortOrder: i))
-        }
-        guard !fields.isEmpty else { throw FieldDictionaryError.noFields }
+        let fields = r.fields.map { var f = $0; f.projectId = projectId; return f }
         return FieldDictionary(name: "REDCap", version: "", source: "REDCap data dictionary", groups: [], conventions: [:], fields: fields)
     }
 

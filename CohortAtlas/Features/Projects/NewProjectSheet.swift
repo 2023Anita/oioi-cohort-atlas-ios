@@ -20,6 +20,8 @@ struct NewProjectSheet: View {
     @State private var shiftPolicy: DateShiftPolicy = .applyOnImport
     /// b16: 让本机大模型设计 (the designer creates the project on 确定).
     @State private var showDesigner = false
+    /// b23: 从文件导入模板 — saved to 我的模板 and chosen as the starting point.
+    @State private var showFileImport = false
 
     enum Template: String, CaseIterable, Identifiable {
         case empty, wang, supplement
@@ -61,6 +63,14 @@ struct NewProjectSheet: View {
                             }
                         }
                         .accessibilityIdentifier("newProject.designer")
+                        Button { showFileImport = true } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Label(L("templateImport.entry"), systemImage: "doc.badge.plus").font(Theme.body)
+                                Text(L("templateImport.entry.detail")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .accessibilityIdentifier("newProject.importFile")
                         Picker(L("project.template"), selection: Binding(get: { libraryId ?? template.rawValue }, set: { v in
                             if let t = Template(rawValue: v) { template = t; libraryId = nil } else { libraryId = v }
                         })) {
@@ -109,6 +119,13 @@ struct NewProjectSheet: View {
             .onAppear { stored = (try? model.repository?.storedTemplates()) ?? [] }
             .navigationTitle(L("projects.new"))
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $showFileImport) {
+                TemplateFileImportSheet(mode: .library) { t in
+                    stored = (try? model.repository?.storedTemplates()) ?? []
+                    libraryId = t.id
+                }
+                .appLanguage()
+            }
             .sheet(isPresented: $showDesigner) {
                 TemplateDesignerView(mode: .newProject(name: name, center: center, ethics: ethics, policy: shiftPolicy)) { dismiss() }
                     .appLanguage()
