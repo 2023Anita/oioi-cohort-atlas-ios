@@ -59,12 +59,13 @@ final class B23UITests: XCTestCase {
         for _ in 0..<3 { app.swipeUp(velocity: .slow) }
         add(screenshot(app, "b23_5_preview_redcap_fields"))
 
-        let confirm = byId(app, "templateImport.confirm")
-        XCTAssertTrue(confirm.isEnabled && confirm.label.contains("42"), "追加 42 个字段")
+        // A toolbar button shows up more than once in the tree (button + its glass container): take the button's first match.
+        let confirm = app.buttons.matching(identifier: "templateImport.confirm").firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5) && confirm.isEnabled && confirm.label.contains("42"), "追加 42 个字段: \(confirm.label)")
         confirm.tap()
         XCTAssertFalse(byId(app, "templateImport.pick").waitForExistence(timeout: 3), "sheet closed")
         add(screenshot(app, "b23_6_after_append_settings"))
-        let cancel = app.buttons["projectSettings.cancel"]
+        let cancel = app.buttons.matching(identifier: "projectSettings.cancel").firstMatch
         if cancel.waitForExistence(timeout: 5) { cancel.tap() }
 
         // 变量目录 lists the imported fields with their units; the stored value's field is untouched.
