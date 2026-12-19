@@ -55,6 +55,21 @@ final class B22UITests: XCTestCase {
         XCTAssertTrue(byId(app, "extract.overall").waitForExistence(timeout: 25), "detail sheet")
     }
 
+    /// Waits for all six quick results. On a miss it records what every row shows (rows 5–6 sit below the fold on a
+    /// phone, so the sheet is scrolled once) before failing — demo-video 50490365875 iPhone stayed at 4/6 for > 2 min.
+    @MainActor private func waitAllQuick(_ app: XCUIApplication, timeout: TimeInterval, _ what: String) -> Bool {
+        if containing(app, "快速结果 6/6 份").waitForExistence(timeout: timeout) { return true }
+        let overall = containing(app, "快速结果").exists ? containing(app, "快速结果").label : "?"
+        var rows = (0..<6).map { "#\($0): \(rowText(app, "extract.job.\($0)"))" }
+        add(screenshot(app, "b22_diag_top_\(device)"))
+        let inSheet = byId(app, "extract.overall")      // a swipe from inside the sheet scrolls the sheet
+        if inSheet.exists { inSheet.swipeUp(); Thread.sleep(forTimeInterval: 1) }
+        rows += (0..<6).map { "after scroll #\($0): \(rowText(app, "extract.job.\($0)"))" }
+        add(screenshot(app, "b22_diag_rows_\(device)"))
+        XCTFail("\(what): \(overall) | " + rows.joined(separator: " | "))
+        return false
+    }
+
     /// "已等 12 秒" → 12 (the first number after 已等).
     @MainActor private func waited(_ app: XCUIApplication) -> Int? {
         let e = containing(app, "已等")
@@ -89,7 +104,7 @@ final class B22UITests: XCTestCase {
         // The second upload arrives 10 s after the first (on a slow CI simulator often before this sheet opens, so no
         // "4/4" snapshot): the total becomes six and all six quick results come although the model part still hangs.
         XCTAssertTrue(containing(app, "/6 份").waitForExistence(timeout: 60), "second upload counted (six records)")
-        XCTAssertTrue(containing(app, "快速结果 6/6 份").waitForExistence(timeout: 120), "all six quick results")
+        XCTAssertTrue(waitAllQuick(app, timeout: 180, "all six quick results"))
         XCTAssertTrue(containing(app, "已等").exists, "the first model part is still running")
         XCTAssertFalse(containing(app, "排队中").exists, "nothing left 排队中 behind the model")
         Thread.sleep(forTimeInterval: 1)
@@ -144,7 +159,7 @@ final class B22UITests: XCTestCase {
         XCTAssertTrue(containing(app, "已等").waitForExistence(timeout: 90), "model step running")
         // The model call hangs for good (-CA_B18_HANG_ALL), so there is no race here, only a slow CI simulator: the iPad of
         // demo-video 50485093787 needed ~70 s for the six quick results (1/6 → 3/6 → 4/6 → 6/6 at 55/75/100/124 s).
-        XCTAssertTrue(containing(app, "快速结果 6/6 份").waitForExistence(timeout: 180), "quick results of all six (the quick line never waits)")
+        XCTAssertTrue(waitAllQuick(app, timeout: 180, "quick results of all six (the quick line never waits)"))
         let current = byId(app, "extract.skip.current")
         XCTAssertTrue(current.waitForExistence(timeout: 10))
         current.tap()
