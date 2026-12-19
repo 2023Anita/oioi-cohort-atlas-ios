@@ -68,6 +68,9 @@ final class B18HostedTests: XCTestCase {
         q.enqueue(docs, model: m)
         let running = await wait(60) { q.modelJob?.callPhase == .prefill || q.modelJob?.callPhase == .generating }
         XCTAssertTrue(running, "first model call running")
+        // b22: the quick line runs beside the model line — every record's rules finish whatever the model does.
+        let quick = await wait(60) { q.jobs.allSatisfy(\.quickReady) }
+        XCTAssertTrue(quick, "all quick results out while the first call hangs")
         XCTAssertTrue(q.canSkipModel)
         let t0 = Date()
         q.skipModelForAll()
@@ -131,7 +134,9 @@ final class B18HostedTests: XCTestCase {
         q.enqueue(docs, model: m)
         let waiting = await wait(60) { q.modelJob?.callPhase == .waitingForeground }
         XCTAssertTrue(waiting, "model step waits for the foreground")
-        XCTAssertTrue(q.jobs.allSatisfy(\.quickReady), "quick results still come in the background")
+        // b22: the model line starts after the first quick result; the quick line goes on in the background.
+        let quick = await wait(60) { q.jobs.allSatisfy(\.quickReady) }
+        XCTAssertTrue(quick, "quick results still come in the background")
         try await Task.sleep(for: .seconds(1))
         let before = await sim.calls
         XCTAssertEqual(before, 0, "no GPU work in the background")
