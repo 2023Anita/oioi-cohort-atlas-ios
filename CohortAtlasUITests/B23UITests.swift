@@ -63,7 +63,7 @@ final class B23UITests: XCTestCase {
         let confirm = app.buttons.matching(identifier: "templateImport.confirm").firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5) && confirm.isEnabled && confirm.label.contains("42"), "追加 42 个字段: \(confirm.label)")
         confirm.tap()
-        XCTAssertFalse(byId(app, "templateImport.pick").waitForExistence(timeout: 3), "sheet closed")
+        XCTAssertTrue(byId(app, "templateImport.fieldCount").firstMatch.waitForNonExistence(timeout: 10), "sheet closed")
         add(screenshot(app, "b23_6_after_append_settings"))
         let cancel = app.buttons.matching(identifier: "projectSettings.cancel").firstMatch
         if cancel.waitForExistence(timeout: 5) { cancel.tap() }
