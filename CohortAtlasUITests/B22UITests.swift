@@ -55,6 +55,18 @@ final class B22UITests: XCTestCase {
         XCTAssertTrue(byId(app, "extract.overall").waitForExistence(timeout: 25), "detail sheet")
     }
 
+    /// The queue's inner state and the main-thread probe (hidden text, b22 fixture only), also written to the log.
+    @MainActor @discardableResult private func probe(_ app: XCUIApplication, _ at: String) -> String {
+        let e = byId(app, "extract.debug")
+        let text = e.exists ? e.label : "(no extract.debug)"
+        print("B22PROBE [\(device)] \(at): \(text)")
+        let a = XCTAttachment(string: text)
+        a.name = "b22_probe_\(at)_\(device)"
+        a.lifetime = .keepAlways
+        add(a)
+        return text
+    }
+
     /// Waits for all six quick results. On a miss it records what every row shows (rows 5–6 sit below the fold on a
     /// phone, so the sheet is scrolled once) before failing — demo-video 50490365875 iPhone stayed at 4/6 for > 2 min.
     @MainActor private func waitAllQuick(_ app: XCUIApplication, timeout: TimeInterval, _ what: String) -> Bool {
@@ -66,7 +78,8 @@ final class B22UITests: XCTestCase {
         if inSheet.exists { inSheet.swipeUp(); Thread.sleep(forTimeInterval: 1) }
         rows += (0..<6).map { "after scroll #\($0): \(rowText(app, "extract.job.\($0)"))" }
         add(screenshot(app, "b22_diag_rows_\(device)"))
-        XCTFail("\(what): \(overall) | " + rows.joined(separator: " | "))
+        let state = probe(app, "quickMiss")
+        XCTFail("\(what): \(overall) | " + rows.joined(separator: " | ") + " || " + state)
         return false
     }
 
@@ -107,6 +120,7 @@ final class B22UITests: XCTestCase {
         XCTAssertTrue(waitAllQuick(app, timeout: 180, "all six quick results"))
         XCTAssertTrue(containing(app, "已等").exists, "the first model part is still running")
         XCTAssertFalse(containing(app, "排队中").exists, "nothing left 排队中 behind the model")
+        probe(app, "t1_quickAll")
         Thread.sleep(forTimeInterval: 1)
         add(screenshot(app, "b22_01_quick_all_first_\(device)"))
     }
@@ -179,6 +193,7 @@ final class B22UITests: XCTestCase {
         XCTAssertTrue(containing(app, "抽取完成").waitForExistence(timeout: 5), "everything finished within 5 s although the engine actor is held")
         XCTAssertLessThan(Date().timeIntervalSince(t0), 15, "well before the held actor (20 s) is released")
         XCTAssertTrue(containing(app, "快速结果 6/6 份").exists, "quick results kept")
+        probe(app, "t3_skippedAll")
         add(screenshot(app, "b22_05_skipped_all_\(device)"))
     }
 
@@ -199,7 +214,9 @@ final class B22UITests: XCTestCase {
         openDetail(app)
         let deferred = byId(app, "extract.deferred")
         XCTAssertTrue(deferred.waitForExistence(timeout: 60), "待补全 listed after the relaunch")
-        XCTAssertTrue(containing(app, "抽取完成").waitForExistence(timeout: 60), "补充 records re-read (rules only)")
+        let done = containing(app, "抽取完成").waitForExistence(timeout: 60)
+        probe(app, "t4_afterRelaunchDone")
+        XCTAssertTrue(done, "补充 records re-read (rules only)")
         XCTAssertTrue(waitLabel(deferred, contains: "6 份病历待补全", timeout: 30), "all six wait for the model: \(label(deferred))")
         XCTAssertTrue(containing(app, "已保留快速结果 · 待补全大模型").exists)
         add(screenshot(app, "b22_07_after_relaunch_\(device)"))
@@ -207,6 +224,7 @@ final class B22UITests: XCTestCase {
         XCTAssertTrue(resume.waitForExistence(timeout: 5), "补跑大模型")
         resume.tap()
         XCTAssertTrue(containing(app, "完成（规则 + 大模型）").waitForExistence(timeout: 240), "补跑 finishes with the model")
+        probe(app, "t4_resumed")
         add(screenshot(app, "b22_08_resumed_\(device)"))
     }
 }

@@ -128,6 +128,17 @@ final class ExtractionQueue {
         jobs.first(where: { $0.step == .model }) ??
         jobs.first(where: { !$0.isFinished && $0.step != .queued && $0.step != .quickReady }) ?? jobs.first(where: { !$0.isFinished })
     }
+    /// UI tests (b22 fixture, B22MainProbe): both lines' state for a failing test's message — scheduler state per
+    /// record, the record's step / pages read, whether each line's worker is alive, and the main-thread probe.
+    var uiTestState: String {
+        let sched = scheduler.entries.map { e -> String in
+            let j = jobs.first { $0.id == e.id }
+            let name = j.map { String($0.title.dropFirst(5).prefix(4)) } ?? "?"
+            return "\(name):\(e.state.rawValue)/\(j?.step.rawValue ?? "-")/p\(j?.pagesRead ?? -1)\((j?.quickReady ?? false) ? "/q" : "")"
+        }.joined(separator: ",")
+        return "QW=\(quickWorker != nil) MW=\(modelWorker != nil) [\(sched)] " + B22MainProbe.shared.summary
+    }
+
     /// b22 (P6): records whose model step is still to be done (待补全).
     var deferredJobs: [ExtractionJobProgress] { jobs.filter { $0.isFinished && $0.modelDeferred } }
 

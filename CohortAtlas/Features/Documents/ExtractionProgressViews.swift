@@ -215,6 +215,11 @@ struct ExtractionProgressView: View {
                             Text(ExtractionText.eta(q)).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                                 .accessibilityIdentifier("extract.eta")
                         }
+                        if B22MainProbe.enabled {
+                            // b22 UI tests only: the queue's inner state and the main-thread probe (read by the test).
+                            Text(q.uiTestState).font(.system(size: 1)).foregroundStyle(.clear).frame(height: 1)
+                                .accessibilityIdentifier("extract.debug")
+                        }
                     }
                     .padding(.vertical, 4)
                 } footer: {

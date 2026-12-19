@@ -174,6 +174,7 @@ final class AppModel {
             startupError = nil
             UserDefaults.standard.set(false, forKey: "ca.introSeen")
             reloadProjects()
+            B22MainProbe.shared.start()
             if let fixture = Self.launchValue("-CA_UITEST_FIXTURE") { installUITestFixture(fixture) }
             // b13 UI test: the startup-failure screen as a real start would show it.
             if Self.launchValue("-CA_B13_SCREEN") == "startup" {
@@ -325,11 +326,15 @@ final class AppModel {
     }
 
     func reload() {
+        B22MainProbe.shared.time("reload") { reloadNow() }
+    }
+
+    private func reloadNow() {
         guard let repo = repository, let id = selectedProjectId else {
             snapshot = nil; access = .local; workQueue = .empty; activity = []; return
         }
         do {
-            let s = try repo.snapshot(projectId: id)
+            let s = try B22MainProbe.shared.time("reload.snapshot") { try repo.snapshot(projectId: id) }
             snapshot = s
             access = (try? repo.access(projectId: id)) ?? .local
             labDictionary = (try? repo.labDictionary()) ?? .builtIn
@@ -338,16 +343,16 @@ final class AppModel {
             var factHints: [String: Set<String>] = [:]
             for f in s.fields { if let item = f.labItemId { factHints[f.key] = Set(s.labs.filter { $0.itemId == item }.map(\.patientId)) } }
             // Deprecated fields keep their data but are not asked for any more.
-            missingStats = MissingAnalysis.analyze(fields: s.fields.filter { !$0.isDeprecated }, patients: s.patients, values: s.values,
-                                                   fillableHints: unextracted, factHints: factHints)
-            qcIssues = QCEngine.run(fields: s.fields, values: s.values, labs: s.labs, config: s.settings.qc, dictionary: labDictionary,
+            missingStats = B22MainProbe.shared.time("reload.missing") { MissingAnalysis.analyze(fields: s.fields.filter { !$0.isDeprecated }, patients: s.patients, values: s.values,
+                                                   fillableHints: unextracted, factHints: factHints) }
+            qcIssues = B22MainProbe.shared.time("reload.qc") { QCEngine.run(fields: s.fields, values: s.values, labs: s.labs, config: s.settings.qc, dictionary: labDictionary,
                                     events: s.events, documents: s.documents, encounters: s.encounters, transfers: s.transfers,
-                                    observations: s.observations, patients: s.patients)
+                                    observations: s.observations, patients: s.patients) }
             // b15: one queue, recomputed with every reload (a save, an import, a sync), so 今天 / 待处理 / the badge agree.
             let conflicts = (try? repo.workConflicts(projectId: id)) ?? []
-            workQueue = WorkQueue.build(fields: s.fields, patients: s.patients, values: s.values, labs: s.labs, events: s.events,
+            workQueue = B22MainProbe.shared.time("reload.workQueue") { WorkQueue.build(fields: s.fields, patients: s.patients, values: s.values, labs: s.labs, events: s.events,
                                         observations: s.observations, qc: qcIssues, missing: missingStats, conflicts: conflicts,
-                                        rules: s.rules)
+                                        rules: s.rules) }
             activity = (try? repo.projectActivity(projectId: id)) ?? []
         } catch {
             snapshot = nil
@@ -359,7 +364,7 @@ final class AppModel {
     func perform(_ action: (CohortRepository) throws -> Void, toast: String? = nil) {
         guard let repo = repository else { return }
         do {
-            try action(repo)
+            try B22MainProbe.shared.time("perform.action") { try action(repo) }
             reload()
             reloadProjects()
             if let t = toast { self.toast = t }
