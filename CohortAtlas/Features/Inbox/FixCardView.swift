@@ -41,6 +41,12 @@ struct FixCardView: View {
     @State private var auditPassed: Set<String> = []
     /// b19 抽检: the taken cards as they were before, undone together with the batch.
     @State private var auditUndo: [ReviewUndo] = []
+    /// b24 修改化验行: the lab row's result typed by hand (prefilled with the reading), its unit, and whether it reads.
+    @State private var labEditing = false
+    @State private var labText = ""
+    @State private var labUnit = ""
+    @State private var labInvalid = false
+    @FocusState private var labFocused: Bool
 
     init(request: FixCardRequest) {
         self.request = request
@@ -66,6 +72,7 @@ struct FixCardView: View {
                                 ScrollView {
                                     VStack(alignment: .leading, spacing: 12) {
                                         subjectCard(item)
+                                        if labEditing { labEditor(item) }
                                         valueCard(item)
                                         content(item)
                                         recognizedCard(item)
@@ -84,6 +91,8 @@ struct FixCardView: View {
                             ScrollView {
                                 VStack(alignment: .leading, spacing: 12) {
                                     subjectCard(item)
+                                    // b24: the editor right under the subject, so it stays on the first screen with the keyboard up.
+                                    if labEditing { labEditor(item) }
                                     originalCard(item)
                                     valueCard(item)
                                     content(item)
@@ -629,10 +638,28 @@ struct FixCardView: View {
                     .buttonStyle(.primary).accessibilityIdentifier("fix.conflict.takeTheirs")
             }
             .editAction()
+        case .lab where labEditing:
+            // b24: 修改 open — 取消 puts the card back, 保存并下一条 writes the hand edit (已修改, kept in the audit).
+            HStack(spacing: 10) {
+                Button { cancelLabEdit() } label: { Text(L("common.cancel")).frame(maxWidth: .infinity) }
+                    .buttonStyle(.secondary).accessibilityIdentifier("fix.lab.cancel")
+                Button { saveLabEdit(item) } label: { Text(L("fix.saveNext")).frame(maxWidth: .infinity) }
+                    .buttonStyle(.primary).accessibilityIdentifier("fix.lab.save")
+                    .disabled(labText.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            .editAction()
         case .lab, .event, .observation:
             HStack(spacing: 10) {
                 Button { decideFact(item, accept: false) } label: { Text(L("fix.reject")).frame(maxWidth: .infinity) }
                     .buttonStyle(.secondary).accessibilityIdentifier("fix.reject")
+                // b24: a lab row's result can be typed by hand (the reading, a candidate from the same page, a censored value).
+                if case .lab = item.subject {
+                    // Compact (its own width), so 不采用 / 确认并下一条 keep room on a phone.
+                    Button { startLabEdit(item) } label: {
+                        Label(L("fix.lab.edit"), systemImage: "pencil").labelStyle(.titleAndIcon).lineLimit(1)
+                    }
+                    .buttonStyle(.secondary).fixedSize(horizontal: true, vertical: false).accessibilityIdentifier("fix.lab.edit")
+                }
                 if isMismatch(item) && mismatchChoice == "printed" {
                     // b20 (A20): 原文 chosen — a lab row takes the printed value (an edit, kept in the audit); other facts
                     // cannot be rewritten here, so the button says to reject it.
@@ -690,6 +717,7 @@ struct FixCardView: View {
     private func loadState() {
         invalid = false
         sawOriginal = false; mismatchChoice = nil; recognizedOpen = false; looked = nil
+        labEditing = false; labInvalid = false; labFocused = false; labText = ""; labUnit = ""
         guard let item = session.current else { return }
         text = ""; code = ""; missing = nil
         if let pid = item.patientId, let k = item.fieldKey, let v = model.currentValue(patientId: pid, fieldKey: k) {
@@ -769,7 +797,55 @@ struct FixCardView: View {
         if let v = parsed.value { l.value = v; l.valueText = "" } else { l.value = nil; l.valueText = e.consistency.printed }
         l.valueRaw = e.consistency.printed
         if !e.consistency.printedUnit.isEmpty { l.unit = Units.normalize(e.consistency.printedUnit) }
-        let edited = l
+        _ = pid
+        commitLabEdit(item, original: original, edited: l)
+    }
+
+    // MARK: 修改化验行 (b24)
+
+    private func startLabEdit(_ item: WorkItem) {
+        guard case .lab(let id) = item.subject, let l = model.lab(id) else { return }
+        labText = LabHandEdit.prefill(l)
+        labUnit = l.unit
+        // 原文 chosen on a page that differs: start from the printed value.
+        if isMismatch(item), mismatchChoice == "printed", let e = model.reviewEvidence(item) {
+            labText = e.consistency.printed
+            if !e.consistency.printedUnit.isEmpty { labUnit = e.consistency.printedUnit }
+        }
+        labInvalid = false
+        withAnimation(.snappy) { labEditing = true }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(250))
+            labFocused = true
+        }
+    }
+
+    private func cancelLabEdit() {
+        labFocused = false
+        withAnimation(.snappy) { labEditing = false }
+        labInvalid = false
+    }
+
+    /// 保存并下一条: the typed result read like a printed one; the same result as before confirms the row as it is.
+    private func saveLabEdit(_ item: WorkItem) {
+        guard case .lab(let id) = item.subject, let l = model.lab(id) else { return }
+        switch LabHandEdit.apply(labText, unit: labUnit, to: l) {
+        case .empty, .invalid:
+            labInvalid = true
+        case .unchanged:
+            labFocused = false
+            labEditing = false
+            decideFact(item, accept: true)
+        case .edited(let r):
+            labFocused = false
+            commitLabEdit(item, original: l, edited: r)
+        }
+    }
+
+    /// A lab row edited by hand (typed, or 采用原文值): 已修改 with who and when, an audit row old → new, undo for ~5 s;
+    /// in a spot check a changed card sends the whole batch back to one-by-one review.
+    private func commitLabEdit(_ item: WorkItem, original: LabResult, edited: LabResult) {
+        guard let pid = model.project?.id else { return }
         let savedIndex = session.index
         let ok = model.decide([.lab(original)], message: L("undo.edited"), seconds: AppModel.fixUndoSeconds,
                               onUndo: { session.index = savedIndex; loadState() }) { repo in
@@ -777,9 +853,84 @@ struct FixCardView: View {
             try repo.runDerivations(projectId: pid, actor: "rule")
         }
         if ok {
+            labEditing = false
             if let p = item.patientId { model.recordLastWork(patientId: p, fieldKey: item.fieldKey) }
             if request.audit != nil { auditFailed(); return }
             advance(from: item)
+        }
+    }
+
+    @ViewBuilder private func labEditor(_ item: WorkItem) -> some View {
+        if case .lab(let id) = item.subject, let l = model.lab(id) {
+            let cands = ReviewBatch.candidates(item, in: model.reviewContext)
+            VStack(alignment: .leading, spacing: 10) {
+                Label(L("fix.lab.editTitle"), systemImage: "pencil").font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.accent)
+                if !cands.isEmpty {
+                    // b24: the same item read more than once on this page — tap one to start from it, then change it if needed.
+                    Text(L("fix.lab.pickCandidate")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    FlowLayout(spacing: 8) {
+                        ForEach(Array(cands.enumerated()), id: \.offset) { i, c in
+                            let v = ReviewUnitText.strip(c.value, unit: c.unit)
+                            let on = labText.trimmingCharacters(in: .whitespaces) == v
+                            Button {
+                                labText = v
+                                if !c.unit.isEmpty { labUnit = c.unit }
+                                labInvalid = false
+                            } label: {
+                                Text(ReviewUnitText.join(c.value, unit: c.unit))
+                                    .font(Theme.mono(.subheadline, weight: .semibold))
+                                    .foregroundStyle(on ? Color.white : Theme.textPrimary)
+                                    .padding(.horizontal, 14).frame(minHeight: 40)
+                                    .background(on ? Theme.accentFill : Theme.surface, in: Capsule())
+                                    .overlay(Capsule().strokeBorder(on ? Color.clear : Theme.hairline, lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("fix.lab.candidate.\(i)")
+                            .accessibilityAddTraits(on ? .isSelected : [])
+                        }
+                    }
+                }
+                HStack(spacing: 10) {
+                    TextField(L("fix.lab.placeholder"), text: $labText)
+                        .font(.system(.title2, weight: .semibold).monospacedDigit())
+                        .keyboardType(l.value != nil ? .numbersAndPunctuation : .default)
+                        .autocorrectionDisabled().textInputAutocapitalization(.never)
+                        .focused($labFocused)
+                        .submitLabel(.done)
+                        .onSubmit { saveLabEdit(item) }
+                        .onChange(of: labText) { _, _ in labInvalid = false }
+                        .accessibilityIdentifier("fix.lab.input")
+                    Rectangle().fill(Theme.hairline).frame(width: 1, height: 28)
+                    TextField(L("lab.unit"), text: $labUnit)
+                        .font(Theme.body).foregroundStyle(Theme.textSecondary)
+                        .multilineTextAlignment(.trailing)
+                        .autocorrectionDisabled().textInputAutocapitalization(.never)
+                        .frame(width: 96)
+                        .onChange(of: labUnit) { _, _ in labInvalid = false }
+                        .accessibilityIdentifier("fix.lab.unit")
+                }
+                .padding(.horizontal, 16).frame(minHeight: 56)
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+                    .strokeBorder(labInvalid ? Theme.critical : (labFocused ? Theme.accent : Theme.hairline), lineWidth: labFocused || labInvalid ? 2 : 1))
+                if labInvalid {
+                    Text(L("fix.lab.invalid")).font(Theme.caption).foregroundStyle(Theme.critical)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("fix.lab.invalid")
+                }
+                Text(LF("fix.lab.was", ReviewUnitText.join(l.displayValue, unit: l.unit)))
+                    .font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                    .accessibilityIdentifier("fix.lab.was")
+                Text(L("fix.lab.hint")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .background(Theme.accentSoft.opacity(0.5), in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.accent, lineWidth: 1.5))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("fix.lab.editor")
         }
     }
 
