@@ -275,8 +275,18 @@ jobs:
           # Two clones of an already-available iPhone (no first-boot data migration of a fresh device type).
           BASE=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=[x for rt,xs in json.load(sys.stdin)['devices'].items() if 'iOS' in rt for x in xs if x['name'].startswith('iPhone 17')];print(d[0]['udid'])")
           t 120 xcrun simctl shutdown "$BASE" || true
-          A=$(xcrun simctl clone "$BASE" nearby-owner); B=$(xcrun simctl clone "$BASE" nearby-member)
-          for U in $A $B; do t 300 xcrun simctl boot $U || true; t 600 xcrun simctl bootstatus $U -b || true; t 300 xcrun simctl install $U "$APP"; done
+          inst() { for k in 1 2 3; do t 300 xcrun simctl install $1 "$APP" && return 0; sleep 20; done; return 1; }
+          # b19: the second fresh clone often stalled >10 min in first-boot data migration (LaunchServices/CoreLocation
+          # migrators) while the first one was running, and install then timed out. So only the owner migrates: boot it,
+          # install, shut it down, clone the member from the migrated owner, then boot both.
+          A=$(xcrun simctl clone "$BASE" nearby-owner)
+          t 300 xcrun simctl boot $A || true; t 1200 xcrun simctl bootstatus $A -b || true
+          inst $A
+          t 180 xcrun simctl shutdown $A || true
+          B=$(xcrun simctl clone $A nearby-member)
+          for U in $A $B; do t 300 xcrun simctl boot $U || true; done
+          for U in $A $B; do t 900 xcrun simctl bootstatus $U -b || true; done
+          xcrun simctl get_app_container $B $BID >/dev/null 2>&1 || inst $B
           t 600 xcrun simctl launch $A $BID -CA_UITEST -CA_NEARBY_SELFTEST owner -CA_DEVICE_ID nearby-owner
           DA=$(xcrun simctl get_app_container $A $BID data)/Documents
           for i in $(seq 1 60); do [ -f "$DA/nearby-invite.txt" ] && break; sleep 2; done
