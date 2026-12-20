@@ -973,7 +973,6 @@ struct FixCardView: View {
             .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
                 .strokeBorder(labInvalid ? Theme.critical : (labFocused || labUnitFocused ? Theme.accent : Theme.hairline),
                               lineWidth: labFocused || labUnitFocused || labInvalid ? 2 : 1))
-            .id("fix.inputAnchor")
             if labInvalid {
                 Text(L("fix.lab.invalid")).font(Theme.caption).foregroundStyle(Theme.critical)
                     .fixedSize(horizontal: false, vertical: true)
@@ -991,6 +990,8 @@ struct FixCardView: View {
                     .accessibilityIdentifier("fix.lab.inlineHint")
             }
         }
+        // b25: the whole block (input + 原读数 line) is scrolled above the keyboard.
+        .id("fix.inputAnchor")
     }
 
     // MARK: 冲突卡 (b25)
