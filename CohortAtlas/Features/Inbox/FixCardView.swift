@@ -646,7 +646,6 @@ struct FixCardView: View {
                 Button { saveLabEdit(item) } label: { Text(L("fix.saveNext")).frame(maxWidth: .infinity) }
                     .buttonStyle(.primary).accessibilityIdentifier("fix.lab.save")
                     .disabled(labText.trimmingCharacters(in: .whitespaces).isEmpty)
-                    .layoutPriority(1)
             }
             .editAction()
         case .lab, .event, .observation:
@@ -655,10 +654,11 @@ struct FixCardView: View {
                     .buttonStyle(.secondary).accessibilityIdentifier("fix.reject")
                 // b24: a lab row's result can be typed by hand (the reading, a candidate from the same page, a censored value).
                 if case .lab = item.subject {
+                    // Compact (its own width), so 不采用 / 确认并下一条 keep room on a phone.
                     Button { startLabEdit(item) } label: {
-                        Label(L("fix.lab.edit"), systemImage: "pencil").labelStyle(.titleAndIcon).frame(maxWidth: .infinity)
+                        Label(L("fix.lab.edit"), systemImage: "pencil").labelStyle(.titleAndIcon).lineLimit(1)
                     }
-                    .buttonStyle(.secondary).accessibilityIdentifier("fix.lab.edit")
+                    .buttonStyle(.secondary).fixedSize(horizontal: true, vertical: false).accessibilityIdentifier("fix.lab.edit")
                 }
                 if isMismatch(item) && mismatchChoice == "printed" {
                     // b20 (A20): 原文 chosen — a lab row takes the printed value (an edit, kept in the audit); other facts
@@ -906,7 +906,7 @@ struct FixCardView: View {
                         .font(Theme.body).foregroundStyle(Theme.textSecondary)
                         .multilineTextAlignment(.trailing)
                         .autocorrectionDisabled().textInputAutocapitalization(.never)
-                        .frame(maxWidth: 120)
+                        .frame(width: 96)
                         .onChange(of: labUnit) { _, _ in labInvalid = false }
                         .accessibilityIdentifier("fix.lab.unit")
                 }

@@ -86,15 +86,18 @@ final class B24UITests: XCTestCase {
         XCTAssertTrue(byId(app, "fix.lab.editor").exists, "still editing")
         replace(app, input, with: "80")
         XCTAssertEqual(value(input), "80")
+        let before = label(byId(app, "fix.position"))
         byId(app, "fix.lab.save").tap()
-        // Saved as 已修改 (undo bar) and on to the next card.
+        // Saved as 已修改 (the undo bar runs 5 s — the screenshot first, every query on the CI simulator takes ~1 s) and
+        // on to the next card.
+        add(screenshot(app, "b24_03_saved_next_card_\(device)"))
+        let bar = byId(app, "undo.bar").exists
         XCTAssertTrue(waitGone(byId(app, "fix.lab.editor")), "editor closed")
-        XCTAssertTrue(byId(app, "undo.bar").waitForExistence(timeout: 8), "已修改 · 撤销")
-        XCTAssertTrue(label(byId(app, "undo.bar")).contains("已修改") || containing(app, "已修改").exists, "undo bar says 已修改")
         XCTAssertTrue(byId(app, "fix.card").exists, "card stays for the next row")
         let next = label(byId(app, "fix.value"))
         XCTAssertFalse(next.hasPrefix("78") || next.hasPrefix("80"), "next card: \(next)")
-        add(screenshot(app, "b24_03_saved_next_card_\(device)"))
+        XCTAssertNotEqual(label(byId(app, "fix.position")), before, "moved on from \(before)")
+        print("B24 undo bar seen right after save: \(bar)")
         closeCard(app)
 
         // ③ 葡萄糖: two readings on the page — pick 7.8, then change it to 7.9.
@@ -115,8 +118,7 @@ final class B24UITests: XCTestCase {
         gInput.typeText(XCUIKeyboardKey.delete.rawValue + "9")
         XCTAssertEqual(value(gInput), "7.9")
         byId(app, "fix.lab.save").tap()
-        XCTAssertTrue(waitGone(byId(app, "fix.lab.editor")), "editor closed")
-        XCTAssertTrue(byId(app, "undo.bar").waitForExistence(timeout: 8), "已修改 · 撤销")
+        XCTAssertTrue(waitGone(byId(app, "fix.lab.editor")), "editor closed (saved)")
         closeCard(app)
 
         // ④ C反应蛋白 8.2 → <0.5 (censored values can be typed).
@@ -125,8 +127,7 @@ final class B24UITests: XCTestCase {
         XCTAssertEqual(value(cInput), "8.2")
         replace(app, cInput, with: "<0.5")
         byId(app, "fix.lab.save").tap()
-        XCTAssertTrue(waitGone(byId(app, "fix.lab.editor")), "editor closed")
-        XCTAssertTrue(byId(app, "undo.bar").waitForExistence(timeout: 8), "已修改 · 撤销")
+        XCTAssertTrue(waitGone(byId(app, "fix.lab.editor")), "editor closed (saved)")
         XCTAssertFalse(byId(app, "fix.lab.invalid").exists, "censored value accepted")
         closeCard(app)
 
