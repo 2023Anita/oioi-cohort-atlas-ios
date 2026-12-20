@@ -1828,3 +1828,9 @@ from strings_b24 import B24 as _B24
 for _k, _v in _B24.items():
     T[_k] = tuple(_v[:4])
     B16_HANT[_k] = _v[4]
+
+# b25 (化验行直接修改；冲突卡逐条修改 / 保留这个其余不采用): five-language rows, zh-Hant via the same table.
+from strings_b25 import B25 as _B25
+for _k, _v in _B25.items():
+    T[_k] = tuple(_v[:4])
+    B16_HANT[_k] = _v[4]

@@ -27616,6 +27616,216 @@
         }
       }
     },
+    "fix.dup.keepOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diesen behalten, andere verwerfen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep this, reject the others"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これを残し、他は不採用"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留这个，其余不采用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留這個，其餘不採用"
+          }
+        }
+      }
+    },
+    "fix.dup.kept": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einer behalten, andere verworfen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kept one, rejected the others"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一つを残し、他は不採用にしました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保留一条，其余不采用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保留一條，其餘不採用"
+          }
+        }
+      }
+    },
+    "fix.dup.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ergebnisse angleichen oder nur eines behalten, dann ist der Konflikt gelöst; Änderungen gelten als „Geändert“, alt → neu steht im Prüfprotokoll."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make the results agree, or keep only one, and the conflict is resolved; changes are saved as Edited with old → new in the audit log."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "結果を一致させるか一つだけ残すと競合は解消します。変更は「修正済み」となり、元の値→新しい値が監査ログに記録されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把结果改成一致，或只保留一条，冲突即解决；改动记为“已修改”，原值→新值写入审计日志。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把結果改成一致，或只保留一條，衝突即解決；改動記為「已修改」，原值→新值寫入稽核日誌。"
+          }
+        }
+      }
+    },
+    "fix.dup.save": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Änderung sichern"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save change"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修正を保存"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存修改"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "儲存修改"
+          }
+        }
+      }
+    },
+    "fix.dup.tapHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einen antippen: oben erscheint das Original, hier direkt änderbar"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap one: its original shows above and you can change it right here"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一つをタップすると上に原本が表示され、ここで直接修正できます"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点一条：上方显示它的原件，并可在这里直接修改"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "點一條：上方顯示它的原件，並可在這裡直接修改"
+          }
+        }
+      }
+    },
+    "fix.dup.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Widersprüchliche Ergebnisse"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conflicting results"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "食い違う結果"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "冲突的结果"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "衝突的結果"
+          }
+        }
+      }
+    },
     "fix.extracted": {
       "extractionState": "manual",
       "localizations": {
@@ -27651,72 +27861,37 @@
         }
       }
     },
-    "fix.lab.edit": {
+    "fix.hideKeyboard": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ändern"
+            "value": "Tastatur ausblenden"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Edit"
+            "value": "Hide keyboard"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "修正"
+            "value": "キーボードを閉じる"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "修改"
+            "value": "收起键盘"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "修改"
-          }
-        }
-      }
-    },
-    "fix.lab.editTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Laborwert ändern"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edit lab result"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "検査結果を修正"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "修改化验结果"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "修改檢驗結果"
+            "value": "收起鍵盤"
           }
         }
       }
@@ -27752,6 +27927,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "可輸入 <0.5、>2500、1:320、陰性。儲存後記為「已修改」，原值→新值寫入稽核日誌，5 秒內可復原。"
+          }
+        }
+      }
+    },
+    "fix.lab.inlineHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direkt hier änderbar; auch <0.5, >2500, 1:320 oder negativ möglich"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can change it here; <0.5, >2500, 1:320 or negative also work"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ここで直接修正できます。<0.5、>2500、1:320、陰性も入力できます"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可直接修改；可输入 <0.5、>2500、1:320、阴性"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可直接修改；可輸入 <0.5、>2500、1:320、陰性"
           }
         }
       }

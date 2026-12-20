@@ -41,12 +41,15 @@ struct FixCardView: View {
     @State private var auditPassed: Set<String> = []
     /// b19 抽检: the taken cards as they were before, undone together with the batch.
     @State private var auditUndo: [ReviewUndo] = []
-    /// b24 修改化验行: the lab row's result typed by hand (prefilled with the reading), its unit, and whether it reads.
-    @State private var labEditing = false
+    /// b24 修改化验行 / b25: the lab row's result is an input on the card itself (prefilled with the reading, its unit
+    /// beside it) — as on a value card, no 修改 to press first. Changed → 已修改 with old → new in the audit.
     @State private var labText = ""
     @State private var labUnit = ""
     @State private var labInvalid = false
     @FocusState private var labFocused: Bool
+    @FocusState private var labUnitFocused: Bool
+    /// b25 冲突卡: the conflicting lab row opened for editing (its original is shown above, the input under the row).
+    @State private var conflictPick: String?
 
     init(request: FixCardRequest) {
         self.request = request
@@ -69,18 +72,20 @@ struct FixCardView: View {
                             ScrollView { originalCard(item).padding(.top, 4) }
                                 .frame(width: geo.size.width - right - 48)
                             VStack(spacing: 0) {
-                                ScrollView {
-                                    VStack(alignment: .leading, spacing: 12) {
-                                        subjectCard(item)
-                                        if labEditing { labEditor(item) }
-                                        valueCard(item)
-                                        content(item)
-                                        recognizedCard(item)
+                                ScrollViewReader { proxy in
+                                    ScrollView {
+                                        VStack(alignment: .leading, spacing: 12) {
+                                            subjectCard(item)
+                                            valueCard(item)
+                                            content(item)
+                                            recognizedCard(item)
+                                        }
+                                        .padding(.top, 4).padding(.bottom, 12)
                                     }
-                                    .padding(.top, 4).padding(.bottom, 12)
+                                    .scrollDismissesKeyboard(.interactively)
+                                    .scrollBounceBehavior(.basedOnSize)
+                                    .onChange(of: anyFocus) { _, on in if on { revealInput(proxy) } }
                                 }
-                                .scrollDismissesKeyboard(.interactively)
-                                .scrollBounceBehavior(.basedOnSize)
                                 actions(item).clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                             }
                             .frame(width: right)
@@ -88,22 +93,24 @@ struct FixCardView: View {
                         .padding(.horizontal, 16)
                     } else {
                         VStack(spacing: 0) {
-                            ScrollView {
-                                VStack(alignment: .leading, spacing: 12) {
-                                    subjectCard(item)
-                                    // b24: the editor right under the subject, so it stays on the first screen with the keyboard up.
-                                    if labEditing { labEditor(item) }
-                                    originalCard(item)
-                                    valueCard(item)
-                                    content(item)
-                                    recognizedCard(item)
+                            ScrollViewReader { proxy in
+                                ScrollView {
+                                    VStack(alignment: .leading, spacing: 12) {
+                                        subjectCard(item)
+                                        originalCard(item)
+                                        valueCard(item)
+                                        content(item)
+                                        recognizedCard(item)
+                                    }
+                                    .frame(maxWidth: 760)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 24)
                                 }
-                                .frame(maxWidth: 760)
-                                .frame(maxWidth: .infinity)
-                                .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 24)
+                                .scrollDismissesKeyboard(.interactively)
+                                .scrollBounceBehavior(.basedOnSize)
+                                // b25: with the keyboard up the input (lab or value) is scrolled into view above the buttons.
+                                .onChange(of: anyFocus) { _, on in if on { revealInput(proxy) } }
                             }
-                            .scrollDismissesKeyboard(.interactively)
-                            .scrollBounceBehavior(.basedOnSize)
                             actions(item)
                         }
                     }
@@ -193,7 +200,8 @@ struct FixCardView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !item.findings.isEmpty {
-                ForEach(item.findings.prefix(3), id: \.id) { i in
+                // b25: a conflict group carries one finding per result, all reading the same — each sentence once.
+                ForEach(DuplicateConflict.unique(item.findings).prefix(3), id: \.id) { i in
                     Label(model.qcMessage(i), systemImage: i.severity == .error ? "exclamationmark.triangle.fill" : "exclamationmark.circle")
                         .font(Theme.caption).foregroundStyle(i.severity == .error ? Theme.critical : Theme.caution)
                         .fixedSize(horizontal: false, vertical: true)
@@ -234,6 +242,12 @@ struct FixCardView: View {
         if case .gap(let pid, let key) = item.subject {
             guard let f = model.field(key), let l = model.candidateLab(patientId: pid, field: f) else { return nil }
             docId = l.sourceDocumentId; page = l.sourcePage; box = l.sourceBox
+        } else if case .qcGroup = item.subject {
+            // b25: the opened conflict row's original, else the first row that has one.
+            let rows = conflictLabs(item)
+            guard let l = rows.first(where: { $0.id == conflictPick && $0.sourceDocumentId != nil })
+                    ?? rows.first(where: { $0.sourceDocumentId != nil }) else { return nil }
+            docId = l.sourceDocumentId; page = l.sourcePage; box = l.sourceBox
         } else if let e = model.reviewEvidence(item) {
             docId = e.documentId ?? item.documentId; page = e.page; box = e.box
         } else {
@@ -269,6 +283,7 @@ struct FixCardView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("fix.original")
         .task(id: item.id) { await lookUp(item) }
+        .id("fix.original.\(item.id).\(conflictPick ?? "")")
     }
 
     /// A value with no stored place is looked up once (text layer words / OCR of the page that holds it).
@@ -366,17 +381,33 @@ struct FixCardView: View {
         if !cands.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Label(L("review.candidates.title"), systemImage: "list.bullet.rectangle").font(Theme.caption.weight(.bold)).foregroundStyle(Theme.caution)
-                ForEach(Array(cands.enumerated()), id: \.offset) { _, c in
-                    HStack(spacing: 6) {
-                        Image(systemName: c.isOwn ? "largecircle.fill.circle" : "circle").font(.caption).foregroundStyle(c.isOwn ? Theme.accent : Theme.textTertiary)
+                let isLab: Bool = { if case .lab = item.subject { return true } else { return false } }()
+                ForEach(Array(cands.enumerated()), id: \.offset) { i, c in
+                    // b25: on a lab card the readings are tappable — the one tapped goes into the input below.
+                    let on = isLab ? labText.trimmingCharacters(in: .whitespaces) == ReviewUnitText.strip(c.value, unit: c.unit) : c.isOwn
+                    let row = HStack(spacing: 6) {
+                        Image(systemName: on ? "largecircle.fill.circle" : "circle").font(.caption).foregroundStyle(on ? Theme.accent : Theme.textTertiary)
                         Text(c.name).font(Theme.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
                         Spacer(minLength: 4)
-                        Text(ReviewUnitText.join(c.value, unit: c.unit)).font(Theme.mono(.caption, weight: c.isOwn ? .semibold : .regular))
+                        Text(ReviewUnitText.join(c.value, unit: c.unit)).font(Theme.mono(.caption, weight: on ? .semibold : .regular))
                             .foregroundStyle(c.excluded ? Theme.textTertiary : Theme.textPrimary)
                             .strikethrough(c.excluded)
                     }
+                    if isLab {
+                        Button { pickLabCandidate(c) } label: { row.frame(minHeight: 32).contentShape(Rectangle()) }
+                            .buttonStyle(.plain)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("fix.lab.candidate.\(i)")
+                            .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                    } else {
+                        row
+                    }
                 }
-                Text(L("review.candidates.note")).font(Theme.caption).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                if isLab {
+                    Text(L("fix.lab.pickCandidate")).font(Theme.caption).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text(L("review.candidates.note")).font(Theme.caption).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                }
             }
             .padding(10)
             .background(Theme.cautionSoft, in: RoundedRectangle(cornerRadius: Theme.smallRadius, style: .continuous))
@@ -409,6 +440,16 @@ struct FixCardView: View {
         return Button {
             mismatchChoice = id
             if case .value = session.current?.subject { text = value; missing = nil }
+            // b25: on a lab card the choice goes into the input (原文 → the printed value and unit; 抽取 → the reading).
+            if let cur = session.current, case .lab(let lid) = cur.subject, let l = model.lab(lid), let e = model.reviewEvidence(cur) {
+                if id == "printed" {
+                    labText = e.consistency.printed.trimmingCharacters(in: .whitespaces)
+                    if !e.consistency.printedUnit.isEmpty { labUnit = e.consistency.printedUnit }
+                } else {
+                    labText = LabHandEdit.prefill(l); labUnit = l.unit
+                }
+                labInvalid = false
+            }
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(.subheadline, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.textPrimary)
@@ -457,8 +498,14 @@ struct FixCardView: View {
         switch item.subject {
         case .syncConflict(let id):
             if let c = model.workQueue.conflictDetails[id] { conflictContent(c, item) }
-        case .lab, .event, .observation:
+        case .lab(let id):
             factContent(item)
+            if let l = model.lab(id) { labInputBox(l) { labPrimary(item) } }
+        case .event, .observation:
+            factContent(item)
+        case .qcGroup:
+            if conflictLabs(item).count > 1 { conflictRows(item) }
+            else { Text(L("fix.qc.openPatient")).font(Theme.caption).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true) }
         default:
             if let k = item.fieldKey, let f = model.field(k), item.patientId != nil {
                 valueInput(f, item)
@@ -501,7 +548,9 @@ struct FixCardView: View {
                         .onChange(of: text) { _, t in if !t.isEmpty { missing = nil }; invalid = false }
                         .accessibilityIdentifier("fix.input")
                     if !f.unit.isEmpty { Text(f.unit).font(Theme.body).foregroundStyle(Theme.textSecondary) }
+                    if inputFocused { hideKeyboardButton }
                 }
+                .id("fix.inputAnchor")
                 .padding(.horizontal, 16).frame(minHeight: 56)
                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
@@ -608,6 +657,8 @@ struct FixCardView: View {
     @ViewBuilder private func actions(_ item: WorkItem) -> some View {
         VStack(spacing: 10) {
             primaryAction(item)
+            // b25: while typing, only the main buttons stay above the keyboard (打开原文 / 去患者页 come back after).
+            if !anyFocus {
             HStack(spacing: 10) {
                 if let docId = sourceDocument(item) {
                     Button { leave { model.openDocument(docId) } } label: { Label(L("fix.openSource"), systemImage: "doc.text").frame(maxWidth: .infinity) }
@@ -622,6 +673,7 @@ struct FixCardView: View {
                         .buttonStyle(.quiet)
                         .accessibilityIdentifier("fix.openPatient")
                 }
+            }
             }
         }
         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 12)
@@ -638,38 +690,27 @@ struct FixCardView: View {
                     .buttonStyle(.primary).accessibilityIdentifier("fix.conflict.takeTheirs")
             }
             .editAction()
-        case .lab where labEditing:
-            // b24: 修改 open — 取消 puts the card back, 保存并下一条 writes the hand edit (已修改, kept in the audit).
+        case .lab:
+            // b25: 不采用 · 确认并下一条, as on a value card — the input above is already editable (no 修改 button).
             HStack(spacing: 10) {
-                Button { cancelLabEdit() } label: { Text(L("common.cancel")).frame(maxWidth: .infinity) }
-                    .buttonStyle(.secondary).accessibilityIdentifier("fix.lab.cancel")
-                Button { saveLabEdit(item) } label: { Text(L("fix.saveNext")).frame(maxWidth: .infinity) }
-                    .buttonStyle(.primary).accessibilityIdentifier("fix.lab.save")
-                    .disabled(labText.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button { decideFact(item, accept: false) } label: { Text(L("fix.reject")).frame(maxWidth: .infinity) }
+                    .buttonStyle(.secondary).frame(maxWidth: 130).accessibilityIdentifier("fix.reject")
+                Button { labPrimary(item) } label: {
+                    Text(labPrimaryTitle(item)).lineLimit(2).minimumScaleFactor(0.85).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.primary).accessibilityIdentifier("fix.accept")
+                .disabled(labText.trimmingCharacters(in: .whitespaces).isEmpty
+                          || (isMismatch(item) && mismatchChoice == nil && !labChanged(item)))
             }
             .editAction()
-        case .lab, .event, .observation:
+        case .event, .observation:
             HStack(spacing: 10) {
                 Button { decideFact(item, accept: false) } label: { Text(L("fix.reject")).frame(maxWidth: .infinity) }
                     .buttonStyle(.secondary).accessibilityIdentifier("fix.reject")
-                // b24: a lab row's result can be typed by hand (the reading, a candidate from the same page, a censored value).
-                if case .lab = item.subject {
-                    // Compact (its own width), so 不采用 / 确认并下一条 keep room on a phone.
-                    Button { startLabEdit(item) } label: {
-                        Label(L("fix.lab.edit"), systemImage: "pencil").labelStyle(.titleAndIcon).lineLimit(1)
-                    }
-                    .buttonStyle(.secondary).fixedSize(horizontal: true, vertical: false).accessibilityIdentifier("fix.lab.edit")
-                }
                 if isMismatch(item) && mismatchChoice == "printed" {
-                    // b20 (A20): 原文 chosen — a lab row takes the printed value (an edit, kept in the audit); other facts
-                    // cannot be rewritten here, so the button says to reject it.
-                    if case .lab = item.subject {
-                        Button { takePrinted(item) } label: { Text(L("fix.takePrinted")).frame(maxWidth: .infinity) }
-                            .buttonStyle(.primary).accessibilityIdentifier("fix.accept")
-                    } else {
-                        Button {} label: { Text(L("fix.printedReject")).frame(maxWidth: .infinity) }
-                            .buttonStyle(.primary).disabled(true).accessibilityIdentifier("fix.accept")
-                    }
+                    // b20 (A20): 原文 chosen — other facts cannot be rewritten here, so the button says to reject it.
+                    Button {} label: { Text(L("fix.printedReject")).frame(maxWidth: .infinity) }
+                        .buttonStyle(.primary).disabled(true).accessibilityIdentifier("fix.accept")
                 } else {
                     Button { decideFact(item, accept: true) } label: { Text(mustChoose(item) ?? L("fix.acceptNext")).frame(maxWidth: .infinity) }
                         .buttonStyle(.primary).accessibilityIdentifier("fix.accept")
@@ -717,8 +758,12 @@ struct FixCardView: View {
     private func loadState() {
         invalid = false
         sawOriginal = false; mismatchChoice = nil; recognizedOpen = false; looked = nil
-        labEditing = false; labInvalid = false; labFocused = false; labText = ""; labUnit = ""
+        labInvalid = false; labFocused = false; labUnitFocused = false; labText = ""; labUnit = ""; conflictPick = nil
         guard let item = session.current else { return }
+        if case .lab(let id) = item.subject, let l = model.lab(id) {
+            labText = LabHandEdit.prefill(l)
+            labUnit = l.unit
+        }
         text = ""; code = ""; missing = nil
         if let pid = item.patientId, let k = item.fieldKey, let v = model.currentValue(patientId: pid, fieldKey: k) {
             text = v.value ?? ""
@@ -801,45 +846,73 @@ struct FixCardView: View {
         commitLabEdit(item, original: original, edited: l)
     }
 
-    // MARK: 修改化验行 (b24)
+    // MARK: 化验行直接修改 (b24 → b25)
 
-    private func startLabEdit(_ item: WorkItem) {
-        guard case .lab(let id) = item.subject, let l = model.lab(id) else { return }
-        labText = LabHandEdit.prefill(l)
-        labUnit = l.unit
-        // 原文 chosen on a page that differs: start from the printed value.
-        if isMismatch(item), mismatchChoice == "printed", let e = model.reviewEvidence(item) {
-            labText = e.consistency.printed
-            if !e.consistency.printedUnit.isEmpty { labUnit = e.consistency.printedUnit }
-        }
-        labInvalid = false
-        withAnimation(.snappy) { labEditing = true }
+    /// Some input on the card has the keyboard.
+    private var anyFocus: Bool { labFocused || labUnitFocused || inputFocused }
+
+    private func revealInput(_ proxy: ScrollViewProxy) {
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(250))
-            labFocused = true
+            // After the keyboard has moved the buttons up.
+            try? await Task.sleep(for: .milliseconds(350))
+            withAnimation(.snappy) { proxy.scrollTo("fix.inputAnchor", anchor: .bottom) }
         }
     }
 
-    private func cancelLabEdit() {
-        labFocused = false
-        withAnimation(.snappy) { labEditing = false }
-        labInvalid = false
+    private func hideKeyboard() { labFocused = false; labUnitFocused = false; inputFocused = false }
+
+    /// The input no longer shows the row's own reading and unit.
+    private func labChanged(_ item: WorkItem) -> Bool {
+        guard case .lab(let id) = item.subject, let l = model.lab(id) else { return false }
+        return labChangedFor(l)
     }
 
-    /// 保存并下一条: the typed result read like a printed one; the same result as before confirms the row as it is.
-    private func saveLabEdit(_ item: WorkItem) {
+    private func labChangedFor(_ l: LabResult) -> Bool {
+        labText.trimmingCharacters(in: .whitespaces) != LabHandEdit.prefill(l)
+            || Units.normalize(labUnit.trimmingCharacters(in: .whitespaces)) != Units.normalize(l.unit)
+    }
+
+    /// 确认并下一条 while the input shows the reading; 保存并下一条 once it was changed (as on a value card); 采用原文值
+    /// when 原文 was chosen and the input holds the printed value.
+    private func labPrimaryTitle(_ item: WorkItem) -> String {
+        if isMismatch(item), mismatchChoice == "printed", labHoldsPrinted(item) { return L("fix.takePrinted") }
+        if labChanged(item) { return L("fix.saveNext") }
+        return mustChoose(item) ?? L("fix.acceptNext")
+    }
+
+    private func labHoldsPrinted(_ item: WorkItem) -> Bool {
+        guard let e = model.reviewEvidence(item) else { return false }
+        let t = labText.trimmingCharacters(in: .whitespaces)
+        return t == e.consistency.printed.trimmingCharacters(in: .whitespaces)
+            && (e.consistency.printedUnit.isEmpty || Units.normalize(labUnit) == Units.normalize(e.consistency.printedUnit))
+    }
+
+    /// The input read like a printed result: unchanged → confirmed as it is; changed → 已修改 (old → new in the audit).
+    private func labPrimary(_ item: WorkItem) {
         guard case .lab(let id) = item.subject, let l = model.lab(id) else { return }
+        if isMismatch(item), mismatchChoice == "printed", labHoldsPrinted(item) {
+            labFocused = false; labUnitFocused = false
+            takePrinted(item)
+            return
+        }
         switch LabHandEdit.apply(labText, unit: labUnit, to: l) {
         case .empty, .invalid:
             labInvalid = true
         case .unchanged:
-            labFocused = false
-            labEditing = false
+            if isMismatch(item) && mismatchChoice == nil { return }
+            labFocused = false; labUnitFocused = false
             decideFact(item, accept: true)
         case .edited(let r):
-            labFocused = false
+            labFocused = false; labUnitFocused = false
             commitLabEdit(item, original: l, edited: r)
         }
+    }
+
+    /// The same item read more than once on this page: tapping a reading puts it (and its unit) into the input.
+    private func pickLabCandidate(_ c: ReviewCandidate) {
+        labText = ReviewUnitText.strip(c.value, unit: c.unit)
+        if !c.unit.isEmpty { labUnit = c.unit }
+        labInvalid = false
     }
 
     /// A lab row edited by hand (typed, or 采用原文值): 已修改 with who and when, an audit row old → new, undo for ~5 s;
@@ -853,84 +926,239 @@ struct FixCardView: View {
             try repo.runDerivations(projectId: pid, actor: "rule")
         }
         if ok {
-            labEditing = false
             if let p = item.patientId { model.recordLastWork(patientId: p, fieldKey: item.fieldKey) }
             if request.audit != nil { auditFailed(); return }
             advance(from: item)
         }
     }
 
-    @ViewBuilder private func labEditor(_ item: WorkItem) -> some View {
-        if case .lab(let id) = item.subject, let l = model.lab(id) {
-            let cands = ReviewBatch.candidates(item, in: model.reviewContext)
-            VStack(alignment: .leading, spacing: 10) {
-                Label(L("fix.lab.editTitle"), systemImage: "pencil").font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.accent)
-                if !cands.isEmpty {
-                    // b24: the same item read more than once on this page — tap one to start from it, then change it if needed.
-                    Text(L("fix.lab.pickCandidate")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    FlowLayout(spacing: 8) {
-                        ForEach(Array(cands.enumerated()), id: \.offset) { i, c in
-                            let v = ReviewUnitText.strip(c.value, unit: c.unit)
-                            let on = labText.trimmingCharacters(in: .whitespaces) == v
-                            Button {
-                                labText = v
-                                if !c.unit.isEmpty { labUnit = c.unit }
-                                labInvalid = false
-                            } label: {
-                                Text(ReviewUnitText.join(c.value, unit: c.unit))
-                                    .font(Theme.mono(.subheadline, weight: .semibold))
-                                    .foregroundStyle(on ? Color.white : Theme.textPrimary)
-                                    .padding(.horizontal, 14).frame(minHeight: 40)
-                                    .background(on ? Theme.accentFill : Theme.surface, in: Capsule())
-                                    .overlay(Capsule().strokeBorder(on ? Color.clear : Theme.hairline, lineWidth: 1))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("fix.lab.candidate.\(i)")
-                            .accessibilityAddTraits(on ? .isSelected : [])
-                        }
-                    }
-                }
-                HStack(spacing: 10) {
-                    TextField(L("fix.lab.placeholder"), text: $labText)
-                        .font(.system(.title2, weight: .semibold).monospacedDigit())
-                        .keyboardType(l.value != nil ? .numbersAndPunctuation : .default)
-                        .autocorrectionDisabled().textInputAutocapitalization(.never)
-                        .focused($labFocused)
-                        .submitLabel(.done)
-                        .onSubmit { saveLabEdit(item) }
-                        .onChange(of: labText) { _, _ in labInvalid = false }
-                        .accessibilityIdentifier("fix.lab.input")
-                    Rectangle().fill(Theme.hairline).frame(width: 1, height: 28)
-                    TextField(L("lab.unit"), text: $labUnit)
-                        .font(Theme.body).foregroundStyle(Theme.textSecondary)
-                        .multilineTextAlignment(.trailing)
-                        .autocorrectionDisabled().textInputAutocapitalization(.never)
-                        .frame(width: 96)
-                        .onChange(of: labUnit) { _, _ in labInvalid = false }
-                        .accessibilityIdentifier("fix.lab.unit")
-                }
-                .padding(.horizontal, 16).frame(minHeight: 56)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
-                    .strokeBorder(labInvalid ? Theme.critical : (labFocused ? Theme.accent : Theme.hairline), lineWidth: labFocused || labInvalid ? 2 : 1))
-                if labInvalid {
-                    Text(L("fix.lab.invalid")).font(Theme.caption).foregroundStyle(Theme.critical)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("fix.lab.invalid")
-                }
-                Text(LF("fix.lab.was", ReviewUnitText.join(l.displayValue, unit: l.unit)))
-                    .font(Theme.caption).foregroundStyle(Theme.textSecondary)
+    /// b25: closes the keyboard (the buttons under the card come back).
+    private var hideKeyboardButton: some View {
+        Button { hideKeyboard() } label: {
+            Image(systemName: "keyboard.chevron.compact.down").font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Theme.textSecondary).frame(width: 40, height: 40)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L("fix.hideKeyboard"))
+        .accessibilityIdentifier("fix.hideKeyboard")
+    }
+
+    /// b25: the lab row's result as an input, as on a value card — prefilled with the reading, the unit beside it (it
+    /// can be changed too). Changed, it shows the reading it replaces; letters on a number row are refused in red.
+    @ViewBuilder private func labInputBox(_ l: LabResult, onSubmit: @escaping () -> Void) -> some View {
+        let changed = labChangedFor(l)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                TextField(L("fix.lab.placeholder"), text: $labText)
+                    .font(.system(.title2, weight: .semibold).monospacedDigit())
+                    .keyboardType(l.value != nil ? .numbersAndPunctuation : .default)
+                    .autocorrectionDisabled().textInputAutocapitalization(.never)
+                    .focused($labFocused)
+                    .submitLabel(.next)
+                    .onSubmit(onSubmit)
+                    .onChange(of: labText) { _, _ in labInvalid = false }
+                    .accessibilityIdentifier("fix.lab.input")
+                TextField(L("lab.unit"), text: $labUnit)
+                    .font(Theme.body).foregroundStyle(Theme.textSecondary)
+                    .multilineTextAlignment(.trailing)
+                    .autocorrectionDisabled().textInputAutocapitalization(.never)
+                    .focused($labUnitFocused)
+                    .frame(width: 84)
+                    .onChange(of: labUnit) { _, _ in labInvalid = false }
+                    .accessibilityIdentifier("fix.lab.unit")
+                if labFocused || labUnitFocused { hideKeyboardButton }
+            }
+            .padding(.horizontal, 16).frame(minHeight: 56)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+                .strokeBorder(labInvalid ? Theme.critical : (labFocused || labUnitFocused ? Theme.accent : Theme.hairline),
+                              lineWidth: labFocused || labUnitFocused || labInvalid ? 2 : 1))
+            .id("fix.inputAnchor")
+            if labInvalid {
+                Text(L("fix.lab.invalid")).font(Theme.caption).foregroundStyle(Theme.critical)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("fix.lab.invalid")
+            }
+            if changed {
+                Label(LF("fix.lab.was", ReviewUnitText.join(l.displayValue, unit: l.unit)), systemImage: "pencil")
+                    .font(Theme.caption.weight(.semibold)).foregroundStyle(Theme.accent)
                     .accessibilityIdentifier("fix.lab.was")
                 Text(L("fix.lab.hint")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(L("fix.lab.inlineHint")).font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("fix.lab.inlineHint")
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14)
-            .background(Theme.accentSoft.opacity(0.5), in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.accent, lineWidth: 1.5))
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("fix.lab.editor")
+        }
+    }
+
+    // MARK: 冲突卡 (b25)
+
+    /// The lab rows behind a 同一时间有不同结果 item (every row of the contradiction, also those waiting on their own card).
+    private func conflictLabs(_ item: WorkItem) -> [LabResult] {
+        DuplicateConflict.labIds(item.findings, all: model.qcIssues).compactMap { model.lab($0) }
+    }
+
+    private func statusText(_ s: ReviewStatus) -> String {
+        switch s {
+        case .pending: L("review.status.pending")
+        case .accepted: L("review.status.accepted")
+        case .edited: L("review.status.edited")
+        case .rejected: L("review.status.rejected")
+        }
+    }
+
+    /// Each conflicting result as a row (value + unit, status, source, day, record); tap → its original above and an
+    /// input under it, with 保存修改 and 保留这个、其余不采用.
+    @ViewBuilder private func conflictRows(_ item: WorkItem) -> some View {
+        let rows = conflictLabs(item)
+        VStack(alignment: .leading, spacing: 10) {
+            Label(L("fix.dup.title"), systemImage: "arrow.triangle.branch").font(Theme.caption.weight(.bold)).foregroundStyle(Theme.critical)
+            Text(L("fix.dup.tapHint")).font(Theme.caption).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+            ForEach(Array(rows.enumerated()), id: \.element.id) { i, l in
+                let on = conflictPick == l.id
+                VStack(alignment: .leading, spacing: 10) {
+                    Button { pickConflict(l) } label: { conflictRow(l, on: on) }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("fix.dup.row.\(i)")
+                        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                    if on {
+                        labInputBox(l) { saveConflictEdit(item, l) }
+                        HStack(spacing: 10) {
+                            Button { keepOnly(item, l) } label: {
+                                Text(L("fix.dup.keepOnly")).lineLimit(2).minimumScaleFactor(0.85).frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.secondary).accessibilityIdentifier("fix.dup.keepOnly")
+                            Button { saveConflictEdit(item, l) } label: { Text(L("fix.dup.save")).frame(maxWidth: .infinity) }
+                                .buttonStyle(.primary).accessibilityIdentifier("fix.dup.save")
+                                .disabled(!labChangedFor(l))
+                        }
+                    }
+                }
+                .padding(12)
+                .background(on ? Theme.accentSoft.opacity(0.5) : Theme.surface, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+                    .strokeBorder(on ? Theme.accent : Theme.hairline, lineWidth: on ? 1.5 : 1))
+            }
+            Text(L("fix.dup.note")).font(Theme.caption).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("fix.dup")
+    }
+
+    private func conflictRow(_ l: LabResult, on: Bool) -> some View {
+        let doc = model.document(l.sourceDocumentId)
+        let day = (l.reportedAt ?? l.sampledAt).map { DayMath.iso($0, time: false) } ?? "—"
+        return HStack(alignment: .center, spacing: 10) {
+            Image(systemName: on ? "largecircle.fill.circle" : "circle").foregroundStyle(on ? Theme.accent : Theme.textTertiary)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(l.displayValue).font(.system(.title3, weight: .semibold)).monospacedDigit()
+                        .foregroundStyle(l.reviewStatus == .rejected ? Theme.textTertiary : Theme.textPrimary)
+                        .strikethrough(l.reviewStatus == .rejected)
+                    if !l.unit.isEmpty { Text(l.unit).font(Theme.caption).foregroundStyle(Theme.textSecondary) }
+                    Text(statusText(l.reviewStatus)).font(.system(.caption2, weight: .semibold)).foregroundStyle(Theme.textSecondary)
+                        .padding(.horizontal, 6).padding(.vertical, 2).background(Theme.hairline.opacity(0.5), in: Capsule())
+                }
+                Text(l.rawName + " · " + day).font(Theme.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                if let doc {
+                    Text(doc.fileName + (l.sourcePage.map { " · " + LF("fix.page", $0) } ?? ""))
+                        .font(Theme.caption).foregroundStyle(Theme.textTertiary).lineLimit(1).truncationMode(.middle)
+                } else {
+                    Text(L("review.original.noFile")).font(Theme.caption).foregroundStyle(Theme.textTertiary).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 4)
+            SourceTagPill(tag: SourceTag.of(l.method), confidence: nil)
+            Image(systemName: on ? "chevron.up" : "pencil").font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    private func pickConflict(_ l: LabResult) {
+        labFocused = false; labUnitFocused = false
+        labInvalid = false
+        withAnimation(.snappy) {
+            if conflictPick == l.id {
+                conflictPick = nil
+            } else {
+                conflictPick = l.id
+                labText = LabHandEdit.prefill(l)
+                labUnit = l.unit
+            }
+        }
+    }
+
+    /// After a write on a conflict card: the same contradiction may still be open under a new id (its values changed) —
+    /// the card stays on it; resolved → on to the next item.
+    private func afterConflictWrite(_ item: WorkItem, rows: Set<String>) {
+        labFocused = false; labUnitFocused = false
+        conflictPick = nil
+        if openIds.contains(item.id) { return }
+        if let again = model.workQueue.conflicts.first(where: { c in
+            guard case .qcGroup = c.subject, c.patientId == item.patientId else { return false }
+            return !Set(DuplicateConflict.labIds(c.findings, all: model.qcIssues)).isDisjoint(with: rows)
+        }) {
+            session.items[session.index] = again
+            return
+        }
+        advance(from: item)
+    }
+
+    private func conflictUndo(_ item: WorkItem) -> @MainActor () -> Void {
+        let savedIndex = session.index
+        return { session.items[savedIndex] = item; session.index = savedIndex; loadState() }
+    }
+
+    /// 保存修改: the row as typed → 已修改 (old → new in the audit), like a lab card.
+    private func saveConflictEdit(_ item: WorkItem, _ l: LabResult) {
+        guard let pid = model.project?.id else { return }
+        switch LabHandEdit.apply(labText, unit: labUnit, to: l) {
+        case .empty, .invalid:
+            labInvalid = true
+        case .unchanged:
+            labFocused = false; labUnitFocused = false
+        case .edited(let r):
+            let rows = Set(conflictLabs(item).map(\.id))
+            let ok = model.decide([.lab(l)], message: L("undo.edited"), seconds: AppModel.fixUndoSeconds, onUndo: conflictUndo(item)) { repo in
+                try repo.review(labId: r.id, decision: .edit(r), actor: model.reviewer, projectId: pid)
+                try repo.runDerivations(projectId: pid, actor: "rule")
+            }
+            if ok {
+                if let p = item.patientId { model.recordLastWork(patientId: p, fieldKey: item.fieldKey) }
+                afterConflictWrite(item, rows: rows)
+            }
+        }
+    }
+
+    /// 保留这个、其余不采用: the row (as typed, when changed) kept, every other row of the contradiction 不采用 — one undo.
+    private func keepOnly(_ item: WorkItem, _ l: LabResult) {
+        guard let pid = model.project?.id else { return }
+        let all = conflictLabs(item)
+        var edited: LabResult?
+        switch LabHandEdit.apply(labText, unit: labUnit, to: l) {
+        case .empty, .invalid: labInvalid = true; return
+        case .unchanged: break
+        case .edited(let r): edited = r
+        }
+        let plan = DuplicateConflict.keepOnly(l.id, rows: all)
+        let touched = all.filter { $0.id == l.id || plan.reject.contains($0.id) }
+        let ok = model.decide(touched.map { ReviewUndo.lab($0) }, message: L("fix.dup.kept"), seconds: AppModel.fixUndoSeconds,
+                              onUndo: conflictUndo(item)) { repo in
+            if let r = edited {
+                try repo.review(labId: r.id, decision: .edit(r), actor: model.reviewer, projectId: pid)
+            } else if plan.accept.contains(l.id) {
+                try repo.review(labId: l.id, decision: .accept, actor: model.reviewer, projectId: pid)
+            }
+            for id in plan.reject { try repo.review(labId: id, decision: .reject, actor: model.reviewer, projectId: pid) }
+            try repo.runDerivations(projectId: pid, actor: "rule")
+        }
+        if ok {
+            if let p = item.patientId { model.recordLastWork(patientId: p, fieldKey: item.fieldKey) }
+            afterConflictWrite(item, rows: Set(all.map(\.id)))
         }
     }
 
