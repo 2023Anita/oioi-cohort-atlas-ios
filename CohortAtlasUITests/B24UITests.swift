@@ -1,15 +1,16 @@
-// b24 UI test (demo-video only=B24UITests; screenshots are evidence; not in the CI ios-ui list) on the b24 fixture
-// (-CA_UITEST_FIXTURE b24: one synthetic blood report whose lab rows wait in 待处理 as 化验行 cards):
-//  • 单核细胞百分比 78 %: the card shows 修改 next to 不采用 / 确认并下一条; 修改 opens the input prefilled with 78 and
-//    the unit %; letters are refused; 80 → 保存并下一条 → 已修改 · 撤销 and the next card;
-//  • 葡萄糖 with a second reading on its page (5.6 / 7.8): pick 7.8, change it to 7.9, save;
+// b24 → b25 UI test (demo-video only=B24UITests; screenshots are evidence; not in the CI ios-ui list) on the b24 fixture
+// (-CA_UITEST_FIXTURE b24: one synthetic blood report whose lab rows wait in 待处理 as 化验行 cards). b25: the lab card
+// has no 修改 button any more — the result is an input on the card, as on a 字段卡:
+//  • 单核细胞百分比 78 %: the input already holds 78 and the unit %; 不采用 · 确认并下一条 only; letters are refused;
+//    80 → the button reads 保存并下一条 and the old reading shows; the keyboard can be closed; saved → 已修改 · 撤销, next card;
+//  • 葡萄糖 with a second reading on its page (5.6 / 7.8): tap 7.8 in the candidate list → the input, change to 7.9, save;
 //  • C反应蛋白 8.2 → the censored <0.5;
 //  • 审计日志 lists each edit as old → new.
 // Synthetic data only.
 
 import XCTest
 
-final class B24UITests: XCTestCase {
+class B24UITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
     @MainActor var device: String { UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone" }
@@ -40,22 +41,20 @@ final class B24UITests: XCTestCase {
         if !text.isEmpty { field.typeText(text) }
     }
 
-    @MainActor private func waitGone(_ e: XCUIElement, timeout: TimeInterval = 8) -> Bool {
-        let end = Date().addingTimeInterval(timeout)
-        while e.exists && Date() < end { Thread.sleep(forTimeInterval: 0.3) }
-        return !e.exists
+    /// The lab card: the input is there and prefilled, no 修改 button.
+    @MainActor private func labInput(_ app: XCUIApplication) -> XCUIElement {
+        let input = byId(app, "fix.lab.input")
+        XCTAssertTrue(input.waitForExistence(timeout: 10), "input on the lab card without pressing anything")
+        XCTAssertFalse(byId(app, "fix.lab.edit").exists, "no 修改 button")
+        XCTAssertTrue(byId(app, "fix.reject").exists && byId(app, "fix.accept").exists, "不采用 / 确认并下一条")
+        return input
     }
 
-    @MainActor private func startEdit(_ app: XCUIApplication) -> XCUIElement {
-        let edit = byId(app, "fix.lab.edit")
-        XCTAssertTrue(edit.waitForExistence(timeout: 10), "修改 on the lab card")
-        XCTAssertTrue(edit.isHittable, "修改 on the first screen")
-        edit.tap()
-        let input = byId(app, "fix.lab.input")
-        XCTAssertTrue(input.waitForExistence(timeout: 10), "input")
-        XCTAssertTrue(byId(app, "fix.lab.save").exists, "保存并下一条")
-        XCTAssertFalse(byId(app, "fix.accept").exists, "确认 replaced while editing")
-        return input
+    @MainActor private func hideKeyboard(_ app: XCUIApplication) {
+        let hide = byId(app, "fix.hideKeyboard")
+        if hide.waitForExistence(timeout: 3) { hide.tap() }
+        let end = Date().addingTimeInterval(5)
+        while app.keyboards.count > 0 && Date() < end { Thread.sleep(forTimeInterval: 0.3) }
     }
 
     @MainActor
@@ -64,46 +63,46 @@ final class B24UITests: XCTestCase {
         XCTAssertTrue(byId(app, "inbox.row.review.0").waitForExistence(timeout: 40), "review rows")
         Thread.sleep(forTimeInterval: 1)
 
-        // ① 单核细胞百分比 78 %: 修改 beside 不采用 / 确认并下一条.
+        // ① 单核细胞百分比 78 %: the input with 78 and %, as on a value card.
         open(app, "单核细胞")
-        XCTAssertTrue(label(byId(app, "fix.value")).contains("78"), label(byId(app, "fix.value")))
-        XCTAssertTrue(byId(app, "fix.reject").exists && byId(app, "fix.accept").exists, "不采用 / 确认")
-        XCTAssertTrue(byId(app, "fix.original.highlight").waitForExistence(timeout: 20), "value framed on the original")
-        Thread.sleep(forTimeInterval: 1.5)
-        add(screenshot(app, "b24_01_lab_card_edit_button_\(device)"))
-
-        // ② the input prefilled with the reading, the unit beside it.
-        let input = startEdit(app)
+        let input = labInput(app)
         XCTAssertEqual(value(input), "78", "prefilled")
         XCTAssertEqual(value(byId(app, "fix.lab.unit")), "%", "unit")
-        XCTAssertTrue(label(byId(app, "fix.lab.was")).contains("78 %"), label(byId(app, "fix.lab.was")))
+        XCTAssertTrue(label(byId(app, "fix.accept")).contains("确认"), label(byId(app, "fix.accept")))
+        XCTAssertTrue(byId(app, "fix.original.highlight").waitForExistence(timeout: 20), "value framed on the original")
         Thread.sleep(forTimeInterval: 1.5)
-        add(screenshot(app, "b24_02_lab_edit_prefilled_\(device)"))
+        add(screenshot(app, "b25_01_lab_card_inline_\(device)"))
+
         // Letters for a number row are refused.
         replace(app, input, with: "abc")
-        byId(app, "fix.lab.save").tap()
+        hideKeyboard(app)
+        byId(app, "fix.accept").tap()
         XCTAssertTrue(byId(app, "fix.lab.invalid").waitForExistence(timeout: 5), "value refused")
-        XCTAssertTrue(byId(app, "fix.lab.editor").exists, "still editing")
+        XCTAssertTrue(byId(app, "fix.card").exists, "still on the card")
+        // 80: the button now saves, the old reading shows.
         replace(app, input, with: "80")
         XCTAssertEqual(value(input), "80")
+        XCTAssertTrue(label(byId(app, "fix.accept")).contains("保存"), label(byId(app, "fix.accept")))
+        XCTAssertTrue(label(byId(app, "fix.lab.was")).contains("78 %"), label(byId(app, "fix.lab.was")))
+        XCTAssertTrue(byId(app, "fix.accept").isHittable, "button above the keyboard")
+        Thread.sleep(forTimeInterval: 1)
+        add(screenshot(app, "b25_02_lab_changed_keyboard_\(device)"))
+        hideKeyboard(app)
+        XCTAssertEqual(app.keyboards.count, 0, "keyboard closed")
         let before = label(byId(app, "fix.position"))
-        byId(app, "fix.lab.save").tap()
-        // Saved as 已修改 (the undo bar runs 5 s — the screenshot first, every query on the CI simulator takes ~1 s) and
-        // on to the next card.
-        add(screenshot(app, "b24_03_saved_next_card_\(device)"))
-        let bar = byId(app, "undo.bar").exists
-        XCTAssertTrue(waitGone(byId(app, "fix.lab.editor")), "editor closed")
+        byId(app, "fix.accept").tap()
+        // Saved as 已修改 (the undo bar runs 5 s — the screenshot first), then the next card.
+        add(screenshot(app, "b25_03_lab_saved_edited_\(device)"))
+        let deadline = Date().addingTimeInterval(10)
+        while label(byId(app, "fix.position")) == before && Date() < deadline { Thread.sleep(forTimeInterval: 0.4) }
         XCTAssertTrue(byId(app, "fix.card").exists, "card stays for the next row")
-        let next = label(byId(app, "fix.value"))
-        XCTAssertFalse(next.hasPrefix("78") || next.hasPrefix("80"), "next card: \(next)")
         XCTAssertNotEqual(label(byId(app, "fix.position")), before, "moved on from \(before)")
-        print("B24 undo bar seen right after save: \(bar)")
         closeCard(app)
 
-        // ③ 葡萄糖: two readings on the page — pick 7.8, then change it to 7.9.
+        // ② 葡萄糖: two readings on the page — tap 7.8 in the list, then change it to 7.9.
         open(app, "葡萄糖")
         XCTAssertTrue(byId(app, "fix.candidates").waitForExistence(timeout: 10), "candidates listed")
-        let gInput = startEdit(app)
+        let gInput = labInput(app)
         var picked = false
         for i in 0..<3 {
             let c = byId(app, "fix.lab.candidate.\(i)")
@@ -112,26 +111,28 @@ final class B24UITests: XCTestCase {
         XCTAssertTrue(picked, "candidate 7.8")
         XCTAssertEqual(value(gInput), "7.8", "candidate filled in")
         Thread.sleep(forTimeInterval: 1)
-        add(screenshot(app, "b24_04_candidate_picked_\(device)"))
+        add(screenshot(app, "b25_04_lab_candidate_picked_\(device)"))
         gInput.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         Thread.sleep(forTimeInterval: 0.5)
         gInput.typeText(XCUIKeyboardKey.delete.rawValue + "9")
         XCTAssertEqual(value(gInput), "7.9")
-        byId(app, "fix.lab.save").tap()
-        XCTAssertTrue(waitGone(byId(app, "fix.lab.editor")), "editor closed (saved)")
+        hideKeyboard(app)
+        byId(app, "fix.accept").tap()
+        Thread.sleep(forTimeInterval: 1.5)
         closeCard(app)
 
-        // ④ C反应蛋白 8.2 → <0.5 (censored values can be typed).
+        // ③ C反应蛋白 8.2 → <0.5 (censored values can be typed).
         open(app, "C反应蛋白")
-        let cInput = startEdit(app)
+        let cInput = labInput(app)
         XCTAssertEqual(value(cInput), "8.2")
         replace(app, cInput, with: "<0.5")
-        byId(app, "fix.lab.save").tap()
-        XCTAssertTrue(waitGone(byId(app, "fix.lab.editor")), "editor closed (saved)")
+        hideKeyboard(app)
+        byId(app, "fix.accept").tap()
+        Thread.sleep(forTimeInterval: 1.5)
         XCTAssertFalse(byId(app, "fix.lab.invalid").exists, "censored value accepted")
         closeCard(app)
 
-        // ⑤ 审计日志: old → new for each edit.
+        // ④ 审计日志: old → new for each edit.
         openSection(app, "versions", isPad: isPad)
         let tab = element(app, "审计日志")
         XCTAssertTrue(tab.waitForExistence(timeout: 10), "审计日志 tab")
@@ -140,6 +141,6 @@ final class B24UITests: XCTestCase {
         XCTAssertTrue(containing(app, "→ 7.9 mmol/L").exists, "audit → 7.9")
         XCTAssertTrue(containing(app, "8.2 mg/L → <0.5 mg/L").exists, "audit 8.2 → <0.5")
         Thread.sleep(forTimeInterval: 1)
-        add(screenshot(app, "b24_05_audit_log_\(device)"))
+        add(screenshot(app, "b25_08_audit_log_\(device)"))
     }
 }

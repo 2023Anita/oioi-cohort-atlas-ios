@@ -232,6 +232,11 @@ extension AppModel {
             case .lab(let id): if let l = lab(id) { parts.append(itemName(l.itemId) == "—" ? l.rawName : itemName(l.itemId)) }
             case .observation(let id): if let o = observation(id) { parts.append(itemName(o.itemId)) }
             case .event(let id): if let e = event(id) { parts.append(e.name.isEmpty ? e.rawText : e.name) }
+            // b25: a 同一时间有不同结果 conflict says which item (TEST-0001 · 胸水乳酸脱氢酶).
+            case .qcGroup:
+                if let l = item.findings.lazy.compactMap({ $0.factId }).compactMap({ self.lab($0) }).first {
+                    parts.append(itemName(l.itemId) == "—" ? l.rawName : itemName(l.itemId))
+                }
             default: break
             }
         }
