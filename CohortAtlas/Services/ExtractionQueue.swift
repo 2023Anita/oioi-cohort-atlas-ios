@@ -252,7 +252,15 @@ final class ExtractionQueue {
         if engineUnresponsive && jobs.contains(where: \.modelDeferred) {
             model.toast = L("extract.toast.unresponsive")
         } else {
-            model.toast = jobs.contains { $0.step == .failed } ? L("extract.toast.someFailed") : L("documents.extracted")
+            if jobs.contains(where: { $0.step == .failed }) {
+                model.toast = L("extract.toast.someFailed")
+            } else if AppModel.launchNudgeAllowed {
+                // b26: the closable 待处理 reminder (tap → 待处理), at most once per session; nothing waiting → no reminder.
+                model.offerInboxNudge(.extracted)
+            } else {
+                // UI tests written before b26: the short toast as before.
+                model.toast = L("documents.extracted")
+            }
         }
     }
 

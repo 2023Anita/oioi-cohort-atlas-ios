@@ -106,7 +106,8 @@ class B26ScanUITests: XCTestCase {
     // MARK: tests
 
     @MainActor
-    func testScanBottomOverlap() {
+    func testScanBottomOverlap() throws {
+        try XCTSkipIf(isPad, "iPhone layout (tab bar)")
         XCUIDevice.shared.orientation = .portrait
         let app = launchB26()
         XCTAssertTrue(byId(app, "inbox.seg.all").waitForExistence(timeout: 90), "待处理 segments")
@@ -153,7 +154,8 @@ class B26ScanUITests: XCTestCase {
 
     /// 全部 / 待核对 / 缺失 / 冲突 three times over; the app times each switch (B26Perf).
     @MainActor
-    func testSegmentSwitchTiming() {
+    func testSegmentSwitchTiming() throws {
+        try XCTSkipIf(isPad, "iPhone layout (tab bar)")
         let app = launchB26()
         let all = byId(app, "inbox.seg.all")
         XCTAssertTrue(all.waitForExistence(timeout: 90), "待处理 segments")

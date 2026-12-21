@@ -14,9 +14,16 @@ import CohortStore
 extension AppModel {
     // MARK: review context
 
+    /// b26: built once per reload (its id indexes too) instead of once per row and per render.
     var reviewContext: ReviewContext {
-        ReviewContext(fields: snapshot?.fields ?? [], values: snapshot?.values ?? [], labs: snapshot?.labs ?? [],
-                      observations: snapshot?.observations ?? [], events: snapshot?.events ?? [], dictionary: labDictionary)
+        // Read the observed sources first, so a view that gets the cached context still updates when they change.
+        let s = snapshot
+        let dict = labDictionary
+        if let c = reviewContextCache, c.rev == dataRevision { return c.ctx }
+        let ctx = ReviewContext(fields: s?.fields ?? [], values: s?.values ?? [], labs: s?.labs ?? [],
+                                observations: s?.observations ?? [], events: s?.events ?? [], dictionary: dict)
+        reviewContextCache = (dataRevision, ctx)
+        return ctx
     }
 
     var reviewThreshold: Double { snapshot?.settings.qc.lowConfidence ?? 0.8 }
@@ -24,12 +31,26 @@ extension AppModel {
     func reviewEvidence(_ item: WorkItem) -> ReviewEvidence? { ReviewEvidence.of(item, in: reviewContext) }
 
     /// The queue as the 待处理 page shows it (narrowed when opened from a patient / record page).
-    var shownQueue: WorkQueue { workQueue.filtered(inboxFilter) }
+    var shownQueue: WorkQueue {
+        let all = workQueue   // observed first (a cached answer still updates the view when the queue changes)
+        guard let f = inboxFilter else { return all }
+        // b26: narrowing walks every gap per group; kept until the data or the filter changes.
+        if let c = shownQueueCache, c.rev == dataRevision, c.filter == f { return c.queue }
+        let q = all.filtered(f)
+        shownQueueCache = (dataRevision, f, q)
+        return q
+    }
 
     /// Items of the shown review list that may be confirmed together.
     var batchItems: [WorkItem] {
         guard !readOnly else { return [] }
-        return ReviewBatch.eligible(shownQueue.review, in: reviewContext, threshold: reviewThreshold)
+        // b26: checked once per reload and filter (the 待处理 page asked on every render).
+        let t = reviewThreshold
+        let shown = shownQueue, ctx = reviewContext   // observed sources
+        if let c = batchCache, c.rev == dataRevision, c.filter == inboxFilter, c.readOnly == readOnly, c.threshold == t { return c.items }
+        let items = ReviewBatch.eligible(shown.review, in: ctx, threshold: t)
+        batchCache = (dataRevision, inboxFilter, readOnly, t, items)
+        return items
     }
 
     /// 待处理 narrowed to one patient or one record.

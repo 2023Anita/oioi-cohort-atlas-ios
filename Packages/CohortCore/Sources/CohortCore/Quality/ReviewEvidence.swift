@@ -47,24 +47,77 @@ public struct ReviewEvidence: Sendable, Hashable {
 
 /// What the evidence builder needs from the project (the app passes its snapshot).
 public struct ReviewContext: Sendable {
-    public var fields: [FieldDefinition]
-    public var values: [FieldValue]
-    public var labs: [LabResult]
-    public var observations: [ClinicalObservation]
-    public var events: [ClinicalEvent]
+    // b26: every lookup by id went through the whole array (待处理: each row, and every batch check scanned all lab
+    // rows for a same-page competitor). The arrays are indexed once, here, and again whenever one is replaced.
+    public var fields: [FieldDefinition] { didSet { fieldIndex = Self.firstIndex(fields, \.key) } }
+    public var values: [FieldValue] { didSet { valueIndex = Self.firstIndex(values, \.id) } }
+    public var labs: [LabResult] { didSet { indexLabs() } }
+    public var observations: [ClinicalObservation] { didSet { indexObservations() } }
+    public var events: [ClinicalEvent] { didSet { eventIndex = Self.firstIndex(events, \.id) } }
     public var dictionary: LabDictionary
+
+    private var fieldIndex: [String: Int] = [:]
+    private var valueIndex: [String: Int] = [:]
+    private var labIndex: [String: Int] = [:]
+    private var observationIndex: [String: Int] = [:]
+    private var eventIndex: [String: Int] = [:]
+    /// Rows of one patient × item × document × page (the same-page competitors of a fact), in array order.
+    private var labsOnPage: [String: [Int]] = [:]
+    private var observationsOnPage: [String: [Int]] = [:]
 
     public init(fields: [FieldDefinition], values: [FieldValue], labs: [LabResult], observations: [ClinicalObservation],
                 events: [ClinicalEvent], dictionary: LabDictionary = .builtIn) {
         self.fields = fields; self.values = values; self.labs = labs; self.observations = observations; self.events = events
         self.dictionary = dictionary
+        fieldIndex = Self.firstIndex(fields, \.key)
+        valueIndex = Self.firstIndex(values, \.id)
+        eventIndex = Self.firstIndex(events, \.id)
+        indexLabs()
+        indexObservations()
     }
 
-    func field(_ k: String) -> FieldDefinition? { fields.first { $0.key == k } }
-    func value(_ id: String) -> FieldValue? { values.first { $0.id == id } }
-    func lab(_ id: String) -> LabResult? { labs.first { $0.id == id } }
-    func observation(_ id: String) -> ClinicalObservation? { observations.first { $0.id == id } }
-    func event(_ id: String) -> ClinicalEvent? { events.first { $0.id == id } }
+    /// Key → index of its first element (as `first(where:)` finds it).
+    static func firstIndex<T>(_ xs: [T], _ key: KeyPath<T, String>) -> [String: Int] {
+        var d: [String: Int] = [:]
+        d.reserveCapacity(xs.count)
+        for (i, x) in xs.enumerated() where d[x[keyPath: key]] == nil { d[x[keyPath: key]] = i }
+        return d
+    }
+
+    static func pageKey(_ patientId: String, _ itemId: Int?, _ documentId: String?, _ page: Int?) -> String {
+        "\(patientId)|\(itemId.map(String.init) ?? "-")|\(documentId ?? "-")|\(page.map(String.init) ?? "-")"
+    }
+
+    private mutating func indexLabs() {
+        labIndex = Self.firstIndex(labs, \.id)
+        var onPage: [String: [Int]] = [:]
+        for (i, l) in labs.enumerated() { onPage[Self.pageKey(l.patientId, l.itemId, l.sourceDocumentId, l.sourcePage), default: []].append(i) }
+        labsOnPage = onPage
+    }
+
+    private mutating func indexObservations() {
+        observationIndex = Self.firstIndex(observations, \.id)
+        var onPage: [String: [Int]] = [:]
+        for (i, o) in observations.enumerated() {
+            onPage[Self.pageKey(o.patientId, o.itemId, o.sourceDocumentId, o.sourcePage), default: []].append(i)
+        }
+        observationsOnPage = onPage
+    }
+
+    func field(_ k: String) -> FieldDefinition? { fieldIndex[k].map { fields[$0] } }
+    func value(_ id: String) -> FieldValue? { valueIndex[id].map { values[$0] } }
+    func lab(_ id: String) -> LabResult? { labIndex[id].map { labs[$0] } }
+    func observation(_ id: String) -> ClinicalObservation? { observationIndex[id].map { observations[$0] } }
+    func event(_ id: String) -> ClinicalEvent? { eventIndex[id].map { events[$0] } }
+
+    /// Lab rows of the same patient, item, document and page as `l` (itself included), in array order.
+    func labsOnSamePage(as l: LabResult) -> [LabResult] {
+        (labsOnPage[Self.pageKey(l.patientId, l.itemId, l.sourceDocumentId, l.sourcePage)] ?? []).map { labs[$0] }
+    }
+
+    func observationsOnSamePage(as o: ClinicalObservation) -> [ClinicalObservation] {
+        (observationsOnPage[Self.pageKey(o.patientId, o.itemId, o.sourceDocumentId, o.sourcePage)] ?? []).map { observations[$0] }
+    }
 
     func itemName(_ id: Int?, raw: String) -> String {
         guard let id, let it = dictionary.item(id: id) else { return raw }
@@ -196,14 +249,14 @@ extension ReviewBatch {
         switch subject {
         case .lab(let id):
             guard let l = c.lab(id), let item = l.itemId else { return [] }
-            let same = c.labs.filter { $0.patientId == l.patientId && $0.itemId == item && $0.sourceDocumentId == l.sourceDocumentId
+            let same = c.labsOnSamePage(as: l).filter { $0.patientId == l.patientId && $0.itemId == item && $0.sourceDocumentId == l.sourceDocumentId
                 && $0.sourcePage == l.sourcePage }
             guard Set(same.map(\.displayValue)).count > 1 else { return [] }
             return same.map { ReviewCandidate(name: $0.rawName.isEmpty ? c.itemName($0.itemId, raw: "") : $0.rawName, value: $0.displayValue,
                                               unit: $0.unit, isOwn: $0.id == l.id, excluded: $0.reviewStatus == .rejected) }
         case .observation(let id):
             guard let o = c.observation(id) else { return [] }
-            let same = c.observations.filter { $0.patientId == o.patientId && $0.itemId == o.itemId && $0.sourceDocumentId == o.sourceDocumentId
+            let same = c.observationsOnSamePage(as: o).filter { $0.patientId == o.patientId && $0.itemId == o.itemId && $0.sourceDocumentId == o.sourceDocumentId
                 && $0.sourcePage == o.sourcePage }
             guard Set(same.map(\.valueWithoutUnit)).count > 1 else { return [] }
             return same.map { ReviewCandidate(name: c.itemName($0.itemId, raw: ""), value: $0.valueWithoutUnit, unit: $0.unit, isOwn: $0.id == o.id, excluded: $0.reviewStatus == .rejected) }

@@ -31,31 +31,46 @@ struct InboxView: View {
     @State private var expanded: Set<String> = []
     /// b15 fix: the newest open request (an older retry loop stops when a newer one starts).
     @State private var openToken = 0
+    /// b26: the row at the top of the list; kept per segment in the model, so a tab switch comes back to the same place.
+    @State private var anchor: String?
+    @Namespace private var segSpace
+
+    /// b26: the very top of the list (above the pinned segments).
+    static let topId = "inbox.top"
 
     var body: some View {
         // b19: narrowed to one patient / record when opened from its page (InboxFilterBar shows it, 显示全部 clears it).
         let q = model.shownQueue
+        // b26 (待处理切换卡顿): every row is its own lazy item (the rows used to sit in one VStack per section, so a
+        // switch to 全部 / 待核对 built all of them at once, each asking for its evidence); the gaps are grouped once
+        // per render instead of once per variable; the list swaps without an animation (only the segment pill moves).
+        let gapsByField = Dictionary(grouping: q.missing, by: { $0.fieldKey ?? "" })
         ScrollView {
-            // b15 fix: the header's 共 N 条 repeated 全部 N — the segments carry the one number. They stay pinned on an
-            // opaque canvas band while the list scrolls, so no see-through copy slides under the status bar.
-            LazyVStack(alignment: .leading, spacing: 12, pinnedViews: [.sectionHeaders]) {
+            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+              Color.clear.frame(height: 1).id(Self.topId)
               Section {
-                ReadOnlyBanner()
-                InboxFilterBar()
+                // b15 fix: the header's 共 N 条 repeated 全部 N — the segments carry the one number. They stay pinned on
+                // an opaque canvas band while the list scrolls, so no see-through copy slides under the status bar.
+                VStack(alignment: .leading, spacing: 12) {
+                    ReadOnlyBanner()
+                    InboxFilterBar()
+                }
                 if q.total == 0 {
                     EmptyStateView(symbol: "checkmark.seal", title: L("work.empty.title"), message: L("work.empty.message"))
                         .frame(maxWidth: .infinity)
+                        .padding(.top, 12)
                         .accessibilityIdentifier("inbox.empty")
                 } else if q.items(bucket).isEmpty {
                     Text(L("inbox.bucketEmpty")).font(Theme.body).foregroundStyle(Theme.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .center).padding(.vertical, 30)
                 }
                 if bucket == nil || bucket == .conflict, !q.conflicts.isEmpty { conflictSection(q) }
-                if bucket == nil || bucket == .missing, !q.missingGroups.isEmpty { missingSection(q) }
+                if bucket == nil || bucket == .missing, !q.missingGroups.isEmpty { missingSection(q, gapsByField) }
                 if bucket == nil || bucket == .review, !q.review.isEmpty { reviewSection(q) }
                 // b19 (A, v2 #5): lab items and observations no variable uses, and excluded observations (恢复).
                 if bucket == nil || bucket == .review {
                     OtherFactsSection { item, list in open(item, in: list, bucket: .review, context: L("inbox.otherLabs")) }
+                        .padding(.top, 12)
                 }
               } header: {
                 segments(q)
@@ -68,11 +83,13 @@ struct InboxView: View {
                     .padding(.horizontal, -Theme.gutter)
               }
             }
+            .scrollTargetLayout()
             .padding(.horizontal, Theme.gutter)
             .padding(.bottom, 24)
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
         }
+        .scrollPosition(id: $anchor, anchor: .top)
         .scrollContentBackground(.hidden)
         .background(Theme.canvas.ignoresSafeArea())
         .navigationTitle(L("section.inbox"))
@@ -94,10 +111,20 @@ struct InboxView: View {
                 .presentationDragIndicator(.visible)
                 .glassSheetBackground()
         }
-        .onAppear { bucket = model.inboxBucket; openRequested() }
+        .onAppear {
+            bucket = model.inboxBucket
+            // b26: back on 待处理 (tab switch, deep link) at the row it was left on.
+            if let a = model.inboxAnchors[Self.key(bucket)] { anchor = a }
+            openRequested()
+        }
         .onChange(of: model.inboxOpenItem) { _, _ in openRequested() }
         .onChange(of: bucket) { _, b in model.inboxBucket = b }
+        // b26: a segment asked for while the page is already on screen (deep link, 回到队列) is shown too.
+        .onChange(of: model.inboxBucket) { _, b in if bucket != b { bucket = b } }
+        .onChange(of: anchor) { _, a in if let a { model.inboxAnchors[Self.key(bucket)] = a } }
     }
+
+    static func key(_ b: WorkBucket?) -> String { b?.rawValue ?? "all" }
 
     /// 今天 → 开始处理 / 先处理, or 回到队列 from the patient page.
     ///
@@ -149,11 +176,24 @@ struct InboxView: View {
         .padding(4)
         .background(Theme.well, in: Capsule())
         .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: Theme.hairlineWidth))
+        // b26: only the pill slides; the list below swaps at once.
+        .animation(.snappy(duration: 0.22), value: bucket)
+    }
+
+    /// b26: a segment tap swaps the list without an animation (animating hundreds of rows in and out stuttered and
+    /// flashed) and starts the new segment from its top; the same segment again also goes back to the top.
+    private func select(_ b: WorkBucket?, id: String) {
+        B26Perf.shared.mark("seg.\(id)")
+        withTransaction(Transaction(animation: nil)) {
+            if bucket != b { bucket = b }
+            anchor = Self.topId
+        }
+        model.inboxAnchors[Self.key(b)] = Self.topId
     }
 
     private func seg(_ b: WorkBucket?, _ title: String, _ n: Int, id: String, tint: Color) -> some View {
         let on = bucket == b
-        return Button { B26Perf.shared.mark("seg.\(id)"); withAnimation(.snappy) { bucket = b } } label: {
+        return Button { select(b, id: id) } label: {
             HStack(spacing: 4) {
                 Text(title).font(.system(.subheadline, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
                 Text("\(n)").font(.system(.subheadline, weight: .medium)).monospacedDigit()
@@ -161,8 +201,13 @@ struct InboxView: View {
             }
             .foregroundStyle(on ? Theme.textPrimary : Theme.textSecondary)
             .frame(maxWidth: .infinity, minHeight: 36)
-            .background(on ? Theme.surface : Color.clear, in: Capsule())
-            .shadow(color: on ? Color.black.opacity(0.08) : .clear, radius: 2, y: 1)
+            .background {
+                if on {
+                    Capsule().fill(Theme.surface)
+                        .shadow(color: Color.black.opacity(0.08), radius: 2, y: 1)
+                        .matchedGeometryEffect(id: "inbox.seg.pill", in: segSpace)
+                }
+            }
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -178,23 +223,24 @@ struct InboxView: View {
             Spacer(minLength: 6)
             if let trailing { Text(trailing).font(Theme.caption).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.trailing) }
         }
-        .padding(.top, 10).padding(.horizontal, 4)
+        .padding(.top, 22).padding(.bottom, 8).padding(.horizontal, 4)
     }
 
     // MARK: 冲突
 
-    private func conflictSection(_ q: WorkQueue) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            header(L("work.bucket.conflict"), q.conflicts.count, dot: Theme.critical, trailing: L("inbox.conflict.anyone"))
+    @ViewBuilder private func conflictSection(_ q: WorkQueue) -> some View {
+        header(L("work.bucket.conflict"), q.conflicts.count, dot: Theme.critical, trailing: L("inbox.conflict.anyone"))
+        let n = q.conflicts.count
+        ForEach(Array(q.conflicts.enumerated()), id: \.element.id) { i, item in
             VStack(spacing: 0) {
-                ForEach(Array(q.conflicts.enumerated()), id: \.element.id) { i, item in
-                    if i > 0 { Divider().overlay(Theme.hairline).padding(.leading, 16) }
-                    Button { open(item, in: q.conflicts, bucket: .conflict) } label: { conflictRow(item, q) }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("inbox.row.conflict.\(i)")
-                }
+                if i > 0 { Divider().overlay(Theme.hairline).padding(.leading, 16) }
+                // b26: in 全部 the card walks the whole page (冲突 → 缺失 → 待核对); in 冲突 only the conflicts.
+                Button { openInList(item, q, bucket: .conflict) } label: { conflictRow(item, q) }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("inbox.row.conflict.\(i)")
             }
-            .card(padding: 0)
+            .cardSlice(first: i == 0, last: i == n - 1)
+            .id(item.id)
         }
     }
 
@@ -223,23 +269,22 @@ struct InboxView: View {
 
     // MARK: 缺失
 
-    private func missingSection(_ q: WorkQueue) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            header(L("inbox.missing.byVariable"), q.missing.count, dot: Theme.textTertiary)
+    @ViewBuilder private func missingSection(_ q: WorkQueue, _ gapsByField: [String: [WorkItem]]) -> some View {
+        header(L("inbox.missing.byVariable"), q.missing.count, dot: Theme.textTertiary)
+        let n = q.missingGroups.count
+        ForEach(Array(q.missingGroups.enumerated()), id: \.element.id) { i, g in
             VStack(spacing: 0) {
-                ForEach(Array(q.missingGroups.enumerated()), id: \.element.id) { i, g in
-                    if i > 0 { Divider().overlay(Theme.hairline).padding(.leading, 16) }
-                    missingGroup(g, q)
-                }
+                if i > 0 { Divider().overlay(Theme.hairline).padding(.leading, 16) }
+                missingGroup(g, gapsByField[g.fieldKey] ?? [])
             }
-            .card(padding: 0)
+            .cardSlice(first: i == 0, last: i == n - 1)
+            .id("group." + g.fieldKey)
         }
     }
 
-    private func missingGroup(_ g: WorkMissingGroup, _ q: WorkQueue) -> some View {
+    private func missingGroup(_ g: WorkMissingGroup, _ items: [WorkItem]) -> some View {
         let f = model.field(g.fieldKey)
         let isOpen = expanded.contains(g.fieldKey)
-        let items = q.missing.filter { $0.fieldKey == g.fieldKey }
         return VStack(alignment: .leading, spacing: 10) {
             Button { withAnimation(.snappy) { if isOpen { expanded.remove(g.fieldKey) } else { expanded.insert(g.fieldKey) } } } label: {
                 HStack(alignment: .top) {
@@ -295,21 +340,23 @@ struct InboxView: View {
 
     // MARK: 待核对
 
-    private func reviewSection(_ q: WorkQueue) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            header(L("work.bucket.review"), q.review.count, dot: Theme.cautionDot)
-            // b19 (v2 #1): rule-read, located, agreeing items confirmed together after a look at their highlights.
-            // 抽检 first: 10 % of the batch (3–5 cards) on the usual card; all taken as extracted → the batch is confirmed.
-            BatchConfirmRow { card = model.batchAuditRequest() }
+    @ViewBuilder private func reviewSection(_ q: WorkQueue) -> some View {
+        header(L("work.bucket.review"), q.review.count, dot: Theme.cautionDot)
+        // b19 (v2 #1): rule-read, located, agreeing items confirmed together after a look at their highlights.
+        // 抽检 first: 10 % of the batch (3–5 cards) on the usual card; all taken as extracted → the batch is confirmed.
+        BatchConfirmRow { card = model.batchAuditRequest() }
+            .padding(.bottom, 8)
+        let n = q.review.count
+        // b26: every row (the list stopped at 400 while all rows were built at once; lazy rows need no cap).
+        ForEach(Array(q.review.enumerated()), id: \.element.id) { i, item in
             VStack(spacing: 0) {
-                ForEach(Array(q.review.prefix(400).enumerated()), id: \.element.id) { i, item in
-                    if i > 0 { Divider().overlay(Theme.hairline).padding(.leading, 16) }
-                    Button { open(item, in: q.review, bucket: .review) } label: { reviewRow(item) }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("inbox.row.review.\(i)")
-                }
+                if i > 0 { Divider().overlay(Theme.hairline).padding(.leading, 16) }
+                Button { openInList(item, q, bucket: .review) } label: { reviewRow(item) }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("inbox.row.review.\(i)")
             }
-            .card(padding: 0)
+            .cardSlice(first: i == 0, last: i == n - 1)
+            .id(item.id)
         }
     }
 
@@ -354,6 +401,16 @@ struct InboxView: View {
     private func open(_ item: WorkItem?, in list: [WorkItem], bucket b: WorkBucket, context: String? = nil) {
         guard let item else { return }
         card = FixCardRequest(items: list, start: item.id, context: context ?? L("work.bucket.\(b.rawValue)"), bucket: b)
+    }
+
+    /// b26 (确认并下一条的顺序): a row tapped in 全部 opens the card on the page's own order (冲突 → 缺失 → 待核对, as
+    /// listed), so 下一条 goes on past the end of a section; in a segment it walks that segment only (as before).
+    private func openInList(_ item: WorkItem, _ q: WorkQueue, bucket b: WorkBucket) {
+        if bucket == nil {
+            card = FixCardRequest(items: q.items(nil), start: item.id, context: L("inbox.seg.all"), bucket: nil)
+        } else {
+            open(item, in: q.items(b), bucket: b)
+        }
     }
 }
 

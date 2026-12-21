@@ -28,6 +28,8 @@ struct RootView: View {
     /// b15: the tab bar steps aside while the keyboard is up.
     @State private var keyboardUp = false
     @Environment(\.scenePhase) private var scenePhase
+    /// b26: the app went to the background (coming back starts a new session for the 待处理 reminder).
+    @State private var wasInBackground = false
 
     /// Kept in the model and presented from CohortAtlasApp, outside the `.id(language.code)` rebuild, so a
     /// language switch does not close Settings while the user is choosing a language.
@@ -68,15 +70,22 @@ struct RootView: View {
                 }
                 .navigationSplitViewStyle(.balanced)
                 // b15: iPhone bottom tabs (今天 · 待处理 · 患者 · 收集 · 分析); the toast and the undo bar sit above them.
-                .safeAreaInset(edge: .bottom, spacing: 0) {
+                // b26: drawn over the app instead of as a safe-area inset of the split view — that inset never reached
+                // the collapsed sidebar list (分析 → 设置 stayed under the bar, 协作 under the toast). Its height goes to
+                // the model and every page root keeps that much room at its bottom (TabBarClearance).
+                .overlay(alignment: .bottom) {
                     VStack(spacing: 8) {
                         // b19 (v2 #6): extraction progress moved to the 收集 page + tab badge (no floating bar).
                         ToastView()
+                        InboxNudgeBar()
                         UndoBar()
                         if model.snapshot != nil && !keyboardUp {
                             AppTabBar { t in selectTab(t) }
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
                         }
+                    }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
+                        if abs(model.bottomChrome - h) > 0.5 { model.bottomChrome = h }
                     }
                 }
             }
@@ -86,7 +95,11 @@ struct RootView: View {
         // characters a line, dates and research IDs broken). Opening a detail folds the sidebar away; it comes
         // back by itself when the detail closes, and the system sidebar button still shows it any time.
         .onChange(of: detail) { _, d in foldSidebar(for: d) }
-        .onChange(of: model.section) { _, _ in detail = nil }
+        .onChange(of: model.section) { _, s in
+            detail = nil
+            // b26: 待处理 opened by any route → the reminder has done its job.
+            if s == .inbox && model.inboxNudge != nil { model.dismissInboxNudge() }
+        }
         // b11: global search opens an item after its section is shown.
         .onChange(of: model.pendingDetail) { _, d in
             if let d { detail = d; model.pendingDetail = nil }
@@ -107,6 +120,9 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in
             // b11: a delete waiting in its undo window is carried out when the app leaves the foreground.
             if phase == .background { model.finishUndoWindow() }
+            // b26: back from the background = a new session for the 待处理 reminder (once, only while values wait).
+            if phase == .background { wasInBackground = true }
+            if phase == .active && wasInBackground { wasInBackground = false; model.startNudgeSession() }
             // b18: no model call starts in the background; a call suspended there is retried once when the app is back.
             if phase == .background { model.extraction.appDidEnterBackground() } else if phase == .active { model.extraction.appDidBecomeActive() }
             if AppModel.isUITest { return }
@@ -114,7 +130,12 @@ struct RootView: View {
         }
         .onOpenURL { url in model.open(url: url) }
         // b19 (C): the project owner's device becomes the identity admin of a real project (once per project).
-        .task { model.autoEnableIdentityIfOwner() }
+        .task {
+            model.autoEnableIdentityIfOwner()
+            // b26: launch = a session for the 待处理 reminder (after the first frames, once the queue is loaded).
+            try? await Task.sleep(for: .milliseconds(1200))
+            model.startNudgeSession()
+        }
         .alert(L("common.error"), isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button(L("common.ok"), role: .cancel) { model.errorMessage = nil }
         } message: {
@@ -123,7 +144,9 @@ struct RootView: View {
         .overlay(alignment: .bottom) {
             // b11 fix: on iPad / Mac the undo bar sits at the bottom of the content area (RegularSectionArea), so it
             // no longer covers the sidebar's last row (导出). b15: on iPhone toast + undo bar sit above the tab bar.
-            if hSize == .regular { ToastView() }
+            if hSize == .regular {
+                VStack(spacing: 8) { ToastView(); InboxNudgeBar() }.padding(.bottom, 12)
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             withAnimation(.easeOut(duration: 0.2)) { keyboardUp = true }
@@ -253,6 +276,7 @@ struct Sidebar: View {
             }
         }
         .listStyle(.sidebar)
+        .tabBarClearance()
         .searchable(text: $query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always), prompt: Text(L("search.prompt")))
         .confirmDelete($pendingDelete)
         .sheet(item: $settingsFor) { ref in ProjectSettingsSheet(projectId: ref.id).appLanguage() }
@@ -494,12 +518,17 @@ struct SectionContent: View {
         // (every section stays reachable from 今天 → 全部功能).
         .navigationBarBackButtonHidden(model.snapshot != nil && AppTab.allCases.contains { $0.section == (model.section ?? .overview) })
         .canvas()
+        .tabBarClearance()
     }
 }
 
 struct DetailRouter: View {
     let selection: DetailSelection?
     var body: some View {
+        content.tabBarClearance()
+    }
+
+    @ViewBuilder private var content: some View {
         switch selection {
         case .patient(let id): PatientDetailView(patientId: id)
         case .field(let key): FieldDetailView(fieldKey: key)
@@ -523,6 +552,7 @@ struct ToastView: View {
                 .barSurface()
                 .padding(.bottom, 24)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
+                .accessibilityIdentifier("toast")
                 .task(id: t) {
                     try? await Task.sleep(for: .seconds(2.4))
                     withAnimation { model.toast = nil }
