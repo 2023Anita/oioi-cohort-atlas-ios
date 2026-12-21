@@ -158,7 +158,7 @@ jobs:
           grep -E "DEMOSTEP|DEMOFAIL|DEMOSUMMARY|TOURMISS|error:|Test Case|failed|passed" build/logs/test.log > "$OUT/test_summary.txt" || true
           cat "$OUT/test_summary.txt"
           ls -la "$OUT" "$OUT/steps" || true
-      - name: Copy the app's export files (promo video: show what the export contains)
+      - name: Copy the app's export files (promo video, shows what the export contains)
         if: always() && steps.gate.outputs.run == '1'
         continue-on-error: true
         run: |
