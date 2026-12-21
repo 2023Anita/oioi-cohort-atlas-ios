@@ -81,6 +81,34 @@ final class B27StoreTests: XCTestCase {
         XCTAssertFalse(audit.contains { $0.field == "admit" && $0.newValue == "2026-03-05" && $0.action == .update }, "edited value never updated")
     }
 
+    /// A value taken from a lab row keeps one 待核对 card with its row after re-extraction (the row gets a new id).
+    func testReextractionKeepsValueAndItsLabRowOneCard() throws {
+        let repo = CohortRepository(try AppDatabase.inMemory())
+        let (p, pt, d) = try setUp(repo)
+        _ = try repo.saveField(FieldDefinition(projectId: p.id, key: "cea", fieldNumber: 2799, group: "检验", label: "CEA", type: .number,
+                                               unit: "ng/mL", collection: .extracted, labItemId: 900001), actor: "t")
+        func run() throws {
+            var l = lab(pt, d, "癌胚抗原(CEA)", 6.1, page: 1); l.itemId = 900001; l.unit = "ng/mL"
+            let v = FieldValue(projectId: p.id, patientId: pt.id, fieldKey: "cea", value: "6.1", origin: .extracted, sourceFactId: l.id,
+                               sourceDocumentId: d.id, confidence: 0.9, reviewStatus: .pending)
+            try repo.saveExtraction(ExtractionOutput(labs: [l], fieldValues: [v], engine: "rule"), document: d, actor: "t")
+        }
+        func reviewCount() throws -> Int {
+            let s = try repo.snapshot(projectId: p.id)
+            return WorkQueue.build(fields: s.fields, patients: s.patients, values: s.values, labs: s.labs, events: s.events,
+                                   observations: s.observations, qc: [], missing: []).review.count
+        }
+        try run()
+        let before = try reviewCount()
+        try run()                                   // 全部重新抽取: new lab row ids
+        let s = try repo.snapshot(projectId: p.id)
+        let v = try XCTUnwrap(s.values.first { $0.fieldKey == "cea" })
+        XCTAssertEqual(s.labs.filter { $0.rawName.contains("CEA") }.count, 1)
+        XCTAssertEqual(v.sourceFactId, s.labs.first { $0.rawName.contains("CEA") }?.id, "the value follows its new row")
+        XCTAssertEqual(try reviewCount(), before, "no extra 待核对 card after re-extraction")
+        XCTAssertFalse(try repo.audit(projectId: p.id, limit: 500).contains { $0.field == "cea" && $0.action == .update }, "no value change audited")
+    }
+
     func testDeletingTemplateLeavesItsProjectsAlone() throws {
         let repo = CohortRepository(try AppDatabase.inMemory())
         var mine = TemplateLibrary.builtIn.first!

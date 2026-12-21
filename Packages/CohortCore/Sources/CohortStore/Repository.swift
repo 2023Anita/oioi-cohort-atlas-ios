@@ -437,7 +437,20 @@ public final class CohortRepository: Sendable {
             }
             if e.value == v.value && e.missing == v.missing && e.reviewStatus == v.reviewStatus
                 && e.derivedByRuleKey == v.derivedByRuleKey && e.derivedByRuleVersion == v.derivedByRuleVersion
-                && e.factTime == v.factTime && e.timeBasis == v.timeBasis && e.timePrecision == v.timePrecision { return false }
+                && e.factTime == v.factTime && e.timeBasis == v.timeBasis && e.timePrecision == v.timePrecision {
+                // b27: the same value read again from a re-extracted record points at the record's new fact rows (the
+                // old pending rows were replaced): the link and the place on the page follow, quietly (no value change,
+                // no audit). Before, the value kept pointing at a deleted row, so its lab row showed up as a second
+                // 待核对 item (one card per patient more after 全部重新抽取).
+                if e.sourceFactId != v.sourceFactId || e.sourceDocumentId != v.sourceDocumentId
+                    || e.sourcePage != v.sourcePage || e.sourceBox != v.sourceBox {
+                    var n = e
+                    n.sourceFactId = v.sourceFactId; n.sourceDocumentId = v.sourceDocumentId
+                    n.sourcePage = v.sourcePage; n.sourceBox = v.sourceBox
+                    try n.update(db)
+                }
+                return false
+            }
             var n = v; n.id = e.id
             try n.update(db)
             if audit {

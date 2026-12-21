@@ -39,9 +39,14 @@ final class B27UITests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.5)
     }
 
-    @MainActor private func logQueue(_ app: XCUIApplication, _ tag: String) {
+    /// Logs what 待处理 holds (b27.queue probe) and returns its 待核对 count.
+    @discardableResult
+    @MainActor private func logQueue(_ app: XCUIApplication, _ tag: String) -> Int? {
         let probe = byId(app, "b27.queue")
-        print("B27QUEUE \(tag): " + (probe.waitForExistence(timeout: 3) ? probe.label : "(no probe)"))
+        let label = probe.waitForExistence(timeout: 3) ? probe.label : "(no probe)"
+        print("B27QUEUE \(tag): " + label)
+        guard let r = label.range(of: #"review=(\d+)"#, options: .regularExpression) else { return nil }
+        return Int(label[r].dropFirst("review=".count))
     }
 
     // MARK: 模板删除
@@ -204,7 +209,7 @@ final class B27UITests: XCTestCase {
         _ = scrollUntil(app, byId(app, "oneTap.reextract"), swipes: 3)
         add(screenshot(app, "b27_16_all_extracted"))
 
-        logQueue(app, "before re-extraction")
+        let reviewBefore = logQueue(app, "before re-extraction")
         // 全部重新抽取… asks first.
         byId(app, "oneTap.reextract").tap()
         XCTAssertTrue(containing(app, "重新抽取全部 4 份病历").waitForExistence(timeout: 8), "dialog")
@@ -217,7 +222,9 @@ final class B27UITests: XCTestCase {
         expectation(for: allDone, evaluatedWith: byId(app, "oneTap.button"))
         waitForExpectations(timeout: 240)
         add(screenshot(app, "b27_19_reextract_done"))
-        logQueue(app, "after re-extraction")
+        let reviewAfter = logQueue(app, "after re-extraction")
+        XCTAssertNotNil(reviewBefore)
+        XCTAssertEqual(reviewAfter, reviewBefore, "全部重新抽取 of the same records adds no 待核对 item")
         openSection(app, "documents", isPad: isPad)
         XCTAssertTrue(byId(app, "oneTap.button").waitForExistence(timeout: 10))
         add(screenshot(app, "b27_20_documents_all_extracted"))
