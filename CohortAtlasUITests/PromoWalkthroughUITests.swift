@@ -235,13 +235,17 @@ final class Promo: Walk {
             while done.exists && done.frame.maxY > bottom && extra < 5 { scroll(); pause(0.6); extra += 1 }
             print("DEMONOTE addRecords.done frame \(done.exists ? done.frame : .zero) window \(app.frame) extra swipes \(extra)")
             pause(1.5)
-            if done.exists && done.frame.maxY > bottom && done.frame.minY < bottom {
-                // still low: tap the visible top strip of the button, not its centre
-                done.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
-            } else if done.exists && done.isHittable {
-                done.tap()
-            } else if done.exists {
-                done.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            // run 50738263547 (FAIL_27 screenshot): 完成 is a .primary pill on the LEFT of a list row, but its
+            // accessibility frame is the whole row (16…386 pt). A tap at the frame's centre fell on empty row space and
+            // did nothing (the row itself is not a button). Tap the pill: ~46 pt in from the row's left edge.
+            if done.exists {
+                let f = done.frame
+                let dy = (f.maxY > bottom && f.minY < bottom) ? max(8, (bottom - f.minY) / 2) : f.height / 2
+                done.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: min(46, f.width / 2), dy: dy)).tap()
+                pause(0.8)
+                // second try on the label text inside the pill, if XCUITest exposes it
+                let label = done.staticTexts.firstMatch
+                if (done.exists || rowInSheet.exists) && label.exists && label.isHittable { label.tap() }
             }
             let end = Date().addingTimeInterval(8)
             while (done.exists || rowInSheet.exists) && Date() < end { pause(0.4) }
