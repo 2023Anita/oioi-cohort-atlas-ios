@@ -32,6 +32,7 @@ extension AppModel {
 
     func installB26Fixture() {
         guard let repo = repository else { return }
+        let t0 = Date()
         do {
             let p = Project(name: "合成胸腔积液队列（待处理 565 条）", centerCode: "S", dateShiftPolicy: .alreadyShifted)
             let fields = Self.b26Fields.enumerated().map { i, f in
@@ -109,7 +110,9 @@ extension AppModel {
                     }
                 }
             }
+            let t1 = Date()
             reload()
+            B26Perf.shared.noteLaunch(String(format: "install=%.0fms reload=%.0fms", t1.timeIntervalSince(t0) * 1000, Date().timeIntervalSince(t1) * 1000))
             hasSeenIntro = true
             introAcknowledged = true
             section = Self.launchValue("-CA_SECTION").flatMap(ProjectSection.init(rawValue:)) ?? .inbox

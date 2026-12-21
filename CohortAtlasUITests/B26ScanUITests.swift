@@ -15,8 +15,26 @@ class B26ScanUITests: XCTestCase {
 
     override func setUp() { continueAfterFailure = true }
 
+    /// Launch with the b26 fixture. On the CI simulator a launch now and then never gets accessibility ("has not
+    /// loaded accessibility" after 60 s, the app's window blank or gone; run 50727048768, two tests in a row after
+    /// the overlap scan). That first attempt is tolerated once: the app is quit and launched again, and the second
+    /// attempt counts as usual.
     @MainActor func launchB26(_ extra: [String] = []) -> XCUIApplication {
-        launch("zh-Hans", locale: "zh_CN", extra: ["-CA_UITEST_FIXTURE", "b26"] + extra)
+        let args = ["-CA_UITEST_FIXTURE", "b26"] + extra
+        var app: XCUIApplication?
+        var ready = false
+        let options = XCTExpectedFailure.Options()
+        options.isStrict = false
+        XCTExpectFailure("CI simulator: the first launch may not load accessibility", options: options) {
+            let a = launch("zh-Hans", locale: "zh_CN", extra: args)
+            app = a
+            ready = a.state == .runningForeground && a.windows.firstMatch.waitForExistence(timeout: 30)
+        }
+        if let app, ready { return app }
+        print("B26LAUNCH retry (first launch did not come up)")
+        app?.terminate()
+        Thread.sleep(forTimeInterval: 3)
+        return launch("zh-Hans", locale: "zh_CN", extra: args)
     }
 
     // MARK: overlap check
@@ -48,22 +66,12 @@ class B26ScanUITests: XCTestCase {
         return top
     }
 
-    /// Scrolls the main area to its end and compares its lowest element with the chrome.
-    @MainActor @discardableResult
-    func checkBottom(_ app: XCUIApplication, page: String, swipes: Int = 10) -> ScanResult {
-        Thread.sleep(forTimeInterval: 1)
-        guard let scroll = mainScroll(app) else {
-            let r = ScanResult(page: page, ok: true, lowest: 0, barTop: chromeTop(app), note: "no scroll area")
-            report(r, app)
-            return r
-        }
-        for _ in 0..<swipes { scroll.swipeUp(velocity: .fast) }
-        Thread.sleep(forTimeInterval: 1.5)
-        let top = chromeTop(app)
+    /// The lowest on-screen element of the scroll area, from one accessibility snapshot (element by element took
+    /// minutes on the CI simulator).
+    @MainActor func lowestElement(_ scroll: XCUIElement, _ app: XCUIApplication) -> (CGFloat, String) {
         let window = app.windows.firstMatch.frame
         var lowest: CGFloat = 0
         var lowestLabel = ""
-        // One snapshot of the scroll area (element by element took minutes on the CI simulator).
         let kinds: Set<XCUIElement.ElementType> = [.cell, .button, .staticText, .textField, .switch, .link, .image]
         var stack: [XCUIElementSnapshot] = []
         if let snap = try? scroll.snapshot() { stack = snap.children }
@@ -74,8 +82,36 @@ class B26ScanUITests: XCTestCase {
             guard !f.isEmpty, f.height > 4, f.minY < window.maxY, f.maxY > window.minY else { continue }
             if f.maxY > lowest { lowest = f.maxY; lowestLabel = String(s.label.prefix(24)) }
         }
-        let r = ScanResult(page: page, ok: lowest <= top + 1, lowest: lowest, barTop: top, note: lowestLabel)
+        return (lowest, lowestLabel)
+    }
+
+    /// Scrolls the main area to its very end — swipes until the lowest element no longer changes (a long lazy list,
+    /// 待处理 · 全部 with 565 items, needs many more than one round) — and compares that element with the chrome.
+    @MainActor @discardableResult
+    func checkBottom(_ app: XCUIApplication, page: String, swipes: Int = 10, maxRounds: Int = 14) -> ScanResult {
+        Thread.sleep(forTimeInterval: 1)
+        guard let scroll = mainScroll(app) else {
+            let r = ScanResult(page: page, ok: true, lowest: 0, barTop: chromeTop(app), note: "no scroll area")
+            report(r, app)
+            return r
+        }
+        var last: (CGFloat, String) = (-1, "")
+        var rounds = 0
+        var settled = false
+        while rounds < maxRounds {
+            for _ in 0..<swipes { scroll.swipeUp(velocity: .fast) }
+            Thread.sleep(forTimeInterval: 1.5)
+            rounds += 1
+            let now = lowestElement(scroll, app)
+            if abs(now.0 - last.0) < 1 && now.1 == last.1 { settled = true; break }
+            last = now
+        }
+        let top = chromeTop(app)
+        let r = ScanResult(page: page, ok: last.0 <= top + 1, lowest: last.0, barTop: top,
+                           note: last.1 + (settled ? "" : " (end not reached in \(rounds) rounds)"))
+        print("B26SCAN-ROUNDS page=\(page) rounds=\(rounds) settled=\(settled)")
         report(r, app)
+        if strict { XCTAssertTrue(settled, "\(page): scrolled to its end") }
         return r
     }
 
@@ -85,8 +121,15 @@ class B26ScanUITests: XCTestCase {
         if strict { XCTAssertTrue(r.ok, "\(r.page): lowest element '\(r.note)' ends at \(Int(r.lowest)), chrome starts at \(Int(r.barTop))") }
     }
 
-    /// iPhone: a section through the sidebar list (全部功能).
+    /// Sections the sidebar lists (b20 A12: 核对 / 缺失 are folded into 待处理's segments and only open from links).
+    static let folded: Set<String> = ["review", "missing"]
+
+    /// iPhone: a section through the sidebar list (全部功能). A section the sidebar does not list is skipped.
     @MainActor func scanSection(_ app: XCUIApplication, _ id: String, tag: String = "") {
+        if Self.folded.contains(id) {
+            print("B26SCAN page=\(id)\(tag) skipped (not in the sidebar; its content is a 待处理 segment)")
+            return
+        }
         openSection(app, id, isPad: isPad)
         Thread.sleep(forTimeInterval: 2)
         checkBottom(app, page: id + tag)
@@ -120,6 +163,14 @@ class B26ScanUITests: XCTestCase {
         for id in ["today", "inbox", "overview", "patients", "fields", "missing", "documents", "review", "qc", "cohort",
                    "versions", "export", "evaluation", "sharing"] {
             scanSection(app, id)
+            // 待处理: each segment to its own end too (待核对 = the folded 核对, 缺失 = the folded 缺失).
+            if id == "inbox" {
+                for seg in ["review", "missing", "conflict", "all"] {
+                    byId(app, "inbox.seg.\(seg)").tap()
+                    Thread.sleep(forTimeInterval: 1.5)
+                    checkBottom(app, page: "inbox.\(seg)")
+                }
+            }
         }
         openSection(app, "patients", isPad: isPad)
         let patient = containing(app, "S-001")
@@ -151,6 +202,7 @@ class B26ScanUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 2)
         scanSidebar(big, tag: ".axxxxl")
         for id in ["inbox", "today", "patients", "cohort", "export"] { scanSection(big, id, tag: ".axxxxl") }
+        big.terminate()
     }
 
     /// 全部 / 待核对 / 缺失 / 冲突 three times over; the app times each switch (B26Perf).

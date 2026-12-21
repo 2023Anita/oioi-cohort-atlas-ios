@@ -98,7 +98,12 @@ struct SettingsView: View {
             .canvas()
             .navigationTitle(L("settings.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("common.done")) { model.reviewer = reviewer; dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L("common.done")) { model.reviewer = reviewer; dismiss() }
+                        .accessibilityIdentifier("settings.done")   // b26: the sheet's top (UI tests: Settings is open)
+                }
+            }
             .onAppear { reviewer = model.reviewer; models.refresh(); loadReviewers() }
             .sheet(isPresented: $showingSetup, onDismiss: { models.refresh() }) { ModelSetupView() }
             .confirmDelete($pendingDelete)

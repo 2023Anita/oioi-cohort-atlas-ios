@@ -180,6 +180,7 @@ struct RootView: View {
             }
         }
         .onAppear {
+            B26Perf.shared.noteFirstFrame()
             if AppModel.isUITest { NearbySelfTest.start(model) }
             if !model.hasSeenIntro { model.showIntro = true }
         }

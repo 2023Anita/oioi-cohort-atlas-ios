@@ -6,6 +6,7 @@
 // The summary is a hidden text (b26.perf) the UI test reads. Never on outside UI tests with the b26 fixture.
 
 import UIKit
+import Darwin
 import QuartzCore
 import Observation
 
@@ -29,6 +30,29 @@ final class B26Perf {
     @ObservationIgnored private var lastTick: CFTimeInterval = 0
     @ObservationIgnored private var current: Window?
     @ObservationIgnored private var entries: [String] = []
+
+    /// b26: how long the launch spent before the first frame (fixture install, first reload), "launch …" at the
+    /// start of the summary.
+    @ObservationIgnored private var launchNote = ""
+    @ObservationIgnored private var firstFrameNoted = false
+    func noteLaunch(_ text: String) {
+        guard Self.enabled else { return }
+        launchNote = launchNote.isEmpty ? "launch " + text : launchNote + " " + text
+        summary = ([launchNote] + entries).joined(separator: "; ")
+    }
+
+    /// Seconds from the process start to the root view's first appearance (once).
+    func noteFirstFrame() {
+        guard Self.enabled, !firstFrameNoted else { return }
+        firstFrameNoted = true
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        guard sysctl(&mib, 4, &info, &size, nil, 0) == 0 else { return }
+        let tv = info.kp_proc.p_un.__p_starttime
+        let start = Double(tv.tv_sec) + Double(tv.tv_usec) / 1_000_000
+        noteLaunch(String(format: "firstFrame=%.0fms", (Date().timeIntervalSince1970 - start) * 1000))
+    }
 
     /// Called right before the state change it measures (a segment tap).
     func mark(_ label: String) {
@@ -65,7 +89,7 @@ final class B26Perf {
         guard let w = current else { return }
         current = nil
         entries.append(String(format: "%@ first=%.0fms maxgap=%.0fms long=%d", w.label, (w.first ?? 0) * 1000, w.maxGap * 1000, w.long))
-        summary = entries.joined(separator: "; ")
+        summary = ((launchNote.isEmpty ? [] : [launchNote]) + entries).joined(separator: "; ")
     }
 }
 

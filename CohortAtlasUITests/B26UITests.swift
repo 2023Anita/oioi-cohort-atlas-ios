@@ -70,7 +70,8 @@ final class B26UITests: B26ScanUITests {
         add(screenshot(app, "b26_01_analyze_bottom_\(kind)"))
         XCTAssertTrue(settings.isHittable, "设置 hittable")
         settings.tap()
-        XCTAssertTrue(byId(app, "settings.showFieldCodes").waitForExistence(timeout: 15), "Settings opened from the last row")
+        // The sheet's 完成 button (top of Settings; a row further down may be off screen).
+        XCTAssertTrue(byId(app, "settings.done").waitForExistence(timeout: 15), "Settings opened from the last row")
         add(screenshot(app, "b26_02_settings_opened_\(kind)"))
     }
 

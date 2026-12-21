@@ -165,6 +165,11 @@ jobs:
           mkdir -p demo_out/attachments
           xcrun xcresulttool export attachments --path build/demo.xcresult --output-path demo_out/attachments || true
           cp build/logs/*.log demo_out/ || true
+          # b26: crash reports of the app (a launch that never got accessibility: crash or hang?)
+          mkdir -p demo_out/crashes
+          find ~/Library/Logs/DiagnosticReports -newer demo_out/record_start.txt \( -iname "*CohortAtlas*" -o -iname "*cohortatlas*" \) \
+            -exec cp {} demo_out/crashes/ \; 2>/dev/null || true
+          ls -la demo_out/crashes || true
       - uses: actions/upload-artifact@v4
         if: always() && steps.gate.outputs.run == '1'
         with:
