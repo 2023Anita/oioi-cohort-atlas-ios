@@ -38,7 +38,7 @@ jobs:
       matrix:
         kind: [iphone, ipad]
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
-    timeout-minutes: 120
+    timeout-minutes: 200
     steps:
       - name: Skip device not requested
         id: gate
@@ -124,12 +124,19 @@ jobs:
           sleep 3
           python3 -c 'import time;print(time.time())' > "$OUT/record_start.txt"
           set +e
+          # b26: several tests / classes, comma separated (B26UITests,B26ScanUITests or B26UITests/testSegmentSwitchTiming)
+          ONLY_ARGS=""
+          IFS=',' read -ra ONLY_LIST <<< "${{ inputs.only || 'DemoWalkthroughUITests' }}"
+          for t in "${ONLY_LIST[@]}"; do t=$(echo "$t" | xargs); [ -n "$t" ] && ONLY_ARGS="$ONLY_ARGS -only-testing:CohortAtlasUITests/$t"; done
+          echo "only: $ONLY_ARGS"
+          # b26: the full overlap scan alone takes ~45 min on this simulator; 95 min per attempt.
+          LIMIT=5700
           TEST_RUNNER_DEMO_OUT="$OUT" TEST_RUNNER_TOUR_LANG="${{ inputs.lang || 'zh-Hans' }}" \
           xcodebuild test-without-building -project CohortAtlas.xcodeproj -scheme CohortAtlasDemo \
-            -only-testing:"CohortAtlasUITests/${{ inputs.only || 'DemoWalkthroughUITests' }}" \
+            $ONLY_ARGS \
             -destination "id=$UDID" -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
             -resultBundlePath build/demo.xcresult CODE_SIGNING_ALLOWED=NO > build/logs/test.log 2>&1 &
-          TP=$!; ( sleep 2700; echo "watchdog: killing test after 45 min" >> build/logs/test.log; kill $TP ) & WD=$!
+          TP=$!; ( sleep $LIMIT; echo "watchdog: killing test after $LIMIT s" >> build/logs/test.log; kill $TP ) & WD=$!
           wait $TP; RC=$?; kill $WD 2>/dev/null
           if grep -q "AX loaded notification\|failed to initialize for UI testing" build/logs/test.log; then
             # runner never got accessibility (run 49120068016 iPhone): reboot once and record again
@@ -145,10 +152,10 @@ jobs:
             python3 -c 'import time;print(time.time())' > "$OUT/record_start.txt"
             TEST_RUNNER_DEMO_OUT="$OUT" TEST_RUNNER_TOUR_LANG="${{ inputs.lang || 'zh-Hans' }}" \
             xcodebuild test-without-building -project CohortAtlas.xcodeproj -scheme CohortAtlasDemo \
-              -only-testing:"CohortAtlasUITests/${{ inputs.only || 'DemoWalkthroughUITests' }}" \
+              $ONLY_ARGS \
               -destination "id=$UDID" -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
               -resultBundlePath build/demo.xcresult CODE_SIGNING_ALLOWED=NO > build/logs/test.log 2>&1 &
-            TP=$!; ( sleep 2700; echo "watchdog: killing test after 45 min" >> build/logs/test.log; kill $TP ) & WD=$!
+            TP=$!; ( sleep $LIMIT; echo "watchdog: killing test after $LIMIT s" >> build/logs/test.log; kill $TP ) & WD=$!
             wait $TP; RC=$?; kill $WD 2>/dev/null
           fi
           echo "test exit $RC" | tee "$OUT/test_exit.txt"
@@ -165,6 +172,13 @@ jobs:
           mkdir -p demo_out/attachments
           xcrun xcresulttool export attachments --path build/demo.xcresult --output-path demo_out/attachments || true
           cp build/logs/*.log demo_out/ || true
+          # b26: crash reports of the app (a launch that never got accessibility: crash or hang?)
+          mkdir -p demo_out/crashes
+          find ~/Library/Logs/DiagnosticReports -newer demo_out/record_start.txt \( -iname "*CohortAtlas*" -o -iname "*cohortatlas*" \) \
+            -exec cp {} demo_out/crashes/ \; 2>/dev/null || true
+          # b26: the summary also lists the B26 lines (kept when the xcresult is cut short)
+          grep -E "B26(SCAN|PERF|SEG|LAUNCH)" build/logs/test.log > demo_out/b26_lines.txt || true
+          ls -la demo_out/crashes || true
       - uses: actions/upload-artifact@v4
         if: always() && steps.gate.outputs.run == '1'
         with:

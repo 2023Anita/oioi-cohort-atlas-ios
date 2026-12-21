@@ -1834,3 +1834,9 @@ from strings_b25 import B25 as _B25
 for _k, _v in _B25.items():
     T[_k] = tuple(_v[:4])
     B16_HANT[_k] = _v[4]
+
+# b26 (待处理提醒条：可关闭、点按去待处理、每次会话最多一次): five-language rows, zh-Hant via the same table.
+from strings_b26 import B26 as _B26
+for _k, _v in _B26.items():
+    T[_k] = tuple(_v[:4])
+    B16_HANT[_k] = _v[4]

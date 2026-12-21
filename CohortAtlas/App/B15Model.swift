@@ -136,10 +136,23 @@ extension AppModel {
 
     // MARK: what a card shows
 
-    func value(_ id: String) -> FieldValue? { snapshot?.values.first { $0.id == id } }
-    func lab(_ id: String) -> LabResult? { snapshot?.labs.first { $0.id == id } }
+    // b26: by index (SnapshotLookup, rebuilt with every reload); a stale index falls back to the scan.
+    func value(_ id: String) -> FieldValue? {
+        guard let s = snapshot else { return nil }
+        if let i = lookup?.values[id], s.values.indices.contains(i), s.values[i].id == id { return s.values[i] }
+        return s.values.first { $0.id == id }
+    }
+    func lab(_ id: String) -> LabResult? {
+        guard let s = snapshot else { return nil }
+        if let i = lookup?.labs[id], s.labs.indices.contains(i), s.labs[i].id == id { return s.labs[i] }
+        return s.labs.first { $0.id == id }
+    }
     func event(_ id: String) -> ClinicalEvent? { snapshot?.events.first { $0.id == id } }
-    func observation(_ id: String) -> ClinicalObservation? { snapshot?.observations.first { $0.id == id } }
+    func observation(_ id: String) -> ClinicalObservation? {
+        guard let s = snapshot else { return nil }
+        if let i = lookup?.observations[id], s.observations.indices.contains(i), s.observations[i].id == id { return s.observations[i] }
+        return s.observations.first { $0.id == id }
+    }
 
     /// Current baseline value of patient × variable.
     func currentValue(patientId: String, fieldKey: String) -> FieldValue? {
@@ -151,7 +164,11 @@ extension AppModel {
     /// has no lab item or the patient has no such result.
     func candidateLab(patientId: String, field: FieldDefinition) -> LabResult? {
         guard let item = field.labItemId else { return nil }
-        let labs = (snapshot?.labs ?? []).filter { $0.patientId == patientId && $0.itemId == item && $0.reviewStatus != .rejected }
+        // b26: the patient's rows of this item by index (the 缺失 chips ask once per patient).
+        let all = snapshot?.labs ?? []
+        let rows: [LabResult] = lookup.map { l in (l.labsByPatientItem[patientId + "|\(item)"] ?? []).compactMap { all.indices.contains($0) ? all[$0] : nil } }
+            ?? all
+        let labs = rows.filter { $0.patientId == patientId && $0.itemId == item && $0.reviewStatus != .rejected }
         func hasText(_ l: LabResult) -> Int { (document(l.sourceDocumentId)?.ocrText.isEmpty == false) ? 1 : 0 }
         return labs.sorted { a, b in
             if hasText(a) != hasText(b) { return hasText(a) > hasText(b) }

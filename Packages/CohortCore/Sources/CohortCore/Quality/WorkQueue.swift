@@ -153,7 +153,16 @@ public struct WorkQueue: Sendable, Hashable {
     }
 
     /// Items to review for one record (its own facts and the values read from it), for the record's banner.
-    public func reviewCount(_ f: WorkFilter) -> Int { filtered(f).review.count + filtered(f).conflicts.count }
+    /// b26: counted directly (it narrowed the whole queue, gaps and groups included, twice per call).
+    public func reviewCount(_ f: WorkFilter) -> Int {
+        func keep(_ i: WorkItem) -> Bool {
+            switch f {
+            case .patient(let p): return i.patientId == p
+            case .document(let d): return i.documentId == d
+            }
+        }
+        return review.reduce(0) { $0 + (keep($1) ? 1 : 0) } + conflicts.reduce(0) { $0 + (keep($1) ? 1 : 0) }
+    }
 
     public static let empty = WorkQueue()
 

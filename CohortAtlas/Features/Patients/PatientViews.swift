@@ -121,7 +121,7 @@ struct PatientDetailView: View {
                     if let y = p.birthYear { KeyValueRow(key: L("patients.birthYearLabel"), value: String(y), mono: true) }
                     KeyValueRow(key: L("patients.dateShift"), value: L("patients.dateShift.value"))
                     // b7 (P3): the whole patient on one time line, days relative to the index event, lab trends.
-                    NavigationLink { PatientChronologyView(patientId: p.id) } label: {
+                    NavigationLink { PatientChronologyView(patientId: p.id).tabBarClearance() } label: {
                         Label(L("chrono.open"), systemImage: "calendar.day.timeline.left")
                     }
                     .accessibilityIdentifier("patient.chronology")

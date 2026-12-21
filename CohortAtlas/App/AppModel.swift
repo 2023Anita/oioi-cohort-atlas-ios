@@ -83,6 +83,21 @@ final class AppModel {
     /// b17: background extraction (replaces the modal 正在抽取… overlay).
     let extraction = ExtractionQueue()
     var toast: String?
+    /// b26: height of the floating bottom chrome on iPhone (tab bar, and the reminder / toast / undo bars stacked on
+    /// it), so every page can scroll its last row above it (TabBarClearance).
+    var bottomChrome: CGFloat = 0
+    /// b26: the 待处理 reminder bar (抽取完成 / 还有 N 条待处理): closable, tap → 待处理, at most once per session
+    /// (a session starts at launch or when the app comes back from the background).
+    var inboxNudge: InboxNudgeKind?
+    @ObservationIgnored var nudgeShownThisSession = false
+    /// b26: the 待处理 list's top row per segment, kept across tab switches.
+    @ObservationIgnored var inboxAnchors: [String: String] = [:]
+    /// b26: bumped with every reload; the review context, the id lookups and the shown queue are cached against it.
+    @ObservationIgnored var dataRevision = 0
+    @ObservationIgnored var reviewContextCache: (rev: Int, ctx: ReviewContext)?
+    @ObservationIgnored var lookupCache: SnapshotLookup?
+    @ObservationIgnored var shownQueueCache: (rev: Int, filter: WorkFilter?, queue: WorkQueue)?
+    @ObservationIgnored var batchCache: (rev: Int, filter: WorkFilter?, readOnly: Bool, threshold: Double, items: [WorkItem])?
     /// Settings sheet; lives here so it survives the RootView rebuild on a language switch.
     var showSettings = false
     /// b11 fix: review focus mode (list hidden too) is its own flag; the sidebar alone also folds away on its own
@@ -318,7 +333,7 @@ final class AppModel {
     }
 
     func select(_ projectId: String?) {
-        if projectId != selectedProjectId { inboxFilter = nil }
+        if projectId != selectedProjectId { inboxFilter = nil; inboxAnchors = [:] }
         selectedProjectId = projectId
         reload()
         autoEnableIdentityIfOwner()   // b19 (proposal C)
@@ -331,10 +346,12 @@ final class AppModel {
 
     private func reloadNow() {
         guard let repo = repository, let id = selectedProjectId else {
+            dataRevision &+= 1
             snapshot = nil; access = .local; workQueue = .empty; activity = []; return
         }
         do {
             let s = try B22MainProbe.shared.time("reload.snapshot") { try repo.snapshot(projectId: id) }
+            dataRevision &+= 1
             snapshot = s
             access = (try? repo.access(projectId: id)) ?? .local
             labDictionary = (try? repo.labDictionary()) ?? .builtIn
@@ -354,7 +371,9 @@ final class AppModel {
                                         observations: s.observations, qc: qcIssues, missing: missingStats, conflicts: conflicts,
                                         rules: s.rules) }
             activity = (try? repo.projectActivity(projectId: id)) ?? []
+            dataRevision &+= 1
         } catch {
+            dataRevision &+= 1
             snapshot = nil
             errorMessage = AppErrorText.message(error)
         }
@@ -375,9 +394,21 @@ final class AppModel {
 
     // MARK: convenience lookups
 
-    func patient(_ id: String) -> Patient? { snapshot?.patients.first { $0.id == id } }
+    /// b26: by index (SnapshotLookup), the first match as before.
+    func patient(_ id: String) -> Patient? {
+        guard let s = snapshot else { return nil }
+        if let i = lookup?.patients[id], s.patients.indices.contains(i), s.patients[i].id == id { return s.patients[i] }
+        return s.patients.first { $0.id == id }
+    }
     /// b11: a field or document whose delete is waiting in the undo window is treated as gone.
-    func field(_ key: String) -> FieldDefinition? { snapshot?.fields.first { $0.key == key && !pendingDeleteIds.contains($0.id) } }
+    func field(_ key: String) -> FieldDefinition? {
+        guard let s = snapshot else { return nil }
+        // b26: the indexed first field with this key; a pending delete (or a stale index) falls back to the scan.
+        if let i = lookup?.fields[key], s.fields.indices.contains(i), s.fields[i].key == key, !pendingDeleteIds.contains(s.fields[i].id) {
+            return s.fields[i]
+        }
+        return s.fields.first { $0.key == key && !pendingDeleteIds.contains($0.id) }
+    }
     func document(_ id: String?) -> Document? { id.flatMap { i in snapshot?.documents.first { $0.id == i && !pendingDeleteIds.contains($0.id) } } }
     /// Projects shown in the list (one being deleted is hidden during its undo window).
     var visibleProjects: [Project] { projects.filter { !pendingDeleteIds.contains($0.id) } }

@@ -133,7 +133,7 @@ struct SharingView: View {
                 nearbySection(info)
                 packageSection(info)
                 Section {
-                    NavigationLink { ConflictListView(spaceId: info.space.id) } label: {
+                    NavigationLink { ConflictListView(spaceId: info.space.id).tabBarClearance() } label: {
                         HStack {
                             Label(L("sync.conflicts"), systemImage: "arrow.triangle.branch")
                             Spacer()
@@ -141,7 +141,7 @@ struct SharingView: View {
                         }
                     }
                     .accessibilityIdentifier("sharing.conflicts")
-                    NavigationLink { SyncLogView(spaceId: info.space.id) } label: { Label(L("sync.log"), systemImage: "list.bullet.rectangle.portrait") }
+                    NavigationLink { SyncLogView(spaceId: info.space.id).tabBarClearance() } label: { Label(L("sync.log"), systemImage: "list.bullet.rectangle.portrait") }
                 } footer: { Text(L("sync.conflicts.footer")).font(Theme.caption) }
             }
             centerSection
@@ -327,7 +327,7 @@ struct SharingView: View {
             Button { importingCenter = true } label: { Label(L("center.import"), systemImage: "tray.and.arrow.down") }
             ForEach(centers.filter { !model.isPendingDelete($0.id) }) { c in
                 NavigationLink {
-                    CenterDetailView(importId: c.id)
+                    CenterDetailView(importId: c.id).tabBarClearance()
                 } label: {
                     HStack {
                         Text(c.centerCode).font(Theme.mono(.body))
@@ -344,7 +344,7 @@ struct SharingView: View {
                 } }
             }
             if !centers.isEmpty {
-                NavigationLink { CenterSummaryView() } label: { Label(L("center.summary"), systemImage: "chart.bar.doc.horizontal") }
+                NavigationLink { CenterSummaryView().tabBarClearance() } label: { Label(L("center.summary"), systemImage: "chart.bar.doc.horizontal") }
                     .accessibilityIdentifier("sharing.centerSummary")
                 Button { exportMerged() } label: { Label(L("center.merged"), systemImage: "square.stack.3d.down.right") }
                 if let url = mergedURL { ShareLink(item: url) { Label(LF("export.share", url.lastPathComponent), systemImage: "square.and.arrow.up") } }
@@ -630,7 +630,7 @@ struct ConflictListView: View {
     var body: some View {
         List {
             ForEach(items) { c in
-                NavigationLink { ConflictDetailView(conflict: c, names: names) { reload() } } label: {
+                NavigationLink { ConflictDetailView(conflict: c, names: names) { reload() }.tabBarClearance() } label: {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(LF("conflict.title", L("sync.entity.\(c.entity)"), shortKey(c))).font(Theme.body)
                         Text(LF("conflict.authors", names[c.localRecord?.authorDeviceId ?? ""] ?? L("space.thisDevice"),
