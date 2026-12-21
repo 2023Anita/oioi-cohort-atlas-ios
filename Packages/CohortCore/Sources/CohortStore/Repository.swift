@@ -315,7 +315,13 @@ public final class CohortRepository: Sendable {
         try writer.write { try StoredTemplate(t).save($0) }
     }
 
-    public func deleteTemplate(id: String) throws { _ = try writer.write { try StoredTemplate.deleteOne($0, key: id) } }
+    /// b27: built-in templates are never deleted (they are not stored; an id of theirs is refused). Projects made from a
+    /// template hold their own copy of its fields and rules, so they do not change. Returns whether one was deleted.
+    @discardableResult
+    public func deleteTemplate(id: String) throws -> Bool {
+        if id.hasPrefix("builtin.") || TemplateLibrary.builtIn.contains(where: { $0.id == id }) { return false }
+        return try writer.write { try StoredTemplate.deleteOne($0, key: id) }
+    }
 
     /// The project's current design as a template (no data).
     public func template(fromProject projectId: String, name: String, summary: String, appVersion: String = "") throws -> ProjectTemplate {
@@ -418,9 +424,33 @@ public final class CohortRepository: Sendable {
         if let e = existing {
             let protected = (e.origin == .manual || e.reviewStatus == .edited) && (v.origin == .derived || v.origin == .extracted)
             if protected { return false }
+            // b27: an extracted value never replaces one a person decided (confirmed, changed, rejected or typed in) —
+            // 全部重新抽取 keeps those variables out of the run; this is the store's own guard. A different reading is
+            // logged (the decided value stays).
+            if v.origin == .extracted && ReextractTargets.isDecided(e) {
+                if audit && (e.value != v.value || e.missing != v.missing) {
+                    try AuditEntry(projectId: v.projectId, actor: actor, action: .extract, entity: "fieldValue", entityId: e.id, field: v.fieldKey,
+                                   oldValue: e.value ?? e.missing?.rawValue ?? "", newValue: v.value ?? v.missing?.rawValue ?? "",
+                                   note: "re-extraction read a different value; the reviewed value is kept").insert(db)
+                }
+                return false
+            }
             if e.value == v.value && e.missing == v.missing && e.reviewStatus == v.reviewStatus
                 && e.derivedByRuleKey == v.derivedByRuleKey && e.derivedByRuleVersion == v.derivedByRuleVersion
-                && e.factTime == v.factTime && e.timeBasis == v.timeBasis && e.timePrecision == v.timePrecision { return false }
+                && e.factTime == v.factTime && e.timeBasis == v.timeBasis && e.timePrecision == v.timePrecision {
+                // b27: the same value read again from a re-extracted record points at the record's new fact rows (the
+                // old pending rows were replaced): the link and the place on the page follow, quietly (no value change,
+                // no audit). Before, the value kept pointing at a deleted row, so its lab row showed up as a second
+                // 待核对 item (one card per patient more after 全部重新抽取).
+                if e.sourceFactId != v.sourceFactId || e.sourceDocumentId != v.sourceDocumentId
+                    || e.sourcePage != v.sourcePage || e.sourceBox != v.sourceBox {
+                    var n = e
+                    n.sourceFactId = v.sourceFactId; n.sourceDocumentId = v.sourceDocumentId
+                    n.sourcePage = v.sourcePage; n.sourceBox = v.sourceBox
+                    try n.update(db)
+                }
+                return false
+            }
             var n = v; n.id = e.id
             try n.update(db)
             if audit {
@@ -497,6 +527,14 @@ public final class CohortRepository: Sendable {
                 DateShift.apply(patient.dateShiftDays, to: &out, fields: fields)
             }
             if let run { try run.insert(db) }
+            // b27: a pending row the new run no longer reads goes into the audit trail before it is replaced.
+            let newLines = Set(out.labs.map { "\($0.sourcePage ?? 0)|\($0.rawName)|\($0.displayValue)" })
+            for old in try LabResult.filter(Column("sourceDocumentId") == document.id && Column("reviewStatus") == ReviewStatus.pending.rawValue).fetchAll(db)
+            where !newLines.contains("\(old.sourcePage ?? 0)|\(old.rawName)|\(old.displayValue)") {
+                try AuditEntry(projectId: document.projectId, actor: actor, action: .extract, entity: "labResult", entityId: old.id, field: old.rawName,
+                               oldValue: old.displayValue + (old.unit.isEmpty ? "" : " " + old.unit), newValue: "",
+                               note: "re-extraction: pending row replaced").insert(db)
+            }
             try LabResult.filter(Column("sourceDocumentId") == document.id && Column("reviewStatus") == ReviewStatus.pending.rawValue).deleteAll(db)
             try ClinicalEvent.filter(Column("sourceDocumentId") == document.id && Column("reviewStatus") == ReviewStatus.pending.rawValue).deleteAll(db)
             try ClinicalObservation.filter(Column("sourceDocumentId") == document.id && Column("reviewStatus") == ReviewStatus.pending.rawValue).deleteAll(db)
@@ -521,7 +559,20 @@ public final class CohortRepository: Sendable {
             }
             // Reviewed facts from an earlier run stay; the same row extracted again is not duplicated.
             let kept = try LabResult.filter(Column("sourceDocumentId") == document.id).fetchAll(db)
-            let keptKeys = Set(kept.map { "\($0.sourcePage ?? 0)|\($0.rawName)|\($0.displayValue)" })
+            var keptKeys = Set(kept.map { "\($0.sourcePage ?? 0)|\($0.rawName)|\($0.displayValue)" })
+            // b27: a row the reviewer changed keeps its printed line too — the value it was extracted with is the old
+            // value of its first edit in the audit trail ("12.3 mg/L" → "12.3"), so re-extraction does not add the
+            // line again as a new pending row.
+            for k in kept where k.reviewStatus == .edited {
+                if let first = try AuditEntry.filter(Column("entity") == "labResult" && Column("entityId") == k.id
+                                                     && Column("action") == AuditAction.update.rawValue)
+                    .order(Column("at")).fetchOne(db) {
+                    var lit = first.oldValue.trimmingCharacters(in: .whitespaces)
+                    if !k.unit.isEmpty, lit.hasSuffix(" " + k.unit) { lit = String(lit.dropLast(k.unit.count + 1)) }
+                    else if let sp = lit.lastIndex(of: " ") { lit = String(lit[..<sp]) }
+                    keptKeys.insert("\(k.sourcePage ?? 0)|\(k.rawName)|\(lit.trimmingCharacters(in: .whitespaces))")
+                }
+            }
             func dedupeKey(_ l: LabResult) -> String {
                 let t = l.sampledAt.map { String(Int($0.timeIntervalSince1970 / 60)) } ?? "-"
                 return "\(l.patientId)|\(l.specimen.rawValue)|\(t)|\(l.itemId.map(String.init) ?? TextNorm.key(l.rawName))|\(TextNorm.key(l.valueRaw))"

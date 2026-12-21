@@ -178,6 +178,13 @@ struct RootView: View {
                     .allowsHitTesting(false)
                     .accessibilityIdentifier("b26.perf")
             }
+            // b27 UI tests only (-CA_UITEST_FIXTURE b27): what 待处理 holds (before / after 全部重新抽取).
+            if AppModel.b27Probe {
+                Text(model.b27QueueProbe)
+                    .font(.system(size: 1)).foregroundStyle(.clear).frame(width: 1, height: 1)
+                    .allowsHitTesting(false)
+                    .accessibilityIdentifier("b27.queue")
+            }
         }
         .onAppear {
             B26Perf.shared.noteFirstFrame()

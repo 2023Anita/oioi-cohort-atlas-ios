@@ -30,9 +30,23 @@ struct TemplateLibraryView: View {
                 Section(L("templates.builtIn")) {
                     ForEach(TemplateLibrary.builtIn) { t in row(t) }
                 }
-                Section(L("templates.mine")) {
+                Section {
                     if stored.isEmpty { Text(L("templates.mine.empty")).font(Theme.caption).foregroundStyle(Theme.textSecondary) }
-                    ForEach(stored.filter { !model.isPendingDelete($0.id) }) { t in row(t) }
+                    ForEach(stored.filter { !model.isPendingDelete($0.id) }) { t in
+                        row(t)
+                            // b27: 左滑删除 (asks first, 10 s undo); built-in examples have no delete.
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                if TemplateDeletion.canDelete(t) {
+                                    Button(role: .destructive) { askDelete(t) } label: { Label(L("common.delete"), systemImage: "trash") }
+                                        .accessibilityIdentifier("templates.swipeDelete")
+                                        .tint(Theme.critical)
+                                }
+                            }
+                    }
+                } header: {
+                    Text(L("templates.mine"))
+                } footer: {
+                    if !stored.isEmpty { Text(L("templates.swipeHint")).font(Theme.caption) }
                 }
                 if let url = shareURL {
                     Section {
@@ -46,6 +60,8 @@ struct TemplateLibraryView: View {
             .listStyle(.insetGrouped)
             .canvas()
             .confirmDelete($pendingDelete)
+            // b27: the undo bar of a delete shows in this sheet too (it was behind the sheet).
+            .safeAreaInset(edge: .bottom, spacing: 0) { UndoBar() }
             .navigationTitle(L("templates.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -62,6 +78,7 @@ struct TemplateLibraryView: View {
                 }
             }
             .onAppear(perform: reload)
+            .onChange(of: model.pendingDeleteIds) { _, _ in reload() }
             .alert(L("templates.saveCurrent"), isPresented: $saving) {
                 TextField(L("templates.name"), text: $newName)
                 Button(L("common.cancel"), role: .cancel) {}
@@ -101,13 +118,9 @@ struct TemplateLibraryView: View {
             HStack(spacing: 16) {
                 Button(L("templates.apply")) { applying = t }.disabled(model.project == nil).editAction()
                 Button(L("templates.export")) { export(t) }
-                if t.source != .builtIn {
-                    Button(L("common.delete"), role: .destructive) {
-                        pendingDelete = PendingDelete(title: LF("confirm.deleteTemplate.title", t.displayName(lang)), message: L("confirm.deleteTemplate.message"),
-                                                      entityId: t.id) {
-                            try? model.repository?.deleteTemplate(id: t.id); reload()
-                        }
-                    }
+                if TemplateDeletion.canDelete(t) {
+                    Button(L("common.delete"), role: .destructive) { askDelete(t) }
+                        .accessibilityIdentifier("templates.delete")
                 }
             }
             .buttonStyle(.borderless)
@@ -117,6 +130,16 @@ struct TemplateLibraryView: View {
     }
 
     private func reload() { stored = (try? model.repository?.storedTemplates()) ?? [] }
+
+    /// Asks (confirm.deleteTemplate), then hides the template for the 10-second undo window and deletes it.
+    /// Projects already made from it keep their own fields and rules.
+    private func askDelete(_ t: ProjectTemplate) {
+        guard TemplateDeletion.canDelete(t) else { return }
+        pendingDelete = PendingDelete(title: LF("confirm.deleteTemplate.title", t.displayName(AppLanguage.shared.code)),
+                                      message: L("confirm.deleteTemplate.message"), entityId: t.id) { [repo = model.repository] in
+            _ = try? repo?.deleteTemplate(id: t.id)
+        }
+    }
 
     private func apply(_ t: ProjectTemplate) {
         guard let pid = model.project?.id, let repo = model.repository else { return }
