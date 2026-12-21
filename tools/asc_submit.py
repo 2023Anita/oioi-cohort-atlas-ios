@@ -323,6 +323,13 @@ def step_submit(aid):
     vid = v["id"]
     if v["attributes"]["versionString"] != META["version"]:
         sys.exit(f"editable version is {v['attributes']['versionString']}, expected {META['version']}; nothing submitted")
+    vst = v["attributes"].get("appVersionState") or v["attributes"].get("appStoreState")
+    if vst not in ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "READY_FOR_REVIEW"):
+        print(f"Version {META['version']} is already {vst}; not submitting again")
+        rs = call("GET", f"/v1/reviewSubmissions?filter[app]={aid}&filter[platform]=IOS&limit=10")
+        for s in rs["data"]:
+            print(f"ReviewSubmission id={s['id']} {json.dumps(s['attributes'])}")
+        return
     rs = call("GET", f"/v1/reviewSubmissions?filter[app]={aid}&filter[platform]=IOS&limit=10")
     sub = None
     for s in rs["data"]:
