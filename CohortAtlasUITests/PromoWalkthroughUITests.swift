@@ -221,16 +221,22 @@ final class Promo: Walk {
         // run 50714241850: the first tap landed while the list was still settling after the swipe and the sheet stayed
         // open (no extraction, every later step failed) → let it settle, tap, and tap again until the sheet is gone.
         let done = app.buttons.matching(identifier: "addRecords.done").firstMatch
+        let rowInSheet = el("addRecords.originalName")
         var closed = false
         for attempt in 0..<4 {
-            guard done.exists else { closed = true; break }
-            if !done.isHittable { _ = scrollToElement(done) }
+            // the list is lazy: 完成 is only in the hierarchy once scrolled to (run 50722620295)
+            if !done.exists && !rowInSheet.exists { closed = true; break }
+            if !(done.exists && done.isHittable) { _ = scrollToElement(done) }
             pause(1.5)
-            if done.isHittable { done.tap() } else { done.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+            if done.exists && done.isHittable {
+                done.tap()
+            } else if done.exists {
+                done.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            }
             let end = Date().addingTimeInterval(8)
-            while done.exists && Date() < end { pause(0.4) }
-            if !done.exists { closed = true; break }
-            print("DEMONOTE addRecords.done still open after tap \(attempt + 1)")
+            while (done.exists || rowInSheet.exists) && Date() < end { pause(0.4) }
+            if !done.exists && !rowInSheet.exists { closed = true; break }
+            print("DEMONOTE addRecords.done: sheet still open after attempt \(attempt + 1)")
         }
         if !closed { fail("addRecords.done (sheet stayed open)") }
         pause(short)
