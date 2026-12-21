@@ -218,8 +218,21 @@ final class Promo: Walk {
         for _ in 0..<3 { scroll(down: true) }
         mark("A_add_filed", "6 位患者已建，病历已归档")
         pause(dwell)
+        // run 50714241850: the first tap landed while the list was still settling after the swipe and the sheet stayed
+        // open (no extraction, every later step failed) → let it settle, tap, and tap again until the sheet is gone.
         let done = app.buttons.matching(identifier: "addRecords.done").firstMatch
-        if scrollToElement(done) { done.tap() } else { fail("addRecords.done") }
+        var closed = false
+        for attempt in 0..<4 {
+            guard done.exists else { closed = true; break }
+            if !done.isHittable { _ = scrollToElement(done) }
+            pause(1.5)
+            if done.isHittable { done.tap() } else { done.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+            let end = Date().addingTimeInterval(8)
+            while done.exists && Date() < end { pause(0.4) }
+            if !done.exists { closed = true; break }
+            print("DEMONOTE addRecords.done still open after tap \(attempt + 1)")
+        }
+        if !closed { fail("addRecords.done (sheet stayed open)") }
         pause(short)
     }
 
@@ -529,22 +542,24 @@ final class Promo: Walk {
         for _ in 0..<4 { app.swipeDown(velocity: .fast) }
         // ④ 冲突卡.
         if tapId("inbox.seg.conflict", wait: 5) { pause(short); mark("B_conflicts", "冲突：同一时间有不同结果"); pause(dwell) }
-        let conflict = el("inbox.row.conflict.0")
-        if scrollToElement(conflict) {
-            conflict.tap()
-            if el("fix.dup").waitForExistence(timeout: 20) {
-                pause(1.5)
-                mark("B_conflict_card", "冲突卡：逐条列出，点哪条改哪条")
-                pause(dwell + 0.6)
-                let ldhFirst = dupRow("612") != nil
-                if ldhFirst { editLDH(); keepOne() } else { keepOne(); editLDH() }
-                let end = Date().addingTimeInterval(20)
-                while el("fix.card").exists && Date() < end { pause(0.4) }
-                pause(1.2)
-                mark("B_conflicts_done", "冲突已全部处理")
-                pause(dwell)
-            } else { fail("fix.dup") }
-        } else { fail("inbox.row.conflict.0") }
+        // run 50714241850: picking the 7.8 candidate above made a glucose conflict that sorts first → open the
+        // LDH and the protein conflicts by their labels, one card each, closing the card in between.
+        if openConflict("胸水乳酸脱氢酶") {
+            pause(1.5)
+            mark("B_conflict_card", "冲突卡：逐条列出，点哪条改哪条")
+            pause(dwell + 0.6)
+            editLDH()
+            closeCard()
+        }
+        if openConflict("胸水总蛋白") {
+            pause(1.2)
+            keepOne()
+            closeCard()
+        }
+        if tapId("inbox.seg.conflict", wait: 4) { pause(short) }
+        mark("B_conflicts_done", "冲突已处理")
+        pause(dwell)
+        if el("fix.card").exists { closeCard() }
         // ⑤ 审计日志.
         goSidebarRoot()
         if tapSection("versions") {
@@ -588,6 +603,20 @@ final class Promo: Walk {
             _ = tapId("fix.dup.keepOnly", wait: 3)
             pause(1.8)
         } else { fail("fix.dup.keepOnly") }
+    }
+
+    private func openConflict(_ text: String) -> Bool {
+        if !el("inbox.seg.conflict").exists { for _ in 0..<4 { app.swipeDown(velocity: .fast) } }
+        _ = tapId("inbox.seg.conflict", wait: 4)
+        pause(1.0)
+        let row = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'inbox.row.conflict' AND label CONTAINS %@", text)).firstMatch
+        let target = row.waitForExistence(timeout: 5) ? row
+            : app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        guard scrollToElement(target) else { fail("conflict row \(text)"); return false }
+        target.tap()
+        guard el("fix.dup").waitForExistence(timeout: 20) else { fail("fix.dup \(text)"); return false }
+        return true
     }
 
     private func dupRow(_ text: String) -> XCUIElement? {
@@ -688,8 +717,10 @@ final class Promo: Walk {
         if !cell.waitForExistence(timeout: 4) { goSidebarRoot() }
         if !(cell.exists && cell.isHittable) {
             let list = app.collectionViews.firstMatch
-            for _ in 0..<4 { list.swipeDown(velocity: .fast) }
-            for _ in 0..<10 { if cell.exists && cell.isHittable { break }; list.swipeUp(velocity: .slow) }
+            if list.exists {
+                for _ in 0..<4 { list.swipeDown(velocity: .fast) }
+                for _ in 0..<10 { if cell.exists && cell.isHittable { break }; list.swipeUp(velocity: .slow) }
+            }
         }
         guard cell.exists && cell.isHittable else { fail("section \(id)"); return false }
         cell.tap()
