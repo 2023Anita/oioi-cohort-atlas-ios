@@ -21,7 +21,7 @@ B27 = {
                                  'Nach einer Vorlagenänderung oder neuen Variablen. Bestätigte oder geänderte Werte werden nie überschrieben; neue Werte kommen zur Prüfung nach „Offen“; wird ein ungeprüfter Wert ersetzt, bleibt der alte im Prüfprotokoll.',
                                  '用於改了範本或新增變量之後。已確認、已修改的值不會被覆蓋；新讀到的值進入「待處理」等你核對；被替換的未核對值，原值記入審計。'),
     'oneTap.reextract.confirm': ('重新抽取 %lld 份', 'Extract %lld again', '%lld 件を再抽出', '%lld erneut extrahieren', '重新抽取 %lld 份'),
-    'templates.swipeHint': ('向左滑动「我的範本」中的一项即可删除；内置示例模板不能删除。已用模板建好的项目不受影响。',
+    'templates.swipeHint': ('向左滑动「我的模板」中的一项即可删除；内置示例模板不能删除。已用模板建好的项目不受影响。',
                             'Swipe left on one of My templates to delete it; built-in examples cannot be deleted. Projects already made from a template are not affected.',
                             'マイテンプレートの項目を左にスワイプすると削除できます。内蔵の例は削除できません。作成済みのプロジェクトには影響しません。',
                             'Zum Löschen einen Eintrag unter „Meine Vorlagen“ nach links wischen; eingebaute Beispiele lassen sich nicht löschen. Bereits erstellte Projekte bleiben unverändert.',

@@ -87,6 +87,7 @@ struct NewProjectSheet: View {
                                     if deletable {
                                         Button(role: .destructive) { askDelete(t) } label: { Label(L("common.delete"), systemImage: "trash") }
                                             .accessibilityIdentifier("newProject.template.swipeDelete")
+                                        .tint(Theme.critical)
                                     }
                                 }
                                 .contextMenu {

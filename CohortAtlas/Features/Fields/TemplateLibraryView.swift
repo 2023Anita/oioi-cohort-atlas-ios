@@ -39,6 +39,7 @@ struct TemplateLibraryView: View {
                                 if TemplateDeletion.canDelete(t) {
                                     Button(role: .destructive) { askDelete(t) } label: { Label(L("common.delete"), systemImage: "trash") }
                                         .accessibilityIdentifier("templates.swipeDelete")
+                                        .tint(Theme.critical)
                                 }
                             }
                     }

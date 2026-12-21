@@ -31,6 +31,19 @@ final class B27UITests: XCTestCase {
         return app.buttons.matching(NSPredicate(format: "label == %@", "删除")).firstMatch
     }
 
+    /// iPhone: the sidebar keeps its scroll position (openSection scrolled down to 变量目录 / 概览): back to the top,
+    /// where 新建项目 and the projects are.
+    @MainActor private func topOfSidebar(_ app: XCUIApplication) {
+        let list = sidebarList(app, isPad: isPad)
+        if list.exists { for _ in 0..<4 { list.swipeDown(velocity: .fast) } }
+        Thread.sleep(forTimeInterval: 0.5)
+    }
+
+    @MainActor private func logQueue(_ app: XCUIApplication, _ tag: String) {
+        let probe = byId(app, "b27.queue")
+        print("B27QUEUE \(tag): " + (probe.waitForExistence(timeout: 3) ? probe.label : "(no probe)"))
+    }
+
     // MARK: 模板删除
 
     @MainActor
@@ -83,6 +96,7 @@ final class B27UITests: XCTestCase {
 
         // 新建项目: choose the other template, delete it with a left swipe → back to 空白.
         toSidebar(app)
+        topOfSidebar(app)
         let newProject = app.buttons["projects.new"]
         if !newProject.waitForExistence(timeout: 8) { revealSidebar(app) }
         XCTAssertTrue(newProject.waitForExistence(timeout: 8))
@@ -117,6 +131,7 @@ final class B27UITests: XCTestCase {
 
         // The project made from the deleted template is unchanged.
         toSidebar(app)
+        topOfSidebar(app)
         let proj = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "合成队列（来自模板）")).firstMatch
         XCTAssertTrue(scrollSidebarUntil(app, proj, isPad: isPad), "project in the sidebar")
         proj.tap()
@@ -189,6 +204,7 @@ final class B27UITests: XCTestCase {
         _ = scrollUntil(app, byId(app, "oneTap.reextract"), swipes: 3)
         add(screenshot(app, "b27_16_all_extracted"))
 
+        logQueue(app, "before re-extraction")
         // 全部重新抽取… asks first.
         byId(app, "oneTap.reextract").tap()
         XCTAssertTrue(containing(app, "重新抽取全部 4 份病历").waitForExistence(timeout: 8), "dialog")
@@ -201,6 +217,7 @@ final class B27UITests: XCTestCase {
         expectation(for: allDone, evaluatedWith: byId(app, "oneTap.button"))
         waitForExpectations(timeout: 240)
         add(screenshot(app, "b27_19_reextract_done"))
+        logQueue(app, "after re-extraction")
         openSection(app, "documents", isPad: isPad)
         XCTAssertTrue(byId(app, "oneTap.button").waitForExistence(timeout: 10))
         add(screenshot(app, "b27_20_documents_all_extracted"))
