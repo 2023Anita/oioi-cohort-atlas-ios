@@ -1,0 +1,1278 @@
+{
+  "schema": "oioi-cohort-atlas/project-template",
+  "schemaVersion": 1,
+  "id": "test.pleural_tp_2026_12_19",
+  "name": "胸腔积液真机测试 · 44 字段（合成）",
+  "names": {
+    "en": "Pleural effusion device test · 44 fields (synthetic)"
+  },
+  "summary": "与 TP01–TP06 六份合成呼吸科住院病历一一对应的测试模板。缺失码 ND 未查 / NR 未记录 / NA 不适用 / UV 无法核实；检验取入院后首次值；删失值保留比较符（<0.5、>2500）。仅合成数据。",
+  "summaries": {
+    "en": "Test template matching the six synthetic records TP01–TP06."
+  },
+  "source": "imported",
+  "createdAt": "2026-12-19T05:00:00Z",
+  "appVersion": "1.0.0",
+  "fields": [
+    {
+      "key": "age_years",
+      "fieldNumber": 1001,
+      "group": "基线与病史",
+      "label": "年龄",
+      "labelEn": "Age",
+      "type": "integer",
+      "unit": "岁",
+      "requirement": "required",
+      "condition": "",
+      "definition": "入院记录记载的年龄（整岁）。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 1,
+      "labels": {},
+      "extractionHint": "入院记录首页表头“年龄：xx岁”。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 0,
+      "maxValue": 120
+    },
+    {
+      "key": "sex",
+      "fieldNumber": 1002,
+      "group": "基线与病史",
+      "label": "性别",
+      "labelEn": "Sex",
+      "type": "categorical",
+      "unit": "",
+      "requirement": "required",
+      "condition": "",
+      "definition": "病历记载的性别。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 2,
+      "labels": {},
+      "extractionHint": "入院记录表头“性别：男/女”。",
+      "revision": 1,
+      "deprecationNote": "",
+      "codingTable": {
+        "id": "ct_sex",
+        "name": "sex",
+        "codes": [
+          {
+            "code": "male",
+            "label": "男",
+            "labelEn": "Male"
+          },
+          {
+            "code": "female",
+            "label": "女",
+            "labelEn": "Female"
+          }
+        ]
+      }
+    },
+    {
+      "key": "admit_date",
+      "fieldNumber": 1003,
+      "group": "基线与病史",
+      "label": "入院日期",
+      "labelEn": "Admission date",
+      "type": "date",
+      "unit": "",
+      "requirement": "required",
+      "condition": "",
+      "definition": "本次住院入院日期。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 3,
+      "labels": {},
+      "extractionHint": "每页表头或入院记录“入院日期：”。",
+      "revision": 1,
+      "deprecationNote": ""
+    },
+    {
+      "key": "discharge_date",
+      "fieldNumber": 1004,
+      "group": "基线与病史",
+      "label": "出院日期",
+      "labelEn": "Discharge date",
+      "type": "date",
+      "unit": "",
+      "requirement": "required",
+      "condition": "",
+      "definition": "本次住院出院日期（含自动出院）。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 4,
+      "labels": {},
+      "extractionHint": "出院记录“出院日期：”。",
+      "revision": 1,
+      "deprecationNote": ""
+    },
+    {
+      "key": "smoking_status",
+      "fieldNumber": 1005,
+      "group": "基线与病史",
+      "label": "吸烟史",
+      "labelEn": "Smoking status",
+      "type": "categorical",
+      "unit": "",
+      "requirement": "recommended",
+      "condition": "",
+      "definition": "个人史中的吸烟情况；“吸烟史不详”填缺失码 NR（未记录）。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 5,
+      "labels": {},
+      "extractionHint": "入院记录“个人史”。",
+      "revision": 1,
+      "deprecationNote": "",
+      "codingTable": {
+        "id": "ct_smoking_status",
+        "name": "smoking_status",
+        "codes": [
+          {
+            "code": "never",
+            "label": "从不吸烟",
+            "labelEn": "Never"
+          },
+          {
+            "code": "former",
+            "label": "已戒烟",
+            "labelEn": "Former"
+          },
+          {
+            "code": "current",
+            "label": "目前吸烟",
+            "labelEn": "Current"
+          }
+        ]
+      }
+    },
+    {
+      "key": "prior_malignancy",
+      "fieldNumber": 1006,
+      "group": "基线与病史",
+      "label": "既往恶性肿瘤史",
+      "labelEn": "Prior malignancy",
+      "type": "categorical",
+      "unit": "",
+      "requirement": "recommended",
+      "condition": "",
+      "definition": "本次入院前已确诊的恶性肿瘤。“否认肿瘤史”= 无。本次住院新确诊的不算。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 6,
+      "labels": {},
+      "extractionHint": "入院记录“既往史”。",
+      "revision": 1,
+      "deprecationNote": "",
+      "codingTable": {
+        "id": "ct_prior_malignancy",
+        "name": "prior_malignancy",
+        "codes": [
+          {
+            "code": "1",
+            "label": "有",
+            "labelEn": "Yes"
+          },
+          {
+            "code": "0",
+            "label": "无",
+            "labelEn": "No"
+          }
+        ]
+      }
+    },
+    {
+      "key": "tb_history",
+      "fieldNumber": 1007,
+      "group": "基线与病史",
+      "label": "既往结核病史",
+      "labelEn": "Prior tuberculosis",
+      "type": "categorical",
+      "unit": "",
+      "requirement": "recommended",
+      "condition": "",
+      "definition": "既往结核病史（含接触史不算）。“否认结核病史”= 无。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 7,
+      "labels": {},
+      "extractionHint": "入院记录“既往史”。",
+      "revision": 1,
+      "deprecationNote": "",
+      "codingTable": {
+        "id": "ct_tb_history",
+        "name": "tb_history",
+        "codes": [
+          {
+            "code": "1",
+            "label": "有",
+            "labelEn": "Yes"
+          },
+          {
+            "code": "0",
+            "label": "无",
+            "labelEn": "No"
+          }
+        ]
+      }
+    },
+    {
+      "key": "hf_history",
+      "fieldNumber": 1008,
+      "group": "基线与病史",
+      "label": "心力衰竭病史",
+      "labelEn": "History of heart failure",
+      "type": "categorical",
+      "unit": "",
+      "requirement": "recommended",
+      "condition": "",
+      "definition": "入院前已诊断的慢性心力衰竭 / 心脏病史。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 8,
+      "labels": {},
+      "extractionHint": "入院记录“既往史”。",
+      "revision": 1,
+      "deprecationNote": "",
+      "codingTable": {
+        "id": "ct_hf_history",
+        "name": "hf_history",
+        "codes": [
+          {
+            "code": "1",
+            "label": "有",
+            "labelEn": "Yes"
+          },
+          {
+            "code": "0",
+            "label": "无",
+            "labelEn": "No"
+          }
+        ]
+      }
+    },
+    {
+      "key": "drug_allergy",
+      "fieldNumber": 1009,
+      "group": "基线与病史",
+      "label": "药物过敏史",
+      "labelEn": "Drug allergy",
+      "type": "categorical",
+      "unit": "",
+      "requirement": "recommended",
+      "condition": "",
+      "definition": "有明确药物过敏 = 有；“否认药物过敏史”= 无。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 9,
+      "labels": {},
+      "extractionHint": "入院记录“过敏史”。",
+      "revision": 1,
+      "deprecationNote": "",
+      "codingTable": {
+        "id": "ct_drug_allergy",
+        "name": "drug_allergy",
+        "codes": [
+          {
+            "code": "1",
+            "label": "有",
+            "labelEn": "Yes"
+          },
+          {
+            "code": "0",
+            "label": "无",
+            "labelEn": "No"
+          }
+        ]
+      }
+    },
+    {
+      "key": "temp_admit",
+      "fieldNumber": 1010,
+      "group": "入院查体",
+      "label": "入院体温",
+      "labelEn": "Temperature on admission",
+      "type": "number",
+      "unit": "°C",
+      "requirement": "required",
+      "condition": "",
+      "definition": "入院体格检查的体温。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 10,
+      "labels": {},
+      "extractionHint": "入院记录“体格检查：T ...℃”。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 34,
+      "maxValue": 43
+    },
+    {
+      "key": "heart_rate",
+      "fieldNumber": 1011,
+      "group": "入院查体",
+      "label": "心率",
+      "labelEn": "Heart rate",
+      "type": "integer",
+      "unit": "次/分",
+      "requirement": "recommended",
+      "condition": "",
+      "definition": "入院体格检查的脉搏 / 心率（P）。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 11,
+      "labels": {},
+      "extractionHint": "入院记录“体格检查：P ...次/分”。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 20,
+      "maxValue": 250
+    },
+    {
+      "key": "sbp",
+      "fieldNumber": 1012,
+      "group": "入院查体",
+      "label": "收缩压",
+      "labelEn": "Systolic blood pressure",
+      "type": "integer",
+      "unit": "mmHg",
+      "requirement": "recommended",
+      "condition": "",
+      "definition": "入院体格检查血压的收缩压（BP 前一个数）。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 12,
+      "labels": {},
+      "extractionHint": "入院记录“BP 132/78mmHg”取 132。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 50,
+      "maxValue": 260
+    },
+    {
+      "key": "spo2",
+      "fieldNumber": 1013,
+      "group": "入院查体",
+      "label": "指脉氧饱和度",
+      "labelEn": "SpO2",
+      "type": "integer",
+      "unit": "%",
+      "requirement": "recommended",
+      "condition": "",
+      "definition": "入院时未吸氧状态下的指脉氧饱和度。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 13,
+      "labels": {},
+      "extractionHint": "入院记录“SpO2 ..%”。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 50,
+      "maxValue": 100
+    },
+    {
+      "key": "effusion_side",
+      "fieldNumber": 1014,
+      "group": "入院查体",
+      "label": "胸腔积液侧别",
+      "labelEn": "Effusion side",
+      "type": "categorical",
+      "unit": "",
+      "requirement": "required",
+      "condition": "",
+      "definition": "影像所见胸腔积液的侧别；双侧积液填双侧（即使只穿刺一侧）。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 14,
+      "labels": {},
+      "extractionHint": "胸部 CT / 超声报告“印象”。",
+      "revision": 1,
+      "deprecationNote": "",
+      "codingTable": {
+        "id": "ct_effusion_side",
+        "name": "effusion_side",
+        "codes": [
+          {
+            "code": "left",
+            "label": "左侧",
+            "labelEn": "Left"
+          },
+          {
+            "code": "right",
+            "label": "右侧",
+            "labelEn": "Right"
+          },
+          {
+            "code": "bilateral",
+            "label": "双侧",
+            "labelEn": "Bilateral"
+          }
+        ]
+      }
+    },
+    {
+      "key": "wbc",
+      "fieldNumber": 1015,
+      "group": "血液检验",
+      "label": "白细胞计数",
+      "labelEn": "WBC",
+      "type": "number",
+      "unit": "10^9/L",
+      "requirement": "required",
+      "condition": "",
+      "definition": "入院后首次血常规的白细胞计数。复查值不取。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 15,
+      "labels": {},
+      "extractionHint": "血常规检验单 WBC。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 0,
+      "maxValue": 500,
+      "labItemId": 900041,
+      "specimen": "wholeBlood"
+    },
+    {
+      "key": "neut_pct",
+      "fieldNumber": 1016,
+      "group": "血液检验",
+      "label": "中性粒细胞百分比",
+      "labelEn": "Neutrophil %",
+      "type": "number",
+      "unit": "%",
+      "requirement": "recommended",
+      "condition": "",
+      "definition": "入院后首次血常规的中性粒细胞百分比（NEUT%）。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 16,
+      "labels": {},
+      "extractionHint": "血常规检验单 NEUT%。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 0,
+      "maxValue": 100,
+      "specimen": "wholeBlood"
+    },
+    {
+      "key": "hb",
+      "fieldNumber": 1017,
+      "group": "血液检验",
+      "label": "血红蛋白",
+      "labelEn": "Haemoglobin",
+      "type": "integer",
+      "unit": "g/L",
+      "requirement": "recommended",
+      "condition": "",
+      "definition": "入院后首次血常规的血红蛋白。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 17,
+      "labels": {},
+      "extractionHint": "血常规检验单 HGB。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 20,
+      "maxValue": 250,
+      "specimen": "wholeBlood"
+    },
+    {
+      "key": "crp",
+      "fieldNumber": 1018,
+      "group": "血液检验",
+      "label": "C反应蛋白",
+      "labelEn": "CRP",
+      "type": "number",
+      "unit": "mg/L",
+      "requirement": "required",
+      "condition": "",
+      "definition": "入院后首次 CRP。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 18,
+      "labels": {},
+      "extractionHint": "血常规/炎症指标检验单 CRP。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 0,
+      "maxValue": 1000,
+      "labItemId": 900042,
+      "specimen": "serum"
+    },
+    {
+      "key": "pct",
+      "fieldNumber": 1019,
+      "group": "血液检验",
+      "label": "降钙素原",
+      "labelEn": "Procalcitonin",
+      "type": "number",
+      "unit": "ng/mL",
+      "requirement": "recommended",
+      "condition": "",
+      "definition": "入院后首次 PCT；“<0.05”按原样保留比较符。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 19,
+      "labels": {},
+      "extractionHint": "炎症指标检验单 PCT。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 0,
+      "maxValue": 1000,
+      "specimen": "serum"
+    },
+    {
+      "key": "esr",
+      "fieldNumber": 1020,
+      "group": "血液检验",
+      "label": "血沉",
+      "labelEn": "ESR",
+      "type": "integer",
+      "unit": "mm/h",
+      "requirement": "required",
+      "condition": "",
+      "definition": "入院后首次红细胞沉降率。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 20,
+      "labels": {},
+      "extractionHint": "检验单 ESR（单位可能写 mm/1h）。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 0,
+      "maxValue": 200,
+      "labItemId": 900040,
+      "specimen": "wholeBlood"
+    },
+    {
+      "key": "serum_tp",
+      "fieldNumber": 1021,
+      "group": "血液检验",
+      "label": "血清总蛋白",
+      "labelEn": "Serum total protein",
+      "type": "number",
+      "unit": "g/L",
+      "requirement": "required",
+      "condition": "",
+      "definition": "胸穿当日或最近一次血清总蛋白（与胸水配对）。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 21,
+      "labels": {},
+      "extractionHint": "生化检验单 TP，或病程记录 Light 标准对照表“血清”列。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 10,
+      "maxValue": 150,
+      "labItemId": 900015,
+      "specimen": "serum"
+    },
+    {
+      "key": "serum_alb",
+      "fieldNumber": 1022,
+      "group": "血液检验",
+      "label": "血清白蛋白",
+      "labelEn": "Serum albumin",
+      "type": "number",
+      "unit": "g/L",
+      "requirement": "recommended",
+      "condition": "",
+      "definition": "入院后首次血清白蛋白。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 22,
+      "labels": {},
+      "extractionHint": "生化检验单 ALB。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 5,
+      "maxValue": 80,
+      "labItemId": 900018,
+      "specimen": "serum"
+    },
+    {
+      "key": "serum_ldh",
+      "fieldNumber": 1023,
+      "group": "血液检验",
+      "label": "血清乳酸脱氢酶",
+      "labelEn": "Serum LDH",
+      "type": "integer",
+      "unit": "U/L",
+      "requirement": "required",
+      "condition": "",
+      "definition": "胸穿当日或最近一次血清 LDH（与胸水配对）。不要取成胸水 LDH。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 23,
+      "labels": {},
+      "extractionHint": "生化检验单 LDH，或 Light 标准对照表“血清”列。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 0,
+      "maxValue": 50000,
+      "labItemId": 900013,
+      "specimen": "serum"
+    },
+    {
+      "key": "serum_glu",
+      "fieldNumber": 1024,
+      "group": "血液检验",
+      "label": "血糖",
+      "labelEn": "Serum glucose",
+      "type": "number",
+      "unit": "mmol/L",
+      "requirement": "recommended",
+      "condition": "",
+      "definition": "生化检验单的血清葡萄糖。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 24,
+      "labels": {},
+      "extractionHint": "生化检验单 GLU。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 0.5,
+      "maxValue": 100,
+      "labItemId": 900017,
+      "specimen": "serum"
+    },
+    {
+      "key": "nt_probnp",
+      "fieldNumber": 1025,
+      "group": "血液检验",
+      "label": "NT-proBNP",
+      "labelEn": "NT-proBNP",
+      "type": "number",
+      "unit": "pg/mL",
+      "requirement": "recommended",
+      "condition": "",
+      "definition": "入院后首次 NT-proBNP；ng/L 与 pg/mL 数值相同。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 25,
+      "labels": {},
+      "extractionHint": "生化/心肌标志物检验单。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 0,
+      "maxValue": 100000,
+      "specimen": "serum"
+    },
+    {
+      "key": "serum_cea",
+      "fieldNumber": 1026,
+      "group": "血液检验",
+      "label": "血清CEA",
+      "labelEn": "Serum CEA",
+      "type": "number",
+      "unit": "ng/mL",
+      "requirement": "required",
+      "condition": "",
+      "definition": "血清癌胚抗原；μg/L 与 ng/mL 数值相同。不要取成胸水 CEA。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 26,
+      "labels": {},
+      "extractionHint": "肿瘤标志物检验单“血清”，或 Light 对照表。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 0,
+      "maxValue": 100000,
+      "labItemId": 900001,
+      "specimen": "serum"
+    },
+    {
+      "key": "ana_titer",
+      "fieldNumber": 1027,
+      "group": "血液检验",
+      "label": "抗核抗体滴度",
+      "labelEn": "ANA titre",
+      "type": "categorical",
+      "unit": "",
+      "requirement": "optional",
+      "condition": "",
+      "definition": "抗核抗体（ANA，间接免疫荧光）滴度；“<1:80”记阴性。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 27,
+      "labels": {},
+      "extractionHint": "免疫检验单 ANA。",
+      "revision": 1,
+      "deprecationNote": "",
+      "codingTable": {
+        "id": "ct_ana_titer",
+        "name": "ana_titer",
+        "codes": [
+          {
+            "code": "neg",
+            "label": "阴性",
+            "labelEn": "Negative"
+          },
+          {
+            "code": "1:80",
+            "label": "1:80",
+            "labelEn": "1:80"
+          },
+          {
+            "code": "1:160",
+            "label": "1:160",
+            "labelEn": "1:160"
+          },
+          {
+            "code": "1:320",
+            "label": "1:320",
+            "labelEn": "1:320"
+          },
+          {
+            "code": "1:640",
+            "label": "1:640",
+            "labelEn": "1:640"
+          }
+        ]
+      },
+      "specimen": "serum"
+    },
+    {
+      "key": "tspot",
+      "fieldNumber": 1028,
+      "group": "血液检验",
+      "label": "T-SPOT.TB",
+      "labelEn": "T-SPOT.TB",
+      "type": "categorical",
+      "unit": "",
+      "requirement": "recommended",
+      "condition": "",
+      "definition": "结核感染 T 细胞斑点试验结果。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 28,
+      "labels": {},
+      "extractionHint": "免疫检验单 T-SPOT.TB。",
+      "revision": 1,
+      "deprecationNote": "",
+      "codingTable": {
+        "id": "ct_tspot",
+        "name": "tspot",
+        "codes": [
+          {
+            "code": "pos",
+            "label": "阳性",
+            "labelEn": "Positive"
+          },
+          {
+            "code": "neg",
+            "label": "阴性",
+            "labelEn": "Negative"
+          }
+        ]
+      },
+      "specimen": "wholeBlood"
+    },
+    {
+      "key": "thoracentesis_date",
+      "fieldNumber": 1029,
+      "group": "胸水检查",
+      "label": "首次胸腔穿刺日期",
+      "labelEn": "First thoracentesis date",
+      "type": "date",
+      "unit": "",
+      "requirement": "required",
+      "condition": "",
+      "definition": "本次住院首次诊断性胸腔穿刺的日期。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 29,
+      "labels": {},
+      "extractionHint": "胸腔穿刺记录“操作时间”。",
+      "revision": 1,
+      "deprecationNote": ""
+    },
+    {
+      "key": "pf_appearance",
+      "fieldNumber": 1030,
+      "group": "胸水检查",
+      "label": "胸水外观",
+      "labelEn": "Pleural fluid appearance",
+      "type": "categorical",
+      "unit": "",
+      "requirement": "recommended",
+      "condition": "",
+      "definition": "首次胸水肉眼外观；草黄色微浑、微黄微浑均归“黄色浑浊”。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 30,
+      "labels": {},
+      "extractionHint": "胸水常规检验单“颜色/透明度”或穿刺记录。",
+      "revision": 1,
+      "deprecationNote": "",
+      "codingTable": {
+        "id": "ct_pf_appearance",
+        "name": "pf_appearance",
+        "codes": [
+          {
+            "code": "clear",
+            "label": "淡黄清亮",
+            "labelEn": "Pale yellow, clear"
+          },
+          {
+            "code": "turbid",
+            "label": "黄色浑浊",
+            "labelEn": "Yellow, turbid"
+          },
+          {
+            "code": "bloody",
+            "label": "血性",
+            "labelEn": "Bloody"
+          },
+          {
+            "code": "purulent",
+            "label": "脓性",
+            "labelEn": "Purulent"
+          }
+        ]
+      },
+      "specimen": "pleuralFluid"
+    },
+    {
+      "key": "pf_rivalta",
+      "fieldNumber": 1031,
+      "group": "胸水检查",
+      "label": "李凡他试验",
+      "labelEn": "Rivalta test",
+      "type": "categorical",
+      "unit": "",
+      "requirement": "recommended",
+      "condition": "",
+      "definition": "胸水黏蛋白定性（Rivalta）。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 31,
+      "labels": {},
+      "extractionHint": "胸水常规检验单。",
+      "revision": 1,
+      "deprecationNote": "",
+      "codingTable": {
+        "id": "ct_pf_rivalta",
+        "name": "pf_rivalta",
+        "codes": [
+          {
+            "code": "pos",
+            "label": "阳性",
+            "labelEn": "Positive"
+          },
+          {
+            "code": "neg",
+            "label": "阴性",
+            "labelEn": "Negative"
+          }
+        ]
+      },
+      "specimen": "pleuralFluid"
+    },
+    {
+      "key": "pf_wbc",
+      "fieldNumber": 1032,
+      "group": "胸水检查",
+      "label": "胸水有核细胞计数",
+      "labelEn": "Pleural fluid nucleated cells",
+      "type": "integer",
+      "unit": "10^6/L",
+      "requirement": "required",
+      "condition": "",
+      "definition": "首次胸水有核细胞计数，统一换算为 10^6/L（×10^9/L 的数值 ×1000）。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 32,
+      "labels": {},
+      "extractionHint": "胸水常规检验单。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 0,
+      "maxValue": 1000000,
+      "labItemId": 900030,
+      "specimen": "pleuralFluid"
+    },
+    {
+      "key": "pf_lym_pct",
+      "fieldNumber": 1033,
+      "group": "胸水检查",
+      "label": "胸水淋巴细胞百分比",
+      "labelEn": "Pleural fluid lymphocyte %",
+      "type": "number",
+      "unit": "%",
+      "requirement": "recommended",
+      "condition": "",
+      "definition": "首次胸水单个核/淋巴细胞百分比。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 33,
+      "labels": {},
+      "extractionHint": "胸水常规检验单。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 0,
+      "maxValue": 100,
+      "labItemId": 900031,
+      "specimen": "pleuralFluid"
+    },
+    {
+      "key": "pf_tp",
+      "fieldNumber": 1034,
+      "group": "胸水检查",
+      "label": "胸水总蛋白",
+      "labelEn": "Pleural fluid total protein",
+      "type": "number",
+      "unit": "g/L",
+      "requirement": "required",
+      "condition": "",
+      "definition": "首次胸水总蛋白。不要取成血清总蛋白。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 34,
+      "labels": {},
+      "extractionHint": "胸水生化检验单，或 Light 对照表“胸水”列。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 0,
+      "maxValue": 120,
+      "labItemId": 900014,
+      "specimen": "pleuralFluid"
+    },
+    {
+      "key": "pf_ldh",
+      "fieldNumber": 1035,
+      "group": "胸水检查",
+      "label": "胸水乳酸脱氢酶",
+      "labelEn": "Pleural fluid LDH",
+      "type": "integer",
+      "unit": "U/L",
+      "requirement": "required",
+      "condition": "",
+      "definition": "首次胸水 LDH；“>2500”按原样保留比较符。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 35,
+      "labels": {},
+      "extractionHint": "胸水生化检验单，或 Light 对照表“胸水”列。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 0,
+      "maxValue": 50000,
+      "labItemId": 900012,
+      "specimen": "pleuralFluid"
+    },
+    {
+      "key": "pf_glu",
+      "fieldNumber": 1036,
+      "group": "胸水检查",
+      "label": "胸水葡萄糖",
+      "labelEn": "Pleural fluid glucose",
+      "type": "number",
+      "unit": "mmol/L",
+      "requirement": "recommended",
+      "condition": "",
+      "definition": "首次胸水葡萄糖；“<1.1”按原样保留比较符。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 36,
+      "labels": {},
+      "extractionHint": "胸水生化检验单。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 0,
+      "maxValue": 60,
+      "labItemId": 900016,
+      "specimen": "pleuralFluid"
+    },
+    {
+      "key": "pf_ada",
+      "fieldNumber": 1037,
+      "group": "胸水检查",
+      "label": "胸水ADA",
+      "labelEn": "Pleural fluid ADA",
+      "type": "number",
+      "unit": "U/L",
+      "requirement": "required",
+      "condition": "",
+      "definition": "首次胸水腺苷脱氨酶；IU/L 与 U/L 数值相同。结果未回报填 NR。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 37,
+      "labels": {},
+      "extractionHint": "胸水生化检验单。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 0,
+      "maxValue": 2000,
+      "labItemId": 900010,
+      "specimen": "pleuralFluid"
+    },
+    {
+      "key": "pf_cea",
+      "fieldNumber": 1038,
+      "group": "胸水检查",
+      "label": "胸水CEA",
+      "labelEn": "Pleural fluid CEA",
+      "type": "number",
+      "unit": "ng/mL",
+      "requirement": "required",
+      "condition": "",
+      "definition": "首次胸水癌胚抗原；“<0.5”按原样保留比较符。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 38,
+      "labels": {},
+      "extractionHint": "胸水肿瘤标志物检验单，或 Light 对照表“胸水”列。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 0,
+      "maxValue": 100000,
+      "labItemId": 900002,
+      "specimen": "pleuralFluid"
+    },
+    {
+      "key": "pf_ph",
+      "fieldNumber": 1039,
+      "group": "胸水检查",
+      "label": "胸水pH",
+      "labelEn": "Pleural fluid pH",
+      "type": "number",
+      "unit": "",
+      "requirement": "optional",
+      "condition": "",
+      "definition": "首次胸水 pH（血气分析仪）。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 39,
+      "labels": {},
+      "extractionHint": "胸水生化检验单或穿刺记录。",
+      "revision": 1,
+      "deprecationNote": "",
+      "minValue": 6.0,
+      "maxValue": 8.0,
+      "specimen": "pleuralFluid"
+    },
+    {
+      "key": "pf_cytology",
+      "fieldNumber": 1040,
+      "group": "胸水检查",
+      "label": "胸水脱落细胞学",
+      "labelEn": "Pleural fluid cytology",
+      "type": "categorical",
+      "unit": "",
+      "requirement": "required",
+      "condition": "",
+      "definition": "首次胸水细胞学结论；报告未回填 NR。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 40,
+      "labels": {},
+      "extractionHint": "胸水细胞学报告“诊断意见”。",
+      "revision": 1,
+      "deprecationNote": "",
+      "codingTable": {
+        "id": "ct_pf_cytology",
+        "name": "pf_cytology",
+        "codes": [
+          {
+            "code": "malignant",
+            "label": "找到恶性肿瘤细胞",
+            "labelEn": "Malignant cells found"
+          },
+          {
+            "code": "negative",
+            "label": "未找到恶性肿瘤细胞",
+            "labelEn": "No malignant cells"
+          },
+          {
+            "code": "atypical",
+            "label": "可疑或非典型细胞",
+            "labelEn": "Suspicious / atypical"
+          }
+        ]
+      },
+      "specimen": "pleuralFluid"
+    },
+    {
+      "key": "pf_culture",
+      "fieldNumber": 1041,
+      "group": "胸水检查",
+      "label": "胸水细菌培养",
+      "labelEn": "Pleural fluid culture",
+      "type": "categorical",
+      "unit": "",
+      "requirement": "recommended",
+      "condition": "",
+      "definition": "胸水需氧+厌氧培养；有菌生长 = 阳性。送检未回填 NR。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 41,
+      "labels": {},
+      "extractionHint": "病程记录或出院记录“胸水培养”。",
+      "revision": 1,
+      "deprecationNote": "",
+      "codingTable": {
+        "id": "ct_pf_culture",
+        "name": "pf_culture",
+        "codes": [
+          {
+            "code": "pos",
+            "label": "阳性",
+            "labelEn": "Positive"
+          },
+          {
+            "code": "neg",
+            "label": "阴性",
+            "labelEn": "Negative"
+          }
+        ]
+      },
+      "specimen": "pleuralFluid"
+    },
+    {
+      "key": "etiology",
+      "fieldNumber": 1042,
+      "group": "诊断与转归",
+      "label": "胸腔积液病因",
+      "labelEn": "Effusion aetiology",
+      "type": "categorical",
+      "unit": "",
+      "requirement": "required",
+      "condition": "",
+      "definition": "出院诊断给出的胸腔积液病因（主要诊断）。“胸腔积液原因待查”= 病因未明。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 42,
+      "labels": {},
+      "extractionHint": "出院记录“出院诊断”。",
+      "revision": 1,
+      "deprecationNote": "",
+      "codingTable": {
+        "id": "ct_etiology",
+        "name": "etiology",
+        "codes": [
+          {
+            "code": "malignant",
+            "label": "恶性胸腔积液",
+            "labelEn": "Malignant"
+          },
+          {
+            "code": "tb",
+            "label": "结核性胸膜炎",
+            "labelEn": "Tuberculous"
+          },
+          {
+            "code": "parapneumonic",
+            "label": "肺炎旁胸腔积液",
+            "labelEn": "Parapneumonic"
+          },
+          {
+            "code": "hf",
+            "label": "心力衰竭所致漏出液",
+            "labelEn": "Heart-failure transudate"
+          },
+          {
+            "code": "empyema",
+            "label": "脓胸",
+            "labelEn": "Empyema"
+          },
+          {
+            "code": "undetermined",
+            "label": "病因未明",
+            "labelEn": "Undetermined"
+          }
+        ]
+      }
+    },
+    {
+      "key": "chest_drain",
+      "fieldNumber": 1043,
+      "group": "诊断与转归",
+      "label": "胸腔置管引流",
+      "labelEn": "Chest drain placed",
+      "type": "categorical",
+      "unit": "",
+      "requirement": "recommended",
+      "condition": "",
+      "definition": "本次住院是否行胸腔闭式引流 / 中心静脉导管置管引流（单纯穿刺抽液 = 否）。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 43,
+      "labels": {},
+      "extractionHint": "胸腔穿刺记录 / 诊疗经过。",
+      "revision": 1,
+      "deprecationNote": "",
+      "codingTable": {
+        "id": "ct_chest_drain",
+        "name": "chest_drain",
+        "codes": [
+          {
+            "code": "1",
+            "label": "是",
+            "labelEn": "Yes"
+          },
+          {
+            "code": "0",
+            "label": "否",
+            "labelEn": "No"
+          }
+        ]
+      }
+    },
+    {
+      "key": "discharge_status",
+      "fieldNumber": 1044,
+      "group": "诊断与转归",
+      "label": "出院情况",
+      "labelEn": "Discharge status",
+      "type": "categorical",
+      "unit": "",
+      "requirement": "required",
+      "condition": "",
+      "definition": "出院记录的出院情况 / 离院方式；患者要求出院且未完成诊治 = 自动出院。",
+      "collection": "extracted",
+      "repeated": false,
+      "sortOrder": 44,
+      "labels": {},
+      "extractionHint": "出院记录“出院情况”。",
+      "revision": 1,
+      "deprecationNote": "",
+      "codingTable": {
+        "id": "ct_discharge_status",
+        "name": "discharge_status",
+        "codes": [
+          {
+            "code": "improved",
+            "label": "好转",
+            "labelEn": "Improved"
+          },
+          {
+            "code": "cured",
+            "label": "治愈",
+            "labelEn": "Cured"
+          },
+          {
+            "code": "unhealed",
+            "label": "未愈",
+            "labelEn": "Not improved"
+          },
+          {
+            "code": "ama",
+            "label": "自动出院",
+            "labelEn": "Left against advice"
+          },
+          {
+            "code": "died",
+            "label": "死亡",
+            "labelEn": "Died"
+          }
+        ]
+      }
+    }
+  ],
+  "rules": [],
+  "synonyms": []
+}

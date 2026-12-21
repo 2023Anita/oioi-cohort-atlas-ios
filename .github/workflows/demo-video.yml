@@ -15,7 +15,7 @@ on:
         required: false
         default: "macos-26-intel"
       only:
-        description: "UI test to run (DemoWalkthroughUITests, ScreenTourUITests, StoryWalkthroughUITests)"
+        description: "UI test to run (DemoWalkthroughUITests, ScreenTourUITests, StoryWalkthroughUITests, PromoWalkthroughUITests)"
         required: false
         default: "DemoWalkthroughUITests"
       lang:
@@ -129,7 +129,7 @@ jobs:
             -only-testing:"CohortAtlasUITests/${{ inputs.only || 'DemoWalkthroughUITests' }}" \
             -destination "id=$UDID" -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
             -resultBundlePath build/demo.xcresult CODE_SIGNING_ALLOWED=NO > build/logs/test.log 2>&1 &
-          TP=$!; ( sleep 2700; echo "watchdog: killing test after 45 min" >> build/logs/test.log; kill $TP ) & WD=$!
+          TP=$!; ( sleep 4500; echo "watchdog: killing test after 75 min" >> build/logs/test.log; kill $TP ) & WD=$!
           wait $TP; RC=$?; kill $WD 2>/dev/null
           if grep -q "AX loaded notification\|failed to initialize for UI testing" build/logs/test.log; then
             # runner never got accessibility (run 49120068016 iPhone): reboot once and record again
@@ -148,7 +148,7 @@ jobs:
               -only-testing:"CohortAtlasUITests/${{ inputs.only || 'DemoWalkthroughUITests' }}" \
               -destination "id=$UDID" -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
               -resultBundlePath build/demo.xcresult CODE_SIGNING_ALLOWED=NO > build/logs/test.log 2>&1 &
-            TP=$!; ( sleep 2700; echo "watchdog: killing test after 45 min" >> build/logs/test.log; kill $TP ) & WD=$!
+            TP=$!; ( sleep 4500; echo "watchdog: killing test after 75 min" >> build/logs/test.log; kill $TP ) & WD=$!
             wait $TP; RC=$?; kill $WD 2>/dev/null
           fi
           echo "test exit $RC" | tee "$OUT/test_exit.txt"
@@ -158,6 +158,14 @@ jobs:
           grep -E "DEMOSTEP|DEMOFAIL|DEMOSUMMARY|TOURMISS|error:|Test Case|failed|passed" build/logs/test.log > "$OUT/test_summary.txt" || true
           cat "$OUT/test_summary.txt"
           ls -la "$OUT" "$OUT/steps" || true
+      - name: Copy the app's export files (promo video: show what the export contains)
+        if: always() && steps.gate.outputs.run == '1'
+        continue-on-error: true
+        run: |
+          mkdir -p demo_out/exports
+          base="$HOME/Library/Developer/CoreSimulator/Devices/${{ steps.sim.outputs.udid }}/data/Containers/Data/Application"
+          find "$base" -path '*/tmp/exports/*' -type f -exec cp {} demo_out/exports/ \; 2>/dev/null || true
+          ls -la demo_out/exports || true
       - name: Export xcresult attachments
         if: always() && steps.gate.outputs.run == '1'
         continue-on-error: true

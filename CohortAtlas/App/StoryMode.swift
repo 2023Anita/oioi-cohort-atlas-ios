@@ -22,10 +22,27 @@ enum StoryMode {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("示例文件", isDirectory: true)
     }
 
+    /// promo-v3 video (-CA_STORY -CA_PROMO): only the 2026-12-19 synthetic test pack (six records TP01–TP06 in one
+    /// zip, the 44-field template JSON and its REDCap data dictionary) is offered in the in-app file list.
+    nonisolated static let promo = ProcessInfo.processInfo.arguments.contains("-CA_PROMO")
+    static let promoFiles = ["TP-records_6pdf.zip", "cohort-template_pleural-test-44.cohort-template.json",
+                             "redcap-data-dictionary_pleural-test-44.csv"]
+
     /// Writes the sample files once (idempotent).
     static func prepare() {
         guard isOn else { return }
         let fm = FileManager.default
+        if promo {
+            try? fm.removeItem(at: folder)
+            try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            for name in promoFiles {
+                let ext = (name as NSString).pathExtension
+                let base = (name as NSString).deletingPathExtension
+                guard let src = Bundle.main.url(forResource: base, withExtension: ext) else { continue }
+                try? fm.copyItem(at: src, to: folder.appendingPathComponent(name))
+            }
+            return
+        }
         try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
         func write(_ name: String, _ data: Data?) {
             let u = folder.appendingPathComponent(name)
