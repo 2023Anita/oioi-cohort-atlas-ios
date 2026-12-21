@@ -30,6 +30,8 @@ public struct ExtractionScheduler: Sendable, Hashable {
         /// The model was off for this run (engine unresponsive): quick result kept, model step to be re-run (待补全).
         case deferred
         case failed
+        /// b27: 一键抽取 取消 — still waiting for its quick step when the person cancelled (never started).
+        case cancelled
     }
 
     public struct Entry: Sendable, Hashable, Codable {
@@ -66,7 +68,7 @@ public struct ExtractionScheduler: Sendable, Hashable {
         return true
     }
 
-    static func finished(_ s: State) -> Bool { s == .done || s == .deferred || s == .failed }
+    static func finished(_ s: State) -> Bool { s == .done || s == .deferred || s == .failed || s == .cancelled }
 
     public func state(_ id: String) -> State? { entries.first { $0.id == id }?.state }
 
@@ -100,6 +102,20 @@ public struct ExtractionScheduler: Sendable, Hashable {
     }
 
     public mutating func skip(_ id: String) { skipped.insert(id) }
+
+    /// b27 (一键抽取 · 取消): records still waiting for their quick step are dropped (returned, in queue order); every
+    /// model step not begun is skipped (their quick results stay). The record whose rules run now finishes them (a few
+    /// seconds, never the model); a running model part is ended by the queue through its control.
+    @discardableResult
+    public mutating func cancelWaiting() -> [String] {
+        var out: [String] = []
+        for i in entries.indices where entries[i].state == .queued {
+            entries[i].state = .cancelled
+            out.append(entries[i].id)
+        }
+        skipAll = true
+        return out
+    }
     public mutating func skipEverything() { skipAll = true }
     /// Engine unresponsive: no further model step in this run; the records still waiting become 待补全.
     public mutating func turnModelOff() { modelOff = true }

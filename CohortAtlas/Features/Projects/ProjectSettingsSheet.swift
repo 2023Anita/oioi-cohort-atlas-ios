@@ -34,7 +34,8 @@ struct TemplateOption: Identifiable, Hashable {
 
     @MainActor static func title(of key: String?, in options: [TemplateOption]) -> String {
         guard let key, !key.isEmpty else { return L("project.template.empty") }
-        return options.first { $0.id == key }?.title ?? key
+        // b27: a template deleted from the library — the project keeps its own copy of the fields and rules.
+        return options.first { $0.id == key }?.title ?? L("projectSettings.template.deleted")
     }
 }
 

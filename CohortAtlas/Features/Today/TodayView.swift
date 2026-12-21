@@ -20,6 +20,8 @@ struct TodayView: View {
                 ReadOnlyBanner()
                 PasscodeWarningBanner()
                 pendingCard(q)
+                // b27: 一键抽取 (records not extracted yet / 全部已抽取 · 全部重新抽取…, progress + 取消 while it runs).
+                OneTapExtractCard(style: .today)
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: 12) {
                         completenessCard.frame(maxWidth: .infinity)

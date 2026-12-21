@@ -22,6 +22,8 @@ struct NewProjectSheet: View {
     @State private var showDesigner = false
     /// b23: 从文件导入模板 — saved to 我的模板 and chosen as the starting point.
     @State private var showFileImport = false
+    /// b27: a template deleted from this list (asks first, then the 10-second undo window).
+    @State private var pendingDelete: PendingDelete?
 
     enum Template: String, CaseIterable, Identifiable {
         case empty, wang, supplement
@@ -71,14 +73,28 @@ struct NewProjectSheet: View {
                             }
                         }
                         .accessibilityIdentifier("newProject.importFile")
-                        Picker(L("project.template"), selection: Binding(get: { libraryId ?? template.rawValue }, set: { v in
-                            if let t = Template(rawValue: v) { template = t; libraryId = nil } else { libraryId = v }
-                        })) {
-                            ForEach(Template.allCases) { t in Text(L("project.template.\(t.rawValue)")).tag(t.rawValue) }
-                            ForEach(library) { t in Text(t.displayName(AppLanguage.shared.code)).tag(t.id) }
+                        // b27: a list of choices instead of an inline Picker (which cannot be swiped): templates saved
+                        // or imported on this device can be deleted with a left swipe (or a long press); built-ins cannot.
+                        ForEach(Template.allCases) { t in
+                            choiceRow(L("project.template.\(t.rawValue)"), id: t.rawValue, selected: libraryId == nil && template == t) {
+                                template = t; libraryId = nil
+                            }
                         }
-                        .pickerStyle(.inline)
-                        .labelsHidden()
+                        ForEach(library) { t in
+                            let deletable = TemplateDeletion.canDelete(t)
+                            choiceRow(t.displayName(AppLanguage.shared.code), id: t.id, selected: libraryId == t.id) { libraryId = t.id }
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                    if deletable {
+                                        Button(role: .destructive) { askDelete(t) } label: { Label(L("common.delete"), systemImage: "trash") }
+                                            .accessibilityIdentifier("newProject.template.swipeDelete")
+                                    }
+                                }
+                                .contextMenu {
+                                    if deletable {
+                                        Button(role: .destructive) { askDelete(t) } label: { Label(L("common.delete"), systemImage: "trash") }
+                                    }
+                                }
+                        }
                         let preview = previewLabels
                         if !preview.isEmpty {
                             DisclosureGroup(LF("newProject.preview", preview.count)) {
@@ -93,8 +109,13 @@ struct NewProjectSheet: View {
                     } header: {
                         stepHeader(2, L("newProject.step.template"))
                     } footer: {
-                        Text(libraryId.flatMap { id in library.first { $0.id == id }?.displaySummary(AppLanguage.shared.code) }
-                             ?? L("project.template.\(template.rawValue).footer")).font(Theme.caption)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(libraryId.flatMap { id in library.first { $0.id == id }?.displaySummary(AppLanguage.shared.code) }
+                                 ?? L("project.template.\(template.rawValue).footer")).font(Theme.caption)
+                            if library.contains(where: TemplateDeletion.canDelete) {
+                                Text(L("templates.swipeHint")).font(Theme.caption).accessibilityIdentifier("newProject.template.swipeHint")
+                            }
+                        }
                     }
                     Section {
                         Picker(L("project.dateShift"), selection: $shiftPolicy) {
@@ -115,6 +136,9 @@ struct NewProjectSheet: View {
                 }
             }
             .canvas()
+            .confirmDelete($pendingDelete)
+            .safeAreaInset(edge: .bottom, spacing: 0) { UndoBar() }
+            .onChange(of: model.pendingDeleteIds) { _, _ in stored = (try? model.repository?.storedTemplates()) ?? [] }
             .scrollDismissesKeyboard(.immediately)
             .onAppear { stored = (try? model.repository?.storedTemplates()) ?? [] }
             .navigationTitle(L("projects.new"))
@@ -140,7 +164,38 @@ struct NewProjectSheet: View {
         }
     }
 
-    private var library: [ProjectTemplate] { TemplateLibrary.builtIn + stored }
+    private var library: [ProjectTemplate] { TemplateLibrary.builtIn + stored.filter { !model.isPendingDelete($0.id) } }
+
+    /// One starting point: tap to choose (a checkmark on the chosen one).
+    private func choiceRow(_ title: String, id: String, selected: Bool, choose: @escaping () -> Void) -> some View {
+        Button(action: choose) {
+            HStack(spacing: 10) {
+                Text(title).font(Theme.body).foregroundStyle(Theme.textPrimary).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                if selected { Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Theme.accent).accessibilityHidden(true) }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("newProject.template.\(id)")
+    }
+
+    /// b27: asks first (confirm.deleteTemplate); a chosen template that is deleted falls back to the default (空白).
+    /// Projects already made from it keep their own copy of the fields and rules.
+    private func askDelete(_ t: ProjectTemplate) {
+        guard TemplateDeletion.canDelete(t) else { return }
+        pendingDelete = PendingDelete(title: LF("confirm.deleteTemplate.title", t.displayName(AppLanguage.shared.code)),
+                                      message: L("confirm.deleteTemplate.message"), entityId: t.id,
+                                      afterConfirm: {
+                                          let next = TemplateDeletion.selectionAfterDelete(selected: libraryId, deleted: t.id)
+                                          if next == nil && libraryId == t.id { template = .empty }
+                                          libraryId = next
+                                      }) { [repo = model.repository] in
+            _ = try? repo?.deleteTemplate(id: t.id)
+        }
+    }
 
     private var hasName: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty }
 

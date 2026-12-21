@@ -69,6 +69,13 @@ final class ExtractionQueue {
     /// Records re-read after a relaunch (rules only): 待补全 once their quick result is out.
     @ObservationIgnored private var pendingAfterQuick: Set<String> = []
     @ObservationIgnored private var toastQuick = false
+    /// b27 全部重新抽取: records read again — each re-reads only its own pending values and the gaps; values a person
+    /// decided stay out of the run (ReextractTargets.settled).
+    @ObservationIgnored private var reextractIds: Set<String> = []
+    /// b27 一键抽取 · 取消: records dropped before they began (nil = not cancelled), for the toast at the end.
+    @ObservationIgnored private var cancelledWaiting: Int?
+    /// b27: records finished by the last run (the 今天 card's 已抽取 N 份 · 去「待处理」 line).
+    private(set) var lastRunFinished = 0
 
     // b18: skip / background / tests.
     /// Records whose model step the person skipped; `skipAllModel` covers every record of this run.
@@ -146,7 +153,7 @@ final class ExtractionQueue {
 
     /// Queue records of one project (each must belong to a patient). Returns at once; work runs in the background.
     /// `useModel` nil: the model when it is on. b22: the quick line starts on them at once, whatever the model line does.
-    func enqueue(_ docs: [Document], model: AppModel, useModel: Bool? = nil) {
+    func enqueue(_ docs: [Document], model: AppModel, useModel: Bool? = nil, reextract: Bool = false) {
         guard let s = model.snapshot else { return }
         let wanted = useModel ?? (testModel != nil || Self.simulated || ModelManager.shared.enabled)
         if !isActive {
@@ -158,6 +165,7 @@ final class ExtractionQueue {
         for d in docs {
             guard d.patientId != nil else { model.errorMessage = L("documents.needsPatient"); continue }
             guard scheduler.enqueue(d.id, wantsModel: wanted) else { continue }      // still in work
+            if reextract { reextractIds.insert(d.id) } else { reextractIds.remove(d.id) }
             jobs.removeAll { $0.id == d.id }
             jobs.append(ExtractionJobProgress(id: d.id, title: d.fileName, pageCount: d.pageCount, usesModel: wanted))
             inputs[d.id] = (d, s, model.labDictionary)
@@ -247,6 +255,16 @@ final class ExtractionQueue {
         skipAllModel = false
         skipModelIds.removeAll()
         inputs.removeAll()
+        reextractIds.removeAll()
+        lastRunFinished = jobs.filter { $0.step == .done }.count
+        if let dropped = cancelledWaiting {
+            // b27: 一键抽取 · 取消 — what was done stays (pending review); the rest is still 未抽取.
+            cancelledWaiting = nil
+            if systemBackgroundAllowed { ExtractionBackground.end(success: true) }
+            endBackgroundTime()
+            model.toast = LF("oneTap.cancelled", lastRunFinished, dropped)
+            return
+        }
         if systemBackgroundAllowed { ExtractionBackground.end(success: !jobs.contains { $0.step == .failed }) }
         endBackgroundTime()
         if engineUnresponsive && jobs.contains(where: \.modelDeferred) {
@@ -283,7 +301,7 @@ final class ExtractionQueue {
         guard let url = DocumentPipeline.fileURL(doc) else { fail(id, DocumentPipelineError.unreadable); return (false, false) }
         do {
             let t0 = clock.now
-            let delay = Self.simulated ? B22Fixture.secondsPerPage(doc.fileName, default: Self.simulatedSecondsPerPage) : 0
+            let delay = Self.simulated ? (B27Synthetic.slowPages ?? B22Fixture.secondsPerPage(doc.fileName, default: Self.simulatedSecondsPerPage)) : 0
             let pages = try await Task.detached(priority: .userInitiated) { () throws -> [PageText] in
                 try DocumentPipeline.readPages(pdfURL: url, perPageDelay: delay) { done, total in
                     Task { @MainActor [weak self] in
@@ -300,7 +318,8 @@ final class ExtractionQueue {
             // Rules → rule fields → routing + model plan (off the main actor; all pure CohortCore).
             let patientId = doc.patientId ?? ""
             let fields = s.fields.filter { $0.collection != .derived }
-            let have = Set(s.values.filter { $0.patientId == patientId && ($0.isPresent || $0.missing != nil) }.map(\.fieldKey))
+            // b27: 全部重新抽取 re-reads this record's own pending values and the gaps, never a value a person decided.
+            let have = ReextractTargets.settled(values: s.values, patientId: patientId, documentId: doc.id, reextract: reextractIds.contains(id))
             let targets = Set(s.rules.map(\.targetFieldKey))
             let projectId = s.project.id
             let input = ExtractionInput(documentId: doc.id, patientId: patientId, kind: doc.kind, pages: pages, fields: fields)
@@ -569,6 +588,29 @@ final class ExtractionQueue {
         skipModelIds.insert(id)
         scheduler.skip(id)
         if controlJobId == id { control?.end(.skipped) }
+    }
+
+    /// b27 一键抽取 · 取消: records still waiting are dropped (they stay 未抽取 and can be queued again); the record whose
+    /// rules run now finishes them (seconds) and keeps its result for review; no further model step starts and a running
+    /// model part ends at once through its control (b22 — never by waiting for the engine).
+    func cancelAll(model: AppModel) {
+        guard isActive else { return }
+        let dropped = scheduler.cancelWaiting()
+        skipAllModel = true
+        control?.end(.skipped)
+        for id in dropped {
+            inputs[id] = nil
+            states[id] = nil
+            reextractIds.remove(id)
+            pendingAfterQuick.remove(id)
+            ExtractionJournal.remove(id, from: &journal)
+        }
+        let gone = Set(dropped)
+        jobs.removeAll { gone.contains($0.id) }
+        cancelledWaiting = (cancelledWaiting ?? 0) + dropped.count
+        saveJournal()
+        kick(model)
+        finishIfIdle(model)
     }
 
     /// 跳过大模型 for every record of this run (also those still waiting).

@@ -1840,3 +1840,9 @@ from strings_b26 import B26 as _B26
 for _k, _v in _B26.items():
     T[_k] = tuple(_v[:4])
     B16_HANT[_k] = _v[4]
+
+# b27 (一键抽取：今天卡片 + 病历页顶部、进度/取消、全部重新抽取；模板左滑删除、新建项目里删除): five-language rows, zh-Hant via the same table.
+from strings_b27 import B27 as _B27
+for _k, _v in _B27.items():
+    T[_k] = tuple(_v[:4])
+    B16_HANT[_k] = _v[4]
