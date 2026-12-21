@@ -147,6 +147,15 @@ struct RootView: View {
             }
         }
         .overlay { if let busy = model.busy { BusyOverlay(text: busy) } }
+        .overlay(alignment: .topLeading) {
+            // b26 UI tests only (-CA_UITEST_FIXTURE b26): segment-switch timings, read by B26 tests.
+            if B26Perf.enabled {
+                Text(B26Perf.shared.summary.isEmpty ? "-" : B26Perf.shared.summary)
+                    .font(.system(size: 1)).foregroundStyle(.clear).frame(width: 1, height: 1)
+                    .allowsHitTesting(false)
+                    .accessibilityIdentifier("b26.perf")
+            }
+        }
         .onAppear {
             if AppModel.isUITest { NearbySelfTest.start(model) }
             if !model.hasSeenIntro { model.showIntro = true }

@@ -153,7 +153,7 @@ struct InboxView: View {
 
     private func seg(_ b: WorkBucket?, _ title: String, _ n: Int, id: String, tint: Color) -> some View {
         let on = bucket == b
-        return Button { withAnimation(.snappy) { bucket = b } } label: {
+        return Button { B26Perf.shared.mark("seg.\(id)"); withAnimation(.snappy) { bucket = b } } label: {
             HStack(spacing: 4) {
                 Text(title).font(.system(.subheadline, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
                 Text("\(n)").font(.system(.subheadline, weight: .medium)).monospacedDigit()
