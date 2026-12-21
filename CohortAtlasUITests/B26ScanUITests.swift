@@ -30,11 +30,58 @@ class B26ScanUITests: XCTestCase {
             app = a
             ready = a.state == .runningForeground && a.windows.firstMatch.waitForExistence(timeout: 30)
         }
-        if let app, ready { return app }
+        if let app, ready { return waitForFixture(app) }
         print("B26LAUNCH retry (first launch did not come up)")
         app?.terminate()
         Thread.sleep(forTimeInterval: 3)
-        return launch("zh-Hans", locale: "zh_CN", extra: args)
+        return waitForFixture(launch("zh-Hans", locale: "zh_CN", extra: args))
+    }
+
+    /// b26 fix: the fixture is written after the first frame; wait until the probe says it is in ("install=…"),
+    /// and log the launch timings (firstFrame = process start → first frame of the root view).
+    @MainActor func waitForFixture(_ app: XCUIApplication) -> XCUIApplication {
+        let perf = byId(app, "b26.perf")
+        let deadline = Date().addingTimeInterval(150)
+        var label = ""
+        while Date() < deadline {
+            label = perf.exists ? perf.label : ""
+            if label.contains("install=") { break }
+            Thread.sleep(forTimeInterval: 1)
+        }
+        let line = "B26LAUNCHPERF \(label.components(separatedBy: "; ").first ?? label)"
+        print(line); note(line)
+        XCTAssertTrue(label.contains("install="), "b26 fixture loaded")
+        return app
+    }
+
+    // MARK: evidence files (demo-video: $DEMO_OUT, kept even when the xcresult is cut short)
+
+    var demoOut: URL? {
+        guard let d = ProcessInfo.processInfo.environment["DEMO_OUT"], !d.isEmpty else { return nil }
+        return URL(fileURLWithPath: d)
+    }
+
+    /// Full overlap scan (every page, landscape, largest text) in demo-video; in CI the pages the build-21 report
+    /// was about (side list → 设置, 今天, 待处理 and its four segments, 概览), portrait only.
+    var fullScan: Bool { demoOut != nil }
+
+    @MainActor func shot(_ app: XCUIApplication, _ name: String) {
+        let options = XCTExpectedFailure.Options()
+        options.isStrict = false
+        let s = XCTExpectFailure("CI simulator screenshot may time out", options: options) { app.screenshot() }
+        let a = XCTAttachment(screenshot: s)
+        a.name = name; a.lifetime = .keepAlways
+        add(a)
+        guard let dir = demoOut?.appendingPathComponent("steps") else { return }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? s.pngRepresentation.write(to: dir.appendingPathComponent(name + ".png"))
+    }
+
+    /// One line to $DEMO_OUT/b26.txt.
+    func note(_ line: String) {
+        guard let f = demoOut?.appendingPathComponent("b26.txt") else { return }
+        let data = Data((line + "\n").utf8)
+        if let h = try? FileHandle(forWritingTo: f) { h.seekToEndOfFile(); h.write(data); try? h.close() } else { try? data.write(to: f) }
     }
 
     // MARK: overlap check
@@ -116,8 +163,9 @@ class B26ScanUITests: XCTestCase {
     }
 
     @MainActor func report(_ r: ScanResult, _ app: XCUIApplication) {
-        print("B26SCAN page=\(r.page) ok=\(r.ok) lowest=\(Int(r.lowest)) chromeTop=\(Int(r.barTop)) last='\(r.note)'")
-        add(screenshot(app, "b26_scan_\(r.page)_\(kind)"))
+        let line = "B26SCAN page=\(r.page) ok=\(r.ok) lowest=\(Int(r.lowest)) chromeTop=\(Int(r.barTop)) last='\(r.note)'"
+        print(line); note(line)
+        shot(app, "b26_scan_\(r.page)_\(kind)")
         if strict { XCTAssertTrue(r.ok, "\(r.page): lowest element '\(r.note)' ends at \(Int(r.lowest)), chrome starts at \(Int(r.barTop))") }
     }
 
@@ -143,7 +191,8 @@ class B26ScanUITests: XCTestCase {
         let settings = byId(app, "sidebar.settings")
         let top = chromeTop(app)
         let ok = settings.exists && settings.frame.maxY <= top + 1
-        print("B26SCAN page=sidebar.settings\(tag) ok=\(ok) lowest=\(Int(settings.frame.maxY)) chromeTop=\(Int(top)) last='设置'")
+        let line = "B26SCAN page=sidebar.settings\(tag) ok=\(ok) lowest=\(Int(settings.frame.maxY)) chromeTop=\(Int(top)) last='设置'"
+        print(line); note(line)
         if strict { XCTAssertTrue(ok, "设置 row ends at \(Int(settings.frame.maxY)), bar starts at \(Int(top))") }
     }
 
@@ -156,12 +205,15 @@ class B26ScanUITests: XCTestCase {
         let app = launchB26()
         XCTAssertTrue(byId(app, "inbox.seg.all").waitForExistence(timeout: 90), "待处理 segments")
         Thread.sleep(forTimeInterval: 2)
-        add(screenshot(app, "b26_00_inbox_\(kind)"))
+        shot(app, "b26_00_inbox_\(kind)")
 
         // Portrait: the list of every section, then every section, then a patient and a record.
         scanSidebar(app)
-        for id in ["today", "inbox", "overview", "patients", "fields", "missing", "documents", "review", "qc", "cohort",
-                   "versions", "export", "evaluation", "sharing"] {
+        let sections = fullScan
+            ? ["today", "inbox", "overview", "patients", "fields", "missing", "documents", "review", "qc", "cohort",
+               "versions", "export", "evaluation", "sharing"]
+            : ["today", "inbox", "overview"]
+        for id in sections {
             scanSection(app, id)
             // 待处理: each segment to its own end too (待核对 = the folded 核对, 缺失 = the folded 缺失).
             if id == "inbox" {
@@ -172,6 +224,8 @@ class B26ScanUITests: XCTestCase {
                 }
             }
         }
+        // CI: the pages of the build-21 report only (the full scan takes ~45 min on the CI simulator).
+        guard fullScan else { app.terminate(); return }
         openSection(app, "patients", isPad: isPad)
         let patient = containing(app, "S-001")
         if scrollUntil(app, patient) {
@@ -213,12 +267,12 @@ class B26ScanUITests: XCTestCase {
         let all = byId(app, "inbox.seg.all")
         XCTAssertTrue(all.waitForExistence(timeout: 90), "待处理 segments")
         Thread.sleep(forTimeInterval: 4)
-        for id in ["all", "review", "missing", "conflict"] { print("B26SEG \(id) '\(byId(app, "inbox.seg.\(id)").label)'") }
+        for id in ["all", "review", "missing", "conflict"] { let l = "B26SEG \(id) '\(byId(app, "inbox.seg.\(id)").label)'"; print(l); note(l) }
         for round in 0..<3 {
             for id in ["review", "missing", "conflict", "all"] {
                 byId(app, "inbox.seg.\(id)").tap()
                 Thread.sleep(forTimeInterval: 2.2)
-                if round == 0 { add(screenshot(app, "b26_seg_\(id)_\(kind)")) }
+                if round == 0 { shot(app, "b26_seg_\(id)_\(kind)") }
             }
         }
         Thread.sleep(forTimeInterval: 1)
@@ -227,7 +281,7 @@ class B26ScanUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 2.2)
         let perf = byId(app, "b26.perf")
         XCTAssertTrue(perf.waitForExistence(timeout: 5), "perf probe")
-        print("B26PERF \(perf.label)")
+        print("B26PERF \(perf.label)"); note("B26PERF \(perf.label)")
         let a = XCTAttachment(string: perf.label)
         a.name = "b26_perf_\(kind)"; a.lifetime = .keepAlways
         add(a)

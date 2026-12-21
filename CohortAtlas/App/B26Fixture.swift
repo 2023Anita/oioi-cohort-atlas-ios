@@ -30,8 +30,20 @@ extension AppModel {
         ("b26_hb", "血红蛋白", "g/L", 900008),
     ]
 
+    /// b26 fix (run 50727048768: two launches stayed blank ~30 s and never loaded accessibility): the 565-item
+    /// fixture used to be written synchronously in `AppModel.init`, before the first frame, so on a slow CI simulator
+    /// the main thread was busy for tens of seconds. It is now written after the first frame, one patient at a time
+    /// with a short pause in between (the run loop keeps drawing and answering accessibility); the project is selected
+    /// and 待处理 shown only when everything is in. UI tests wait for "install=" in the b26.perf probe.
     func installB26Fixture() {
+        hasSeenIntro = true
+        introAcknowledged = true
+        Task { @MainActor in await self.installB26FixtureAfterFirstFrame() }
+    }
+
+    private func installB26FixtureAfterFirstFrame() async {
         guard let repo = repository else { return }
+        try? await Task.sleep(for: .milliseconds(300))
         let t0 = Date()
         do {
             let p = Project(name: "合成胸腔积液队列（待处理 565 条）", centerCode: "S", dateShiftPolicy: .alreadyShifted)
@@ -40,8 +52,6 @@ extension AppModel {
                                 requirement: .required, collection: .extracted, labItemId: f.item)
             }
             try repo.createProject(p, fields: fields, actor: "UI 测试")
-            reloadProjects()
-            select(p.id)
 
             // One small synthetic report page, written once per document.
             let pdf = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842)).pdfData { ctx in
@@ -63,6 +73,8 @@ extension AppModel {
             // Slot k = patient * 12 + field: a fixed spread of 108 pending values and 171 entered values.
             func kind(_ k: Int) -> Int { let r = (k * 37) % 720; return r < 108 ? 1 : (r < 279 ? 2 : 0) }   // 1 pending, 2 entered, 0 gap
             for pi in 0..<nPatients {
+                // Let the run loop draw and answer accessibility between patients.
+                try? await Task.sleep(for: .milliseconds(4))
                 let pt = Patient(projectId: p.id, studyCode: String(format: "S-%03d", pi + 1), sex: pi % 2 == 0 ? .female : .male, dateShiftDays: 0)
                 try repo.addPatient(pt, actor: "UI 测试")
                 let id = NewID.make()
@@ -111,11 +123,12 @@ extension AppModel {
                 }
             }
             let t1 = Date()
-            reload()
+            reloadProjects()
+            select(p.id)   // the one reload of the finished fixture
             B26Perf.shared.noteLaunch(String(format: "install=%.0fms reload=%.0fms", t1.timeIntervalSince(t0) * 1000, Date().timeIntervalSince(t1) * 1000))
-            hasSeenIntro = true
-            introAcknowledged = true
             section = Self.launchValue("-CA_SECTION").flatMap(ProjectSection.init(rawValue:)) ?? .inbox
+            // The launch reminder (RootView asks 1.2 s after the first frame) had nothing loaded yet: ask now.
+            startNudgeSession()
         } catch {
             errorMessage = AppErrorText.message(error)
         }

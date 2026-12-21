@@ -67,12 +67,12 @@ final class B26UITests: B26ScanUITests {
         XCTAssertLessThanOrEqual(settings.frame.maxY, bar.frame.minY + 1, "设置 ends above the tab bar")
         let sharing = byId(app, "section.sharing")
         if sharing.exists { XCTAssertLessThanOrEqual(sharing.frame.maxY, bar.frame.minY + 1, "协作 above the tab bar") }
-        add(screenshot(app, "b26_01_analyze_bottom_\(kind)"))
+        shot(app, "b26_01_analyze_bottom_\(kind)")
         XCTAssertTrue(settings.isHittable, "设置 hittable")
         settings.tap()
         // The sheet's 完成 button (top of Settings; a row further down may be off screen).
         XCTAssertTrue(byId(app, "settings.done").waitForExistence(timeout: 15), "Settings opened from the last row")
-        add(screenshot(app, "b26_02_settings_opened_\(kind)"))
+        shot(app, "b26_02_settings_opened_\(kind)")
     }
 
     // MARK: 待处理 reminder
@@ -93,7 +93,7 @@ final class B26UITests: B26ScanUITests {
         let nudge = byId(app, "inbox.nudge")
         XCTAssertTrue(nudge.waitForExistence(timeout: 90), "reminder at launch")
         XCTAssertTrue(containing(app, "还有").exists, "says how many wait")
-        add(screenshot(app, "b26_10_nudge_launch_\(kind)"))
+        shot(app, "b26_10_nudge_launch_\(kind)")
         // It sits above the tab bar and the page keeps room for it.
         XCTAssertLessThanOrEqual(nudge.frame.maxY, byId(app, "tabbar").frame.minY + 1, "reminder above the tab bar")
         checkBottom(app, page: "today.withNudge")
@@ -104,14 +104,14 @@ final class B26UITests: B26ScanUITests {
         byId(app, "tab.patients").tap(); Thread.sleep(forTimeInterval: 1.5)
         byId(app, "tab.today").tap(); Thread.sleep(forTimeInterval: 3)
         XCTAssertFalse(nudge.exists, "closed for this session")
-        add(screenshot(app, "b26_11_nudge_closed_\(kind)"))
+        shot(app, "b26_11_nudge_closed_\(kind)")
 
         // Back from the background: a new session, shown once more; a swipe down closes it.
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 3)
         app.activate()
         XCTAssertTrue(nudge.waitForExistence(timeout: 20), "shown again after coming back from the background")
-        add(screenshot(app, "b26_12_nudge_back_from_background_\(kind)"))
+        shot(app, "b26_12_nudge_back_from_background_\(kind)")
         nudge.swipeDown(velocity: .fast)
         XCTAssertTrue(nudge.gone(within: 5), "a swipe down closes it")
         Thread.sleep(forTimeInterval: 3)
@@ -125,7 +125,7 @@ final class B26UITests: B26ScanUITests {
         byId(app, "inbox.nudge.open").tap()
         XCTAssertTrue(byId(app, "inbox.seg.all").waitForExistence(timeout: 15), "tap opens 待处理")
         XCTAssertTrue(again.gone(within: 5), "gone once 待处理 is open")
-        add(screenshot(app, "b26_13_nudge_tapped_inbox_\(kind)"))
+        shot(app, "b26_13_nudge_tapped_inbox_\(kind)")
     }
 
     // MARK: 待处理 segments
@@ -166,7 +166,7 @@ final class B26UITests: B26ScanUITests {
         guard let hit = firstVisibleReviewRow(app) else { return XCTFail("a review row after scrolling") }
         let (i, row) = hit
         XCTAssertGreaterThan(i, 2, "scrolled down the list")
-        add(screenshot(app, "b26_20_review_scrolled_\(kind)"))
+        shot(app, "b26_20_review_scrolled_\(kind)")
         row.tap()
         XCTAssertTrue(byId(app, "fix.position").waitForExistence(timeout: 20), "card")
         let pi = position(app)
@@ -184,7 +184,7 @@ final class B26UITests: B26ScanUITests {
         XCTAssertTrue(isSelected(app, "review"), "segment kept after the card")
         let back = byId(app, "inbox.row.review.\(i)")
         XCTAssertTrue(back.exists && back.isHittable, "same place after the card (row \(i))")
-        add(screenshot(app, "b26_21_review_after_card_\(kind)"))
+        shot(app, "b26_21_review_after_card_\(kind)")
 
         // A tab switch and back: segment and place kept.
         byId(app, "tab.patients").tap(); Thread.sleep(forTimeInterval: 2)
@@ -194,14 +194,14 @@ final class B26UITests: B26ScanUITests {
         let kept = firstVisibleReviewRow(app)
         XCTAssertNotNil(kept, "review rows after a tab switch")
         if let k = kept?.0 { XCTAssertTrue(abs(k - i) <= 2, "place kept after a tab switch: row \(k), was \(i)") }
-        add(screenshot(app, "b26_22_review_after_tab_switch_\(kind)"))
+        shot(app, "b26_22_review_after_tab_switch_\(kind)")
 
         // 冲突: its own order, 第 1 / N.
         byId(app, "inbox.seg.conflict").tap()
         Thread.sleep(forTimeInterval: 1.5)
         let c0 = byId(app, "inbox.row.conflict.0")
         XCTAssertTrue(c0.waitForExistence(timeout: 10) && c0.isHittable, "conflict rows from the top")
-        add(screenshot(app, "b26_23_conflict_\(kind)"))
+        shot(app, "b26_23_conflict_\(kind)")
         c0.tap()
         XCTAssertTrue(byId(app, "fix.position").waitForExistence(timeout: 20))
         let pc = position(app)
@@ -218,7 +218,7 @@ final class B26UITests: B26ScanUITests {
         byId(app, "inbox.seg.missing").tap()
         Thread.sleep(forTimeInterval: 1.5)
         XCTAssertTrue(isSelected(app, "missing"))
-        add(screenshot(app, "b26_24_missing_\(kind)"))
+        shot(app, "b26_24_missing_\(kind)")
     }
 }
 
