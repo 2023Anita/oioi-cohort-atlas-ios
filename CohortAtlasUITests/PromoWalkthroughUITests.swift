@@ -227,8 +227,18 @@ final class Promo: Walk {
             // the list is lazy: 完成 is only in the hierarchy once scrolled to (run 50722620295)
             if !done.exists && !rowInSheet.exists { closed = true; break }
             if !(done.exists && done.isHittable) { _ = scrollToElement(done) }
+            // run 50738263547: scrollToElement stopped as soon as 完成 counted as hittable — only its top edge showed
+            // above the home indicator, so every tap fell into the system gesture area. Scroll on until the whole
+            // button is well above the bottom edge (the list bounces at its end, extra swipes are harmless).
+            let bottom = app.frame.maxY - 160
+            var extra = 0
+            while done.exists && done.frame.maxY > bottom && extra < 5 { scroll(); pause(0.6); extra += 1 }
+            print("DEMONOTE addRecords.done frame \(done.exists ? done.frame : .zero) window \(app.frame) extra swipes \(extra)")
             pause(1.5)
-            if done.exists && done.isHittable {
+            if done.exists && done.frame.maxY > bottom && done.frame.minY < bottom {
+                // still low: tap the visible top strip of the button, not its centre
+                done.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+            } else if done.exists && done.isHittable {
                 done.tap()
             } else if done.exists {
                 done.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
