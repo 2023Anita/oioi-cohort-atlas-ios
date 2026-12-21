@@ -321,6 +321,8 @@ def step_cancel(aid):
 def step_submit(aid):
     v = version(aid)
     vid = v["id"]
+    if v["attributes"]["versionString"] != META["version"]:
+        sys.exit(f"editable version is {v['attributes']['versionString']}, expected {META['version']}; nothing submitted")
     rs = call("GET", f"/v1/reviewSubmissions?filter[app]={aid}&filter[platform]=IOS&limit=10")
     sub = None
     for s in rs["data"]:
@@ -497,6 +499,89 @@ def step_attach(aid):
     print("ATTACHED build", META["build"], r is not None)
     vb = call("GET", f"/v1/appStoreVersions/{v['id']}/build")
     print("Version build now:", vb and vb.get("data") and vb["data"]["attributes"]["version"])
+
+
+LIVE_STATES = ("READY_FOR_SALE", "READY_FOR_DISTRIBUTION")
+
+
+def _versions(aid):
+    d = call("GET", f"/v1/apps/{aid}/appStoreVersions?filter[platform]=IOS&limit=10")
+    st = lambda v: v["attributes"].get("appVersionState") or v["attributes"].get("appStoreState")
+    live = next((v for v in d["data"] if st(v) in LIVE_STATES), None)
+    new = next((v for v in d["data"] if v["attributes"]["versionString"] == META["version"]), None)
+    return live, new, st
+
+
+def _locs(vid):
+    out = {}
+    for l in call("GET", f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations")["data"]:
+        sets = call("GET", f"/v1/appStoreVersionLocalizations/{l['id']}/appScreenshotSets?include=appScreenshots")
+        shots = {s["attributes"]["screenshotDisplayType"]: len(s["relationships"]["appScreenshots"].get("data") or []) for s in sets["data"]}
+        out[l["attributes"]["locale"]] = (l, shots)
+    return out
+
+
+def step_compare(aid):
+    """Update release: the new version must carry the live version's listing unchanged (text, URLs, screenshots, review details)."""
+    live, new, st = _versions(aid)
+    if not live or not new:
+        sys.exit(f"live={live and live['id']} new={new and new['id']}")
+    print(f"LIVE {live['attributes']['versionString']} {live['id']} {st(live)} | NEW {new['attributes']['versionString']} {new['id']} {st(new)} release={new['attributes'].get('releaseType')} copyright={new['attributes'].get('copyright')}")
+    a, b = _locs(live["id"]), _locs(new["id"])
+    print("locales live", sorted(a), "new", sorted(b))
+    for loc in sorted(set(a) | set(b)):
+        if loc not in a or loc not in b:
+            print("LOCALE MISMATCH", loc); FAILED.append("locale " + loc); continue
+        la, lb = a[loc][0]["attributes"], b[loc][0]["attributes"]
+        diff = [k for k in ("description", "keywords", "promotionalText", "supportUrl", "marketingUrl") if la.get(k) != lb.get(k)]
+        print(f"{loc}: text_diff={diff} shots_live={a[loc][1]} shots_new={b[loc][1]} whatsNew_len={len(lb.get('whatsNew') or '')}")
+        if lb.get("whatsNew"):
+            print(f"  whatsNew[{loc}]=" + json.dumps(lb["whatsNew"], ensure_ascii=False))
+    for v in (live, new):
+        rd = call("GET", f"/v1/appStoreVersions/{v['id']}/appStoreReviewDetail", quiet=True)
+        at = (rd or {}).get("data", {}) and rd["data"]["attributes"] if rd and rd.get("data") else None
+        print(f"ReviewDetail {v['attributes']['versionString']}:", None if not at else {k: (len(x) if k == "notes" and x else x) for k, x in at.items()})
+    vb = call("GET", f"/v1/appStoreVersions/{new['id']}/build", quiet=True)
+    if vb and vb.get("data"):
+        print("NEW build:", vb["data"]["attributes"]["version"], vb["data"]["id"], "encryption", vb["data"]["attributes"].get("usesNonExemptEncryption"))
+    lb_ = call("GET", f"/v1/appStoreVersions/{live['id']}/build", quiet=True)
+    if lb_ and lb_.get("data"):
+        print("LIVE build:", lb_["data"]["attributes"]["version"], "encryption", lb_["data"]["attributes"].get("usesNonExemptEncryption"))
+
+
+def step_update(aid):
+    """Update release (owner OK 2026-12-21 10:17): on the new version only set MANUAL release and whatsNew,
+    copy review details from the live version if missing, attach the build, answer export compliance as 1.0.0 (exempt, NO)."""
+    live, new, st = _versions(aid)
+    if not new or st(new) != "PREPARE_FOR_SUBMISSION" or new["attributes"]["versionString"] == "1.0.0":
+        sys.exit(f"new version not editable: {new and (new['id'], st(new))}")
+    vid = new["id"]
+    r = call("PATCH", f"/v1/appStoreVersions/{vid}", {"data": {"type": "appStoreVersions", "id": vid, "attributes": {"releaseType": "MANUAL"}}})
+    print("releaseType MANUAL:", r and r["data"]["attributes"].get("releaseType"))
+    vlocs = {l["attributes"]["locale"]: l for l in call("GET", f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations")["data"]}
+    for loc, d in META["locales"].items():
+        if loc not in vlocs:
+            print("NO LOCALIZATION (not created)", loc); FAILED.append("loc " + loc); continue
+        r = call("PATCH", f"/v1/appStoreVersionLocalizations/{vlocs[loc]['id']}", {"data": {"type": "appStoreVersionLocalizations",
+                 "id": vlocs[loc]["id"], "attributes": {"whatsNew": d["whatsNew"]}}})
+        print(f"whatsNew {loc}:", "ok" if r else "FAILED")
+    rd = call("GET", f"/v1/appStoreVersions/{vid}/appStoreReviewDetail", quiet=True)
+    if rd and rd.get("data"):
+        print("ReviewDetail present on new version (kept)")
+    else:
+        old = call("GET", f"/v1/appStoreVersions/{live['id']}/appStoreReviewDetail")
+        at = {k: v for k, v in old["data"]["attributes"].items() if v is not None}
+        r = call("POST", "/v1/appStoreReviewDetails", {"data": {"type": "appStoreReviewDetails", "attributes": at,
+                 "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": vid}}}}})
+        print("ReviewDetail copied from live:", bool(r))
+    b = build(aid)
+    if not b or b["attributes"]["processingState"] != "VALID":
+        sys.exit("Build not VALID")
+    if b["attributes"].get("usesNonExemptEncryption") is None:
+        r = call("PATCH", f"/v1/builds/{b['id']}", {"data": {"type": "builds", "id": b["id"], "attributes": {"usesNonExemptEncryption": False}}})
+        print("Export compliance set usesNonExemptEncryption=False:", bool(r))
+    r = call("PATCH", f"/v1/appStoreVersions/{vid}/relationships/build", {"data": {"type": "builds", "id": b["id"]}})
+    print("ATTACHED build", META["build"], r is not None)
 
 
 if __name__ == "__main__":
