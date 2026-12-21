@@ -63,15 +63,16 @@ class B26ScanUITests: XCTestCase {
         let window = app.windows.firstMatch.frame
         var lowest: CGFloat = 0
         var lowestLabel = ""
-        let groups: [XCUIElementQuery] = scroll.elementType == .collectionView || scroll.elementType == .table
-            ? [scroll.cells, scroll.buttons, scroll.staticTexts]
-            : [scroll.buttons, scroll.staticTexts, scroll.textFields]
-        for q in groups {
-            for e in q.allElementsBoundByIndex where e.exists {
-                let f = e.frame
-                guard !f.isEmpty, f.height > 4, f.minY < window.maxY, f.maxY > window.minY else { continue }
-                if f.maxY > lowest { lowest = f.maxY; lowestLabel = String(e.label.prefix(24)) }
-            }
+        // One snapshot of the scroll area (element by element took minutes on the CI simulator).
+        let kinds: Set<XCUIElement.ElementType> = [.cell, .button, .staticText, .textField, .switch, .link, .image]
+        var stack: [XCUIElementSnapshot] = []
+        if let snap = try? scroll.snapshot() { stack = snap.children }
+        while let s = stack.popLast() {
+            stack.append(contentsOf: s.children)
+            guard kinds.contains(s.elementType) else { continue }
+            let f = s.frame
+            guard !f.isEmpty, f.height > 4, f.minY < window.maxY, f.maxY > window.minY else { continue }
+            if f.maxY > lowest { lowest = f.maxY; lowestLabel = String(s.label.prefix(24)) }
         }
         let r = ScanResult(page: page, ok: lowest <= top + 1, lowest: lowest, barTop: top, note: lowestLabel)
         report(r, app)
@@ -106,7 +107,8 @@ class B26ScanUITests: XCTestCase {
     // MARK: tests
 
     @MainActor
-    func testScanBottomOverlap() {
+    func testScanBottomOverlap() throws {
+        try XCTSkipIf(isPad, "iPhone layout (tab bar)")
         XCUIDevice.shared.orientation = .portrait
         let app = launchB26()
         XCTAssertTrue(byId(app, "inbox.seg.all").waitForExistence(timeout: 90), "待处理 segments")
@@ -153,7 +155,8 @@ class B26ScanUITests: XCTestCase {
 
     /// 全部 / 待核对 / 缺失 / 冲突 three times over; the app times each switch (B26Perf).
     @MainActor
-    func testSegmentSwitchTiming() {
+    func testSegmentSwitchTiming() throws {
+        try XCTSkipIf(isPad, "iPhone layout (tab bar)")
         let app = launchB26()
         let all = byId(app, "inbox.seg.all")
         XCTAssertTrue(all.waitForExistence(timeout: 90), "待处理 segments")
