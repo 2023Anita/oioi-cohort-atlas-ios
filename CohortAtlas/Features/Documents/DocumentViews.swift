@@ -18,6 +18,7 @@ struct DocumentListView: View {
     @State private var datingDocument: Document?
     @State private var pendingDelete: PendingDelete?
     @State private var showInbox = false
+    @State private var busyDelete = false
     /// Shared projects: who added each document (department space).
     private var authors: [String: String] {
         _ = model.syncRevision
@@ -89,22 +90,23 @@ struct DocumentListView: View {
                 .contextMenu {
                     Button(L("documents.extract"), systemImage: "wand.and.stars") { extract(d) }.editAction()
                     Button(L("documents.setClinicalDate"), systemImage: "calendar") { datingDocument = d }.editAction()
+                    // b28: the same delete as the swipe (with its data; not while it is being extracted).
                     Button(L("documents.delete"), systemImage: "trash", role: .destructive) {
-                        pendingDelete = PendingDelete(title: LF("confirm.deleteDocument.title", d.fileName),
-                                                      message: L("confirm.deleteDocument.message"), button: L("documents.delete"),
-                                                      entity: "document", entityId: d.id, label: d.fileName) {
-                            // b7: delete the row first; the file goes only when the store accepted it (read-only devices keep both).
-                            guard (try? model.repository?.access(projectId: d.projectId).readOnly) != true else { return }
-                            model.perform({ try $0.deleteDocument(id: d.id) })
-                            if let url = DocumentPipeline.fileURL(d) { try? FileManager.default.removeItem(at: url) }
-                        }
+                        if model.recordIsBeingExtracted(d.id) { busyDelete = true; return }
+                        pendingDelete = model.recordDeleteRequest(d, afterConfirm: { clearSelection(d.id) })
                     }
                     .editAction()
                 }
+                // b28: 左滑删除 (asks first with the numbers, 10 s undo).
+                .recordDeleteSwipe(d, pending: $pendingDelete, busy: $busyDelete, afterConfirm: { clearSelection(d.id) })
+            }
+            if docs.contains(where: { $0.patientId != nil }) && !model.readOnly {
+                Section { } footer: { Text(L("recordDelete.swipeHint")).font(Theme.caption) }
             }
         }
         .listStyle(.insetGrouped)
         .confirmDelete($pendingDelete)
+        .recordBusyAlert($busyDelete)
         .navigationTitle(L("section.documents"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -165,6 +167,11 @@ struct DocumentListView: View {
             DocumentScanner(onFinish: { images in scanning = false; importScan(images) }, onCancel: { scanning = false })
                 .ignoresSafeArea()
         }
+    }
+
+    /// b28: a record being deleted is no longer the open detail.
+    private func clearSelection(_ id: String) {
+        if case .document(let open) = detail, open == id { detail = nil }
     }
 
     private func importFiles(_ urls: [URL]) {

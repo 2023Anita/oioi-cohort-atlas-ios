@@ -185,6 +185,13 @@ struct RootView: View {
                     .allowsHitTesting(false)
                     .accessibilityIdentifier("b27.queue")
             }
+            // b28 UI tests only (-CA_UITEST_FIXTURE b28): records, 待核对, 一键抽取 N, fixture files on disk.
+            if AppModel.b28Probe {
+                Text(model.b28StateProbe)
+                    .font(.system(size: 1)).foregroundStyle(.clear).frame(width: 1, height: 1)
+                    .allowsHitTesting(false)
+                    .accessibilityIdentifier("b28.state")
+            }
         }
         .onAppear {
             B26Perf.shared.noteFirstFrame()

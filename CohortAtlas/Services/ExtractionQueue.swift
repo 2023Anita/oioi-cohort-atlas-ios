@@ -127,6 +127,8 @@ final class ExtractionQueue {
     }
 
     var isActive: Bool { jobs.contains { !$0.isFinished } }
+    /// b28: the record is queued or being read (it cannot be deleted now).
+    func isInWork(_ id: String) -> Bool { jobs.contains { $0.id == id && !$0.isFinished } }
     var fraction: Double { ExtractionETA.fraction(jobs) }
     var remainingSeconds: Double? { ExtractionETA.remaining(jobs, rates: rates) }
     var finishedCount: Int { jobs.filter(\.isFinished).count }
@@ -164,6 +166,7 @@ final class ExtractionQueue {
         var added = false
         for d in docs {
             guard d.patientId != nil else { model.errorMessage = L("documents.needsPatient"); continue }
+            guard !model.isPendingDelete(d.id) else { continue }                    // b28: being deleted (undo window)
             guard scheduler.enqueue(d.id, wantsModel: wanted) else { continue }      // still in work
             if reextract { reextractIds.insert(d.id) } else { reextractIds.remove(d.id) }
             jobs.removeAll { $0.id == d.id }

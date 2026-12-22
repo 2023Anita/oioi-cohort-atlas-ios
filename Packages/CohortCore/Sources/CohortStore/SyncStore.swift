@@ -921,9 +921,11 @@ extension CohortRepository {
                     return a.deleted ? oa > ob : oa < ob
                 }
                 summary.rejected += payload.records.count - ordered.count
+                // b28: records a member deleted in this package (the rows read from them go with them, delete wins).
+                let deletedDocs = Set(ordered.filter { $0.entity == "document" && $0.deleted }.map(\.key))
                 for r in ordered {
                     try apply(r, db: db, space: space, from: h.authorDeviceId, packageId: h.packageId, files: files, fileData: fileData,
-                              summary: &summary, affected: &affectedPatients, now: now)
+                              summary: &summary, affected: &affectedPatients, now: now, deletedDocs: deletedDocs)
                 }
                 _ = try reassign(patientIds: affectedPatients, db: db)
             }
@@ -941,11 +943,14 @@ extension CohortRepository {
     }
 
     private func apply(_ r: SyncRecord, db: Database, space: SyncSpace, from: String, packageId: String, files: SyncFileStore,
-                       fileData: [String: ReceivedFile], summary: inout SyncImportSummary, affected: inout Set<String>, now: Date) throws {
+                       fileData: [String: ReceivedFile], summary: inout SyncImportSummary, affected: inout Set<String>, now: Date,
+                       deletedDocs: Set<String> = []) throws {
         guard let def = syncEntities.first(where: { $0.name == r.entity }) else { summary.rejected += 1; return }
         if !r.deleted, SyncCrypto.sha256Hex(r.payload) != r.hash { summary.rejected += 1; return }
         let st = try SyncStateRow.fetchOne(db, key: ["spaceId": space.id, "entity": r.entity, "key": r.key])
         if st?.fileOrigin == "dup" { summary.duplicates += 1; return }
+        // b28: a record deleted here stays deleted (and what was read from it is not taken again).
+        if try readFromDeletedRecord(r, state: st, db: db, space: space) { summary.stale += 1; return }
         // Facts read from a document that is a duplicate PDF here are not taken twice.
         if ["labResult", "clinicalEvent", "observation", "specimen"].contains(r.entity), !r.deleted,
            let o = (try? JSONSerialization.jsonObject(with: r.payload)) as? [String: Any], let src = o["sourceDocumentId"] as? String,
@@ -969,7 +974,14 @@ extension CohortRepository {
                 return
             }
         }
-        let decision = SyncMerge.decide(local: st?.local, incoming: r)
+        var decision = SyncMerge.decide(local: st?.local, incoming: r)
+        // b28: a member deleted a record this device changed meanwhile (a date, its patient): the delete wins, with the
+        // rows read from it (below), so the record never stays half there.
+        if decision == .conflict, r.entity == "document", r.deleted { decision = .fastForward }
+        // …and a row read from that record which this device changed meanwhile goes with it, without a conflict card.
+        if decision == .conflict, r.deleted, !deletedDocs.isEmpty, try readFrom(deletedDocs, entity: r.entity, key: r.key, def: def, db: db, space: space) {
+            decision = .fastForward
+        }
         switch decision {
         case .duplicate:
             // b7: same content, maybe a richer history (e.g. a resolution that kept this content): learn the history so a
@@ -996,7 +1008,16 @@ extension CohortRepository {
             if r.deleted {
                 if let rid = try def.localId(db, space.projectId, r.key) {
                     if let o = try def.localJSON(db, rid), let pid = o["patientId"] as? String { affected.insert(pid) }
-                    try def.delete(db, rid)
+                    if r.entity == "document", let doc = try Document.fetchOne(db, key: rid) {
+                        // b28: the rows read from the record go with it (also those changed here meanwhile).
+                        try removeDocumentWithData(doc, db: db, actor: "sync", now: now, note: "record deleted by a member · 成员删除了这份病历")
+                    } else {
+                        // b28: a value / fact that goes because its record was deleted by a member says so in the audit.
+                        if !deletedDocs.isEmpty, try readFrom(deletedDocs, entity: r.entity, key: r.key, def: def, db: db, space: space) {
+                            try auditRemovedWithRecord(entity: r.entity, id: rid, projectId: space.projectId, db: db, now: now)
+                        }
+                        try def.delete(db, rid)
+                    }
                     summary.deleted += 1
                 }
             } else {

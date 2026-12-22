@@ -10781,76 +10781,6 @@
         }
       }
     },
-    "confirm.deleteDocument.message": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Datei und ihre unbestätigten Ergebnisse werden entfernt; bereits bestätigte Werte bleiben."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The file and its unconfirmed results are removed; values you already confirmed stay."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ファイルと未確認の抽出結果が削除されます。確認済みの値は残ります。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "原文件和从它抽取、尚未确认的结果会一起删除；已确认的数值保留。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "原文件和從它抽取、尚未確認的結果會一起刪除；已確認的數值保留。"
-          }
-        }
-      }
-    },
-    "confirm.deleteDocument.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dokument „%@“ löschen?"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete the document “%@”?"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "文書「%@」を削除しますか？"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除文档“%@”？"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "刪除文檔「%@」？"
-          }
-        }
-      }
-    },
     "confirm.deleteEncounter.message": {
       "extractionState": "manual",
       "localizations": {
@@ -49522,6 +49452,356 @@
           "stringUnit": {
             "state": "translated",
             "value": "已在本機開啟身分對照表：身分證號、住院號、姓名只以加密指紋保存在本機，用於以後自動認出同一位患者。可在專案設定 → 身分對照表裡管理和產生恢復碼。"
+          }
+        }
+      }
+    },
+    "recordDelete.busy.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warte, bis sie fertig ist, oder brich die Extraktion zuerst ab, und lösche sie dann."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wait until it is done, or cancel the extraction first, then delete it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抽出が終わるまで待つか、先に抽出を中止してから削除してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等它抽完，或先在「一键抽取」里取消抽取，再删除。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等它抽完，或先在「一鍵抽取」裡取消抽取，再刪除。"
+          }
+        }
+      }
+    },
+    "recordDelete.busy.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Unterlage wird gerade extrahiert"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This record is being extracted"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この記録は抽出中です"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这份病历正在抽取"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這份病歷正在抽取"
+          }
+        }
+      }
+    },
+    "recordDelete.button": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unterlage löschen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete record"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録を削除"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除病历"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除病歷"
+          }
+        }
+      }
+    },
+    "recordDelete.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gelöscht: %1$lld Ergebnisse, %2$lld Werte"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleted: %1$lld results, %2$lld values"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除しました：結果 %1$lld 件、値 %2$lld 件"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已删除：%1$lld 项结果、%2$lld 个值"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已刪除：%1$lld 項結果、%2$lld 個值"
+          }
+        }
+      }
+    },
+    "recordDelete.message.base": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Originaldatei und das geschwärzte PDF werden von diesem Gerät entfernt, zusammen mit allem, was daraus gelesen wurde. 10 Sekunden lang rückgängig zu machen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The original file and the redacted PDF are removed from this device, together with everything read from it. You can undo for 10 seconds."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元のファイルと墨消し版 PDF がこの端末から削除され、そこから読み取った結果も一緒に削除されます。10 秒以内なら元に戻せます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原文件和遮盖版 PDF 会从本机删除，从它读出的结果一并移除。10 秒内可撤销。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原檔案和遮蓋版 PDF 會從本機刪除，從它讀出的結果一併移除。10 秒內可撤銷。"
+          }
+        }
+      }
+    },
+    "recordDelete.message.decided": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "⚠︎ Auch %lld bereits bestätigte oder geänderte Werte werden gelöscht; das Prüfprotokoll vermerkt „Quellunterlage gelöscht“."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "⚠︎ %lld values you already confirmed or changed are deleted as well; the audit trail records “source record deleted”."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "⚠︎ 確認済み・修正済みの値 %lld 件も削除されます。監査ログには「元の記録を削除」と記録されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "⚠︎ 其中 %lld 个已确认或已修改的值也会删除，审计记录会写明“来源病历已删除”。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "⚠︎ 其中 %lld 個已確認或已修改的值也會刪除，稽核記錄會寫明「來源病歷已刪除」。"
+          }
+        }
+      }
+    },
+    "recordDelete.message.pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld offene oder widersprüchliche Einträge werden mit entfernt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld items waiting for review or in conflict go too."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認待ち・競合の %lld 件も削除されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待核对、冲突的 %lld 项会一起移除。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待核對、衝突的 %lld 項會一起移除。"
+          }
+        }
+      }
+    },
+    "recordDelete.message.shared": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch bei den Mitgliedern der Abteilung wird sie beim nächsten Abgleich gelöscht; gelöschte Unterlagen kommen nicht zurück."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Department members delete it at their next sync too; a deleted record is not synced back."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "診療科のメンバーも次の同期で削除されます。削除した記録が同期で戻ることはありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科室成员下次同步时也会删除这份病历，已删的不会被同步回来。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科室成員下次同步時也會刪除這份病歷，已刪的不會被同步回來。"
+          }
+        }
+      }
+    },
+    "recordDelete.swipeHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach links wischen, um eine Unterlage zu löschen; eine laufende Extraktion zuerst abschließen oder abbrechen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe left on a record to delete it; one being extracted can be deleted once it is done or cancelled."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録を左にスワイプすると削除できます。抽出中の記録は終了または中止後に削除できます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左滑一份病历可删除；正在抽取的要等抽完或取消后再删。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左滑一份病歷可刪除；正在抽取的要等抽完或取消後再刪。"
+          }
+        }
+      }
+    },
+    "recordDelete.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unterlage „%@“ löschen?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete the record “%@”?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録「%@」を削除しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除病历“%@”？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除病歷「%@」？"
           }
         }
       }
