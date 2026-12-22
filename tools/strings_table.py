@@ -1846,3 +1846,9 @@ from strings_b27 import B27 as _B27
 for _k, _v in _B27.items():
     T[_k] = tuple(_v[:4])
     B16_HANT[_k] = _v[4]
+
+# b28 (病历左滑删除：确认框写明一并删除的待核对 / 已确认值、抽取中不能删、撤销条): five-language rows, zh-Hant via the same table.
+from strings_b28 import B28 as _B28
+for _k, _v in _B28.items():
+    T[_k] = tuple(_v[:4])
+    B16_HANT[_k] = _v[4]

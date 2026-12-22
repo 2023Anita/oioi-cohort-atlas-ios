@@ -369,7 +369,7 @@ final class AppModel {
             let conflicts = (try? repo.workConflicts(projectId: id)) ?? []
             workQueue = B22MainProbe.shared.time("reload.workQueue") { WorkQueue.build(fields: s.fields, patients: s.patients, values: s.values, labs: s.labs, events: s.events,
                                         observations: s.observations, qc: qcIssues, missing: missingStats, conflicts: conflicts,
-                                        rules: s.rules) }
+                                        hidden: rowsOfPendingRecordDeletes(s), rules: s.rules) }
             activity = (try? repo.projectActivity(projectId: id)) ?? []
             dataRevision &+= 1
         } catch {
@@ -417,10 +417,10 @@ final class AppModel {
     /// Admissions → ward stays → facts for one patient, from the loaded snapshot.
     func timeline(patientId: String) -> PatientTimeline? {
         guard let s = snapshot else { return nil }
-        let hidden = pendingDeleteIds
+        let hidden = pendingDeleteIds.union(rowsOfPendingRecordDeletes(s))   // b28: and what a hidden record holds
         return PatientTimeline.build(patientId: patientId, encounters: s.encounters.filter { !hidden.contains($0.id) },
-                                     transfers: s.transfers.filter { !hidden.contains($0.id) }, labs: s.labs,
-                                     events: s.events, documents: s.documents.filter { !hidden.contains($0.id) },
+                                     transfers: s.transfers.filter { !hidden.contains($0.id) }, labs: s.labs.filter { !hidden.contains($0.id) },
+                                     events: s.events.filter { !hidden.contains($0.id) }, documents: s.documents.filter { !hidden.contains($0.id) },
                                      observations: s.observations.filter { !hidden.contains($0.id) })
     }
 

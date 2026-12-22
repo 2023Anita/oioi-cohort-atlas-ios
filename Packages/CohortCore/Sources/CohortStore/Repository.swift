@@ -473,9 +473,16 @@ public final class CohortRepository: Sendable {
                          value: String?, missing: MissingCode?, actor: String) throws {
         try writer.write { db in
             try self.ensureWritable(db, projectId: projectId)
-            let v = FieldValue(projectId: projectId, patientId: patientId, fieldKey: fieldKey, instance: instance, arrayIndex: arrayIndex,
+            var v = FieldValue(projectId: projectId, patientId: patientId, fieldKey: fieldKey, instance: instance, arrayIndex: arrayIndex,
                                value: missing == nil ? value : nil, missing: missing, origin: .manual, confidence: 1,
                                reviewStatus: .edited, updatedAt: Date(), updatedBy: actor)
+            // b28: a value read from a record and changed here keeps that record as its source (it is deleted with it).
+            if let e = try FieldValue.filter(Column("patientId") == patientId && Column("fieldKey") == fieldKey
+                                             && Column("instance") == instance && Column("arrayIndex") == arrayIndex).fetchOne(db),
+               e.origin != .imported, let doc = try sourceDocument(of: e, db: db),
+               try Document.fetchOne(db, key: doc) != nil {
+                v.sourceDocumentId = doc
+            }
             try upsert(v, db: db, actor: actor, audit: true)
         }
     }

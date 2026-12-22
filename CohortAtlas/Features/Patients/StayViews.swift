@@ -13,6 +13,7 @@ struct PatientStaySections: View {
     @State private var editingEncounter: Encounter?
     @State private var editingTransfer: Transfer?
     @State private var pendingDelete: PendingDelete?
+    @State private var busyDelete = false
 
     var body: some View {
         let tl = model.timeline(patientId: patient.id)
@@ -21,8 +22,8 @@ struct PatientStaySections: View {
                 ForEach(tl.encounters) { node in encounterSection(node) }
                 if !tl.unassigned.isEmpty || !tl.conflicts.isEmpty {
                     Section {
-                        ForEach(tl.conflicts) { f in TimelineFactRow(fact: f, flag: L("stays.conflict.flag")) }
-                        ForEach(tl.unassigned) { f in TimelineFactRow(fact: f, flag: nil) }
+                        ForEach(tl.conflicts) { f in TimelineFactRow(fact: f, flag: L("stays.conflict.flag")).recordDeleteSwipe(recordOf(f), pending: $pendingDelete, busy: $busyDelete) }
+                        ForEach(tl.unassigned) { f in TimelineFactRow(fact: f, flag: nil).recordDeleteSwipe(recordOf(f), pending: $pendingDelete, busy: $busyDelete) }
                     } header: {
                         Text(L("stays.unassigned"))
                     } footer: {
@@ -31,7 +32,7 @@ struct PatientStaySections: View {
                 }
                 if !tl.undated.isEmpty {
                     Section(L("stays.undated")) {
-                        ForEach(tl.undated) { f in TimelineFactRow(fact: f, flag: nil) }
+                        ForEach(tl.undated) { f in TimelineFactRow(fact: f, flag: nil).recordDeleteSwipe(recordOf(f), pending: $pendingDelete, busy: $busyDelete) }
                     }
                 }
             }
@@ -57,6 +58,7 @@ struct PatientStaySections: View {
             }
         }
         .confirmDelete($pendingDelete)
+        .recordBusyAlert($busyDelete)
         .sheet(item: $editingEncounter) { e in
             EncounterEditor(encounter: e, isNew: model.snapshot?.encounters.contains { $0.id == e.id } != true)
                 .appLanguage().presentationDetents([.medium, .large])
@@ -106,7 +108,7 @@ struct PatientStaySections: View {
                     if s.facts.isEmpty {
                         Text(L("stays.noFacts")).font(Theme.caption).foregroundStyle(Theme.textTertiary)
                     }
-                    ForEach(s.facts) { f in TimelineFactRow(fact: f, flag: nil) }
+                    ForEach(s.facts) { f in TimelineFactRow(fact: f, flag: nil).recordDeleteSwipe(recordOf(f), pending: $pendingDelete, busy: $busyDelete) }
                 } label: {
                     stayLabel(s)
                         .contextMenu {
@@ -122,7 +124,7 @@ struct PatientStaySections: View {
             }
             if !node.outsideStays.isEmpty {
                 DisclosureGroup {
-                    ForEach(node.outsideStays) { f in TimelineFactRow(fact: f, flag: nil) }
+                    ForEach(node.outsideStays) { f in TimelineFactRow(fact: f, flag: nil).recordDeleteSwipe(recordOf(f), pending: $pendingDelete, busy: $busyDelete) }
                 } label: {
                     HStack {
                         Image(systemName: "exclamationmark.triangle").foregroundStyle(node.stays.isEmpty ? Theme.textTertiary : Theme.caution)
@@ -196,6 +198,9 @@ struct PatientStaySections: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
+
+    /// b28: a record row on the timeline can be deleted by swiping (labs / events / observations cannot).
+    private func recordOf(_ f: TimelineFact) -> Document? { f.kind == .document ? model.document(f.factId) : nil }
 
     private func span(_ a: Date?, _ b: Date?) -> String {
         (a.map { DayMath.iso($0) } ?? "?") + " → " + (b.map { DayMath.iso($0) } ?? L("stays.ongoing"))
