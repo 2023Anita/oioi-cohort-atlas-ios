@@ -85,7 +85,7 @@ struct FieldCatalogView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .searchable(text: $query, prompt: L("fields.search"))
+        .pinnedSearchable(text: $query, prompt: L("fields.search"))   // b29: not under the tab bar
         .navigationTitle(L("section.fields"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

@@ -44276,6 +44276,391 @@
         }
       }
     },
+    "patientDelete.busy.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warte, bis die Extraktion fertig ist, oder brich sie zuerst ab, und lösche dann den Patienten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wait until the extraction is done, or cancel it first, then delete the patient."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抽出が終わるまで待つか、先に抽出を中止してから患者を削除してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等抽取完成，或先在「一键抽取」里取消，再删除这位患者。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等抽取完成，或先在「一鍵抽取」裡取消，再刪除這位患者。"
+          }
+        }
+      }
+    },
+    "patientDelete.busy.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Unterlage dieses Patienten wird gerade extrahiert"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A record of this patient is being extracted"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この患者の記録を抽出中です"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这位患者有病历正在抽取"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這位患者有病歷正在抽取"
+          }
+        }
+      }
+    },
+    "patientDelete.button": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Patient löschen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete patient"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "患者を削除"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除患者"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除患者"
+          }
+        }
+      }
+    },
+    "patientDelete.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Patient %1$@ gelöscht: %2$lld Unterlagen, %3$lld Werte"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleted patient %1$@: %2$lld records, %3$lld values"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "患者 %1$@ を削除しました：記録 %2$lld 件、値 %3$lld 件"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已删除患者 %1$@：%2$lld 份病历、%3$lld 个值"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已刪除患者 %1$@：%2$lld 份病歷、%3$lld 個值"
+          }
+        }
+      }
+    },
+    "patientDelete.message.base": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles, was zu diesem Patienten gespeichert ist, wird von diesem Gerät entfernt: Unterlagen, extrahierte Ergebnisse, Werte, Aufenthalte und Laborzeilen. 10 Sekunden lang rückgängig zu machen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything stored for this patient is removed from this device: record files, extracted results, values, admissions and lab rows. You can undo for 10 seconds."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この患者のすべてのデータがこの端末から削除されます：記録ファイル、抽出結果、変数の値、入院・検査の記録。10 秒以内なら元に戻せます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这位患者的全部资料会从本机删除：病历原文件、抽取结果、变量值、住院和化验记录。10 秒内可撤销。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這位患者的全部資料會從本機刪除：病歷原檔、抽取結果、變數值、住院和化驗記錄。10 秒內可撤銷。"
+          }
+        }
+      }
+    },
+    "patientDelete.message.counts": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit gelöscht: %1$lld Unterlagen und %2$lld bereits bestätigte oder geänderte Werte (das Prüfprotokoll vermerkt „Patient gelöscht“)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleted with them: %1$lld records and %2$lld values already confirmed or changed (the audit trail records “patient deleted”)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一緒に削除：記録 %1$lld 件、確認済み・修正済みの値 %2$lld 件（監査ログには「患者を削除」と記録されます）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一起删除：%1$lld 份病历、%2$lld 个已确认或已修改的值（审计记录会写明“患者已删除”）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一起刪除：%1$lld 份病歷、%2$lld 個已確認或已修改的值（稽核記錄會寫明「患者已刪除」）。"
+          }
+        }
+      }
+    },
+    "patientDelete.message.identity": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name und Aufnahmenummer werden auch aus der verschlüsselten Zuordnungstabelle dieses Geräts entfernt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The name and admission number are removed from this device’s encrypted identity table too."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "氏名と入院番号も、この端末の暗号化された対照表から削除されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "姓名、住院号也会从本机加密对照表中删除。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "姓名、住院號也會從本機加密對照表中刪除。"
+          }
+        }
+      }
+    },
+    "patientDelete.message.pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld offene oder widersprüchliche Einträge werden mit entfernt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld items waiting for review or in conflict go too."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認待ち・競合の %lld 件も削除されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待核对、冲突的 %lld 项也会移除。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待核對、衝突的 %lld 項也會移除。"
+          }
+        }
+      }
+    },
+    "patientDelete.message.shared": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch bei den Mitgliedern der Abteilung wird der Patient beim nächsten Abgleich gelöscht; gelöschte Patienten kommen nicht zurück."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Department members delete the patient at their next sync too; a deleted patient is not synced back."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "診療科のメンバーも次の同期でこの患者を削除します。削除した患者が同期で戻ることはありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科室成员下次同步时也会删除这位患者，已删的不会被同步回来。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科室成員下次同步時也會刪除這位患者，已刪的不會被同步回來。"
+          }
+        }
+      }
+    },
+    "patientDelete.swipeHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach links wischen, um einen Patienten zu löschen; läuft gerade eine Extraktion, zuerst abschließen oder abbrechen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe left on a patient to delete them; while one of their records is being extracted, wait until it is done or cancelled."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "患者を左にスワイプすると削除できます。記録の抽出中は終了または中止後に削除できます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左滑一位患者可删除；有病历正在抽取时要等抽完或取消后再删。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左滑一位患者可刪除；有病歷正在抽取時要等抽完或取消後再刪。"
+          }
+        }
+      }
+    },
+    "patientDelete.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Patient „%@“ löschen?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete the patient “%@”?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "患者「%@」を削除しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除患者“%@”？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除患者「%@」？"
+          }
+        }
+      }
+    },
     "patients.add": {
       "extractionState": "manual",
       "localizations": {

@@ -350,7 +350,8 @@ final class AppModel {
             snapshot = nil; access = .local; workQueue = .empty; activity = []; return
         }
         do {
-            let s = try B22MainProbe.shared.time("reload.snapshot") { try repo.snapshot(projectId: id) }
+            // b29: a patient whose delete waits in its undo window is left out everywhere at once (list, 待处理, badge, 一键抽取).
+            let s = try B22MainProbe.shared.time("reload.snapshot") { try repo.snapshot(projectId: id) }.hidingPatients(pendingDeleteIds)
             dataRevision &+= 1
             snapshot = s
             access = (try? repo.access(projectId: id)) ?? .local

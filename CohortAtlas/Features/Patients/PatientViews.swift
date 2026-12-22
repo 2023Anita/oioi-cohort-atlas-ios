@@ -10,6 +10,9 @@ struct PatientListView: View {
     @Binding var detail: DetailSelection?
     @State private var query = ""
     @State private var adding = false
+    /// b29: 左滑删除 asks first (confirmDelete), and says so when one of the patient's records is being extracted.
+    @State private var pendingDelete: PendingDelete?
+    @State private var deleteBusy = false
     @Environment(\.horizontalSizeClass) private var hSize
 
     private var isPatientOpen: Bool { if case .patient? = detail { return true } else { return false } }
@@ -26,6 +29,7 @@ struct PatientListView: View {
         let names = model.identityDisplays
         List(selection: Binding<String?>(get: { if case .patient(let id) = detail { id } else { nil } }, set: { detail = $0.map(DetailSelection.patient) })) {
             if model.readOnly { ReadOnlyBanner() }
+            Section {
             ForEach(patients) { p in
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -49,11 +53,24 @@ struct PatientListView: View {
                 .tag(p.id)
                 .selectableRowBackground(detail == DetailSelection.patient(p.id))
                 .recordDrop(model: model, patientId: p.id)   // b10 iPad: drop files onto a patient
+                // b29: swipe left to delete the patient (asks first, 10 s undo).
+                .patientDeleteSwipe(p, pending: $pendingDelete, busy: $deleteBusy) {
+                    if detail == .patient(p.id) { detail = nil }
+                }
+            }
+            } footer: {
+                if !patients.isEmpty && !model.readOnly {
+                    Text(L("patientDelete.swipeHint")).font(Theme.caption).foregroundStyle(Theme.textTertiary)
+                        .accessibilityIdentifier("patients.swipeHint")
+                }
             }
         }
         .listStyle(.insetGrouped)
         .recordDrop(model: model)
-        .searchable(text: $query, prompt: model.isIdentityAdmin ? L("patients.search.identity") : L("patients.search"))
+        // b29: under the title on iPhone — iOS 26 put it at the bottom, behind the app's tab bar (build 25 report).
+        .pinnedSearchable(text: $query, prompt: model.isIdentityAdmin ? L("patients.search.identity") : L("patients.search"))
+        .confirmDelete($pendingDelete)
+        .patientBusyAlert($deleteBusy)
         .navigationTitle(L("section.patients"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

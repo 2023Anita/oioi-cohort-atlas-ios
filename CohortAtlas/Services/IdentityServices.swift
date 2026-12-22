@@ -98,6 +98,8 @@ enum LinkageService {
     @discardableResult
     static func resolveInbox(model: AppModel) -> Int {
         guard let linker = model.linker, linker.isActive, !model.readOnly else { return 0 }
+        // b29: patients / records a member deleted (this exchange or earlier) lose their identity rows here too.
+        _ = try? linker.forgetDeleted()
         var linked = 0
         do {
             for d in try linker.unprocessedInbox() {
