@@ -15,6 +15,7 @@ Steps (argv, comma separated):
   price    free price schedule (base territory USA, price point 0.00) if the app has none
   attach   attach build META["build"] to the version once it is VALID (also done by meta)
   waitbuild  poll until build META["build"] is VALID (max ~25 min)
+  listing  (update release) description, promotional text and whatsNew on the new editable version only
 App Privacy (Data Not Collected) was published in the App Store Connect website (no public API).
 Release type comes from metadata.json "releaseType" (MANUAL default; AFTER_APPROVAL = goes live automatically once approved, owner decision 2026-12-03).
 """
@@ -589,6 +590,27 @@ def step_update(aid):
         print("Export compliance set usesNonExemptEncryption=False:", bool(r))
     r = call("PATCH", f"/v1/appStoreVersions/{vid}/relationships/build", {"data": {"type": "builds", "id": b["id"]}})
     print("ATTACHED build", META["build"], r is not None)
+
+
+def step_listing(aid):
+    """1.0.2 (owner OK 2026-12-22 10:04/10:05): write the new, more detailed description, promotional text and whatsNew
+    to the NEW editable version only (never 1.0.0 / the live version); keywords, URLs and screenshots stay as copied."""
+    live, new, st = _versions(aid)
+    if not new or st(new) != "PREPARE_FOR_SUBMISSION" or new["attributes"]["versionString"] in ("1.0.0", "1.0.1"):
+        sys.exit(f"new version not editable: {new and (new['id'], st(new))}")
+    vlocs = {l["attributes"]["locale"]: l for l in call("GET", f"/v1/appStoreVersions/{new['id']}/appStoreVersionLocalizations")["data"]}
+    for loc, d in META["locales"].items():
+        if loc not in vlocs:
+            print("NO LOCALIZATION (not created)", loc); FAILED.append("loc " + loc); continue
+        attrs = {"description": d["description"], "promotionalText": d["promotionalText"], "whatsNew": d["whatsNew"]}
+        r = call("PATCH", f"/v1/appStoreVersionLocalizations/{vlocs[loc]['id']}", {"data": {"type": "appStoreVersionLocalizations",
+                 "id": vlocs[loc]["id"], "attributes": attrs}})
+        if r:
+            a = r["data"]["attributes"]
+            print(f"listing {loc}: ok desc={len(a.get('description') or '')} promo={len(a.get('promotionalText') or '')} "
+                  f"whatsNew={len(a.get('whatsNew') or '')} match={all(a.get(k) == v for k, v in attrs.items())}")
+        else:
+            print(f"listing {loc}: FAILED")
 
 
 if __name__ == "__main__":
