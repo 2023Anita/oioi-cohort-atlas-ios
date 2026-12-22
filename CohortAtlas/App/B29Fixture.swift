@@ -27,8 +27,8 @@ extension AppModel {
         do {
             let p = Project(name: B29Synthetic.projectName, centerCode: "TEST001", dateShiftPolicy: .alreadyShifted)
             let fields = [
-                FieldDefinition(projectId: p.id, key: "asa_class", fieldNumber: 2901, group: "麻醉", label: "ASA分级", type: .text, collection: .extracted),
-                FieldDefinition(projectId: p.id, key: "admission_date", fieldNumber: 2902, group: "住院", label: "入院日期", type: .date, collection: .extracted),
+                FieldDefinition(projectId: p.id, key: "asa_class", fieldNumber: 2901, group: "麻醉", label: "ASA分级", type: .text, requirement: .required, collection: .extracted),
+                FieldDefinition(projectId: p.id, key: "admission_date", fieldNumber: 2902, group: "住院", label: "入院日期", type: .date, requirement: .required, collection: .extracted),
             ]
             try repo.createProject(p, fields: fields, actor: "UI 测试")
             reloadProjects()

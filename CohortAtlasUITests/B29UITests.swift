@@ -98,6 +98,25 @@ final class B29UITests: XCTestCase {
         return fields.count
     }
 
+    /// Leave the search: iOS 26 shows a round ✕ (取消 / Cancel / 关闭 / Close) beside the field; the keyboard hides the
+    /// app's tab bar while it is up (b15).
+    @MainActor private func endSearch(_ app: XCUIApplication) {
+        let field = app.searchFields.firstMatch
+        for label in ["取消", "Cancel", "关闭", "Close"] {
+            let b = app.buttons.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex
+                .first { $0.exists && $0.isHittable && $0.frame.minY < 200 }
+            if let b { b.tap(); Thread.sleep(forTimeInterval: 1); break }
+        }
+        if app.keyboards.count > 0 {
+            // The rightmost button level with the field is its ✕.
+            let top = field.exists ? field.frame : .zero
+            let near = app.buttons.allElementsBoundByIndex.filter { $0.exists && $0.isHittable && abs($0.frame.midY - top.midY) < 30 && $0.frame.minX > top.maxX - 4 }
+            near.max { $0.frame.minX < $1.frame.minX }?.tap()
+            Thread.sleep(forTimeInterval: 1)
+        }
+        print("B29ENDSEARCH keyboard=\(app.keyboards.count) tabbar=\(byId(app, "tabbar").exists)")
+    }
+
     @MainActor private func scrollToEnd(_ app: XCUIApplication) {
         let list = app.collectionViews.firstMatch
         for _ in 0..<6 { (list.exists ? list : app).swipeUp(velocity: .fast) }
@@ -129,9 +148,8 @@ final class B29UITests: XCTestCase {
             XCTAssertTrue(app.staticTexts["TEST001-0012"].waitForExistence(timeout: 5))
             XCTAssertFalse(app.staticTexts["TEST001-0001"].exists, "narrowed")
             shot(app, "b29_12_patients_search_\(scheme)")
-            let cancel = app.buttons["Cancel"].exists ? app.buttons["Cancel"] : app.buttons["取消"]
-            if cancel.exists && cancel.isHittable { cancel.tap() } else if let clear = app.searchFields.firstMatch.buttons.allElementsBoundByIndex.first { clear.tap() }
-            Thread.sleep(forTimeInterval: 1)
+            endSearch(app)
+            XCTAssertTrue(byId(app, "tabbar").waitForExistence(timeout: 8), "tab bar back after the search")
             // The other tabs: no search field under the bar.
             for (id, name) in [("today", "today"), ("inbox", "inbox"), ("collect", "collect"), ("analyze", "analyze")] {
                 tab(app, id)
@@ -187,7 +205,8 @@ final class B29UITests: XCTestCase {
         tab(app, "patients")
         let code = "TEST001-0012"
         let row = app.staticTexts[code]
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "the patient is listed")
+        XCTAssertTrue(app.staticTexts["TEST001-0001"].waitForExistence(timeout: 10), "patients listed")
+        XCTAssertTrue(scrollUntil(app, row, swipes: 6), "the patient is listed (end of the list)")
         let start = state(app, "start")
         XCTAssertEqual(start["patients"], 12)
         let identStart = start["ident"] ?? 0
