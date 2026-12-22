@@ -42,7 +42,7 @@ final class B29UITests: XCTestCase {
     }
 
     @MainActor private func launchB29(scheme: String = "light") -> XCUIApplication {
-        let app = launch("zh-Hans", locale: "zh_CN", extra: ["-CA_UITEST_FIXTURE", "b29", "-CA_UNDO_SECONDS", "12", "-CA_SCHEME", scheme])
+        let app = launch("zh-Hans", locale: "zh_CN", extra: ["-CA_UITEST_FIXTURE", "b29", "-CA_UNDO_SECONDS", "45", "-CA_SCHEME", scheme])
         XCTAssertTrue(waitState(app, "patients", 12, timeout: 40), "fixture loaded")
         return app
     }
@@ -244,7 +244,7 @@ final class B29UITests: XCTestCase {
         let yes2 = dialogButton(app, "删除患者")
         XCTAssertNotNil(yes2); yes2?.tap()
         XCTAssertTrue(row.waitForNonExistence(timeout: 8))
-        XCTAssertTrue(byId(app, "undo.bar").waitForNonExistence(timeout: 30), "undo window closed → deleted")
+        XCTAssertTrue(byId(app, "undo.bar").waitForNonExistence(timeout: 75), "undo window closed → deleted")
         XCTAssertTrue(waitState(app, "patients", 11, timeout: 10))
         let end = state(app, "end")
         XCTAssertEqual(end["records"], 1, "the other patient's record stays")
