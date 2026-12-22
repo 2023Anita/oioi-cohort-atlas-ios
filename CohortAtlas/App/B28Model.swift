@@ -85,7 +85,10 @@ struct RecordDeleteSwipe: ViewModifier {
         if let d = document, !model.readOnly {
             content
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                    Button(role: .destructive) { ask(d) } label: { Label(L("common.delete"), systemImage: "trash") }
+                    // Not `role: .destructive`: that removes the row at once, before the person answered the
+                    // confirmation, and the list then lost track of it when the record was hidden (the app quit in
+                    // demo-video 51010259108). The button is red by its tint; the row goes only after 删除病历.
+                    Button { ask(d) } label: { Label(L("common.delete"), systemImage: "trash") }
                         .accessibilityIdentifier("records.swipeDelete")
                         .tint(Theme.critical)
                 }
