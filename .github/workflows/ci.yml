@@ -200,7 +200,7 @@ jobs:
                 -only-testing:CohortAtlasUITests/B29UITests \
                 CODE_SIGNING_ALLOWED=NO > build/logs/ui.log 2>&1 ) &
             # b15: three more tests (today / inbox / 修正卡 / deep link); the iPad suite took 3885 s in CI 49432179694.
-            pid=$!; ( sleep 7800; pkill -f "xcodebuild test" ) & watchdog=$!   # b29: 130 min; b26: + B26UITests (overlap scan); b27: + B27UITests, 120 min; b28: + B28UITests (~3 min); b29: + B29UITests (~8 min)
+            pid=$!; ( sleep 9600; pkill -f "xcodebuild test" ) & watchdog=$!   # b29: 160 min (CI 51139335140: the suite hit 130 min in P1, the last class); job timeout 230 min; b26: + B26UITests (overlap scan); b27: + B27UITests, 120 min; b28: + B28UITests (~3 min); b29: + B29UITests (~8 min)
             wait $pid || true
             kill $watchdog 2>/dev/null || true
             grep -E "Test Case|error:|\*\* TEST|XCTAssert|encountered an error" build/logs/ui.log || true
