@@ -192,6 +192,13 @@ struct RootView: View {
                     .allowsHitTesting(false)
                     .accessibilityIdentifier("b28.state")
             }
+            // b29 UI tests only (-CA_UITEST_FIXTURE b29): patients, records, files, identity rows.
+            if AppModel.b29Probe {
+                Text(model.b29StateProbe)
+                    .font(.system(size: 1)).foregroundStyle(.clear).frame(width: 1, height: 1)
+                    .allowsHitTesting(false)
+                    .accessibilityIdentifier("b29.state")
+            }
         }
         .onAppear {
             B26Perf.shared.noteFirstFrame()

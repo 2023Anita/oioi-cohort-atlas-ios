@@ -63,7 +63,7 @@ struct PatientChronologyView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .searchable(text: $search, prompt: L("chrono.search"))
+            .pinnedSearchable(text: $search, prompt: L("chrono.search"))   // b29: not under the tab bar
             .navigationTitle(LF("chrono.title", model.patient(patientId)?.studyCode ?? ""))
             .navigationBarTitleDisplayMode(.inline)
         } else {

@@ -1852,3 +1852,9 @@ from strings_b28 import B28 as _B28
 for _k, _v in _B28.items():
     T[_k] = tuple(_v[:4])
     B16_HANT[_k] = _v[4]
+
+# b29 (患者左滑删除：确认框写明一并删除的病历份数与已确认值、身份信息、抽取中不能删；患者页提示): five-language rows, zh-Hant via the same table.
+from strings_b29 import B29 as _B29
+for _k, _v in _B29.items():
+    T[_k] = tuple(_v[:4])
+    B16_HANT[_k] = _v[4]

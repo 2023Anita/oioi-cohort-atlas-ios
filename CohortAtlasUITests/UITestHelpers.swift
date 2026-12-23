@@ -44,17 +44,47 @@ extension XCTestCase {
 
     /// iPhone: back to the sidebar root. The app's test-only control clears the section selection (the same
     /// state change as the back button); the bar's back button is the fallback.
+    /// b29 fix (CI 51139335140): right after a slow launch the control existed but was not hittable yet (the page had
+    /// not drawn: B27 one-tap, blank screen until t≈112 s), and on 患者 with its pinned search drawer (b29) it was not
+    /// hittable either (B7 viewer). The old fallback then tapped the bar's first button, which was 更多 / 本页说明 (not a
+    /// back button), and the sidebar never came. Now: wait for the control; if it stays covered, go to 今天 by the tab
+    /// bar first and try again; the fallback taps only a real back button.
     @MainActor func toSidebar(_ app: XCUIApplication) {
         let hook = app.buttons["uitest.sidebar"]
-        if hook.waitForExistence(timeout: 2) && hook.isHittable {
-            hook.tap()
-            Thread.sleep(forTimeInterval: 1)
+        func waitHittable(_ seconds: TimeInterval) -> Bool {
+            let end = Date().addingTimeInterval(seconds)
+            while Date() < end {
+                if hook.exists && hook.isHittable { return true }
+                Thread.sleep(forTimeInterval: 1)
+            }
+            return hook.exists && hook.isHittable
+        }
+        if hook.waitForExistence(timeout: 5) {
+            var ok = waitHittable(20)
+            if !ok {
+                let today = app.buttons["tab.today"]
+                print("TOSIDEBAR hook not hittable (frame \(hook.frame)); tab.today exists=\(today.exists)")
+                if today.exists && today.isHittable { today.tap(); Thread.sleep(forTimeInterval: 1.5); ok = waitHittable(15) }
+            }
+            if ok {
+                hook.tap()
+                Thread.sleep(forTimeInterval: 1)
+            } else if hook.exists {
+                print("TOSIDEBAR hook still not hittable, tapping its point")
+                hook.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                Thread.sleep(forTimeInterval: 1)
+            }
         }
         for _ in 0..<4 {
             if app.buttons["projects.new"].exists && app.buttons["projects.new"].isHittable { return }
-            let back = app.navigationBars.buttons["BackButton"].exists ? app.navigationBars.buttons["BackButton"]
-                                                                         : app.navigationBars.buttons.element(boundBy: 0)
-            guard back.exists && back.isHittable, back.identifier != "settings.open" else { return }
+            var back = app.navigationBars.buttons["BackButton"]
+            if !back.exists {
+                // Only a button that is a back button: never 更多 (OverflowBarButtonItem), 本页说明 or settings.
+                let first = app.navigationBars.buttons.element(boundBy: 0)
+                guard first.exists, first.identifier.isEmpty || first.identifier == "BackButton" else { return }
+                back = first
+            }
+            guard back.exists && back.isHittable else { return }
             back.tap()
             Thread.sleep(forTimeInterval: 1)
         }

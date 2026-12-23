@@ -55,7 +55,7 @@ struct SynonymListView: View {
         }
         .listStyle(.insetGrouped)
         .canvas()
-        .searchable(text: $query, prompt: L("synonyms.search"))
+        .pinnedSearchable(text: $query, prompt: L("synonyms.search"))   // b29: not under the tab bar
         .navigationTitle(L("synonyms.title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

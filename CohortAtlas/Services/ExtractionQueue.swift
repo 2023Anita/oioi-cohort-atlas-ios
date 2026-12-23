@@ -167,6 +167,7 @@ final class ExtractionQueue {
         for d in docs {
             guard d.patientId != nil else { model.errorMessage = L("documents.needsPatient"); continue }
             guard !model.isPendingDelete(d.id) else { continue }                    // b28: being deleted (undo window)
+            guard !model.isPendingDelete(d.patientId) else { continue }             // b29: its patient is being deleted
             guard scheduler.enqueue(d.id, wantsModel: wanted) else { continue }      // still in work
             if reextract { reextractIds.insert(d.id) } else { reextractIds.remove(d.id) }
             jobs.removeAll { $0.id == d.id }

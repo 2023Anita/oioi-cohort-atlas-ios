@@ -48,6 +48,9 @@ public struct SyncImportSummary: Codable, Sendable, Hashable {
     public var redactedFiles = 0
     public var originalsReceived = 0
     public var filesWithheld = 0
+    /// b29: patients a member deleted that went here with this package (the app drops their identity rows). Not
+    /// stored with the sync log.
+    public var deletedPatientIds: [String] = []
     public init() {}
     public var changed: Int { inserted + updated + deleted }
 
