@@ -119,16 +119,18 @@ struct InviteGateView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(L("invite.other.title")).font(Theme.overline).foregroundStyle(Theme.textTertiary)
             Button { showJoin = true } label: {
-                Label(L("invite.joinSpace"), systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity, alignment: .leading)
+                Label(L("invite.joinSpace"), systemImage: "qrcode.viewfinder").lineLimit(nil).frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(.quiet)
             .accessibilityIdentifier("invite.joinSpace")
             Button { model.showRestore = true } label: {
-                Label(L("invite.restore"), systemImage: "arrow.counterclockwise.icloud").frame(maxWidth: .infinity, alignment: .leading)
+                Label(L("invite.restore"), systemImage: "arrow.counterclockwise.icloud").lineLimit(nil).frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(.quiet)
             .accessibilityIdentifier("invite.restore")
+            // b30: German wrapped to three lines and was cut at two (ellipsis) — no line limit here.
             Text(L("invite.noCode")).font(Theme.caption).foregroundStyle(Theme.textTertiary)
+                .lineLimit(nil)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 4)
         }
