@@ -58,9 +58,19 @@ class B30Base: XCTestCase {
         f.typeText(code + "\n")
     }
 
-    /// Waits for the error line and returns its text.
+    /// Waits for the error line and returns its text. If the return key did not submit (seen once on a slow CI
+    /// simulator: the field held the code, no error line after 20 s), logs it and taps 激活 once, then waits again.
     @MainActor func errorText(_ app: XCUIApplication, timeout: TimeInterval = 20) -> String {
         let e = byId(app, "invite.error")
+        if e.waitForExistence(timeout: timeout) { return e.label }
+        let f = byId(app, "invite.code")
+        note("B30RETRY no error line after return; field=«\((f.value as? String) ?? "?")» state=\(probe(app)) → tap 激活")
+        if app.keyboards.count > 0 { app.swipeDown() }
+        let b = byId(app, "invite.activate")
+        if b.waitForExistence(timeout: 5) {
+            if !b.isHittable { app.swipeUp() }
+            b.tap()
+        }
         return e.waitForExistence(timeout: timeout) ? e.label : ""
     }
 }
