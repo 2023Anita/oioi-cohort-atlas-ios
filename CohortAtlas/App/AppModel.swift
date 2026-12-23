@@ -196,12 +196,17 @@ final class AppModel {
                 startupError = "SQLiteError(26): file is not a database — UI test (synthetic)"
             }
             if let s = Self.launchValue("-CA_SECTION").flatMap(ProjectSection.init(rawValue:)) { section = s }
+            // b30 UI test (-CA_INVITE legacy): an existing library (the demo project) → no invite page.
+            if InviteConfig.uiTestScenario == "legacy" { _ = try? repository?.installDemo(actor: "uitest"); reloadProjects() }
+            InviteGate.shared.launch(hasExistingData: !projects.isEmpty, hasSeenIntro: hasSeenIntro)
             return
         }
         openDatabase()
         reloadProjects()
         if let first = projects.first { select(first.id) }
         if repository != nil { afterLaunchMaintenance() }
+        // b30: decided only with the library open (a start that failed decides on retryOpen).
+        if repository != nil { InviteGate.shared.launch(hasExistingData: !projects.isEmpty, hasSeenIntro: hasSeenIntro) }
     }
 
     /// Open the research database (b13: a snapshot is kept first when migrations are pending). On failure the app shows
@@ -231,6 +236,7 @@ final class AppModel {
         reloadProjects()
         select(projects.first?.id)
         if repository != nil { afterLaunchMaintenance() }
+        if repository != nil { InviteGate.shared.launch(hasExistingData: !projects.isEmpty, hasSeenIntro: hasSeenIntro) }
     }
 
     /// b13 (P0-1 restore): close the database so its files can be replaced.

@@ -1,0 +1,23 @@
+# OiOi Cohort Atlas · invite-code Worker. Deploy steps: README.md (nothing here is secret).
+name = "oioi-cohort-invite"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Custom domain on the user's zone (oioi-academy.com must be on Cloudflare). Placeholder until deployed.
+routes = [
+  { pattern = "invite.oioi-academy.com", custom_domain = true }
+]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "oioi-cohort-invite"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"   # printed by: wrangler d1 create oioi-cohort-invite
+
+[vars]
+KEY_ID = "k1"                 # which app-embedded public key verifies the credential
+RATE_LIMIT_PER_WINDOW = "10"  # attempts per IP and per install id ...
+RATE_WINDOW_SECONDS = "600"   # ... per 10 minutes
+
+# Secrets (never in this file or the repo):
+#   wrangler secret put INVITE_SIGNING_KEY   # Ed25519 private key, PKCS#8 DER base64 (tools/invite_codes.py keygen)
+#   wrangler secret put RATE_SALT            # random string; salts the IP hash

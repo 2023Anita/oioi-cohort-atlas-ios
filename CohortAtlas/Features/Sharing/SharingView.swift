@@ -539,6 +539,7 @@ struct JoinSpaceSheet: View {
             model.syncRevision += 1
             model.nearby.refresh()
             model.toast = L("space.joined")
+            InviteGate.shared.noteJoinedSpace()   // b30: a member invited by an owner who passed the gate
             dismiss()
         } catch { model.errorMessage = SyncText.error(error) }
     }

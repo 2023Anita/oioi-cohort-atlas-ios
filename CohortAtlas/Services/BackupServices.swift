@@ -173,6 +173,7 @@ extension AppModel {
         select(projects.first?.id)
         hasSeenIntro = true
         showIntro = false
+        InviteGate.shared.noteRestored(hasData: !projects.isEmpty)   // b30: 换机 from the invite page
         lastBackupAt = manifest.createdAt
         return manifest
     }

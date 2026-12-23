@@ -5,3 +5,13 @@ COHORT_MEDGEMMA = NO
 COHORT_FLAGS_YES = COHORT_MEDGEMMA
 COHORT_FLAGS_NO =
 COHORT_FLAGS = $(COHORT_FLAGS_$(COHORT_MEDGEMMA))
+
+// b30 invite codes (方案 A). Empty server URL or key = no invite page (the app behaves exactly as before b30).
+// When the Worker (server/invite) is deployed, set for example:
+//   INVITE_SERVER_URL = https:/$()/invite.oioi-academy.com      ("//" starts a comment in .xcconfig, hence $())
+//   INVITE_PUBLIC_KEY = <base64 public key printed by `python3 tools/invite_codes.py keygen`>
+INVITE_SERVER_URL =
+INVITE_PUBLIC_KEY =
+INVITE_KEY_ID = k1
+// YES: joining a department space by its invite QR (from an owner who passed the gate) needs no code.
+INVITE_MEMBER_EXEMPT = YES

@@ -162,6 +162,9 @@ struct AppRootSwitch: View {
             } else if model.startupError != nil {
                 // b13 (P0-2): never an empty app when the database cannot be opened.
                 StartupFailureView()
+            } else if InviteGate.shared.state.blocks {
+                // b30: new install, invite server configured → 输入邀请码 first.
+                InviteGateView()
             } else {
                 RootView()
             }

@@ -1858,3 +1858,9 @@ from strings_b29 import B29 as _B29
 for _k, _v in _B29.items():
     T[_k] = tuple(_v[:4])
     B16_HANT[_k] = _v[4]
+
+# b30 (输入邀请码页：一次性邀请码、隐私说明、错误提示、科室成员扫码加入、从备份恢复、已激活): five-language rows, zh-Hant via the same table.
+from strings_b30 import B30 as _B30
+for _k, _v in _B30.items():
+    T[_k] = tuple(_v[:4])
+    B16_HANT[_k] = _v[4]

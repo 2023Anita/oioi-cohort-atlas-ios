@@ -13,6 +13,16 @@
 		<string>zh-Hant</string>
 	</array>
 	<!-- Localised in Resources/InfoPlist.xcstrings: 队列图谱 / OiOi Cohort Atlas / コホートアトラス / 隊列圖譜. -->
+	<!-- b30 invite codes: activation endpoint and the Ed25519 public key that verifies credentials offline
+	     (Config/App.xcconfig; empty = no invite page). -->
+	<key>OIOIInviteServerURL</key>
+	<string>$(INVITE_SERVER_URL)</string>
+	<key>OIOIInvitePublicKey</key>
+	<string>$(INVITE_PUBLIC_KEY)</string>
+	<key>OIOIInviteKeyID</key>
+	<string>$(INVITE_KEY_ID)</string>
+	<key>OIOIInviteMemberExempt</key>
+	<string>$(INVITE_MEMBER_EXEMPT)</string>
 	<key>CFBundleDisplayName</key>
 	<string>队列图谱</string>
 	<key>CFBundleExecutable</key>

@@ -1,0 +1,11 @@
+{
+  "name": "oioi-cohort-atlas-invite",
+  "private": true,
+  "type": "module",
+  "description": "One-time invite codes for OiOi Cohort Atlas (Cloudflare Worker + D1).",
+  "scripts": {
+    "test": "node --test --no-warnings=ExperimentalWarning test/*.test.js",
+    "deploy": "wrangler deploy"
+  },
+  "engines": { "node": ">=22.5" }
+}
