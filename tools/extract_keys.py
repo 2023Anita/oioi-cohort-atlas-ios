@@ -74,6 +74,8 @@ ENUMS = {
     "center.mismatch": ["missingInRemote", "extraInRemote", "fieldIdKeyDiffer", "keyFieldIdDiffer", "typeDiffers", "unitDiffers", "codesDiffer",
                         "definitionChanged", "outOfRange", "unknownCode"],
     "field.change": ["key", "labels", "type", "unit", "codes", "range", "definition", "hint", "requirement", "group", "source", "instances", "status"],
+    # b30: InviteActivationError.key (CohortCore InviteGate.swift) → invite.error.<case>.
+    "invite.error": ["network", "format", "invalid", "used", "expired", "revoked", "rateLimited", "server"],
 }
 DYNAMIC = [f"{p}.{v}" for p, vs in ENUMS.items() for v in vs]
 DYNAMIC += [f"shape.{s}.help" for s in ENUMS["shape"]]
