@@ -1,0 +1,87 @@
+{
+  "identifier": "B31C0A71",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "799.0",
+      "familyShareable": true,
+      "internalID": "6745310001",
+      "localizations": [
+        {
+          "description": "Unlock every feature of Cohort Atlas for good. One-time purchase, Family Sharing.",
+          "displayName": "Full Version",
+          "locale": "en_US"
+        },
+        {
+          "description": "永久解锁队列图谱全部功能。一次性购买，支持家人共享。",
+          "displayName": "完整版",
+          "locale": "zh_Hans"
+        },
+        {
+          "description": "コホートアトラスのすべての機能をずっと使えます。買い切り、ファミリー共有対応。",
+          "displayName": "完全版",
+          "locale": "ja"
+        },
+        {
+          "description": "Alle Funktionen von Cohort Atlas dauerhaft freischalten. Einmalkauf, Familienfreigabe.",
+          "displayName": "Vollversion",
+          "locale": "de"
+        },
+        {
+          "description": "永久解鎖隊列圖譜全部功能。一次性購買，支援家人共享。",
+          "displayName": "完整版",
+          "locale": "zh_Hant"
+        }
+      ],
+      "productID": "com.oioiacademy.cohortatlas.full",
+      "referenceName": "Full Version",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "0.0",
+      "familyShareable": false,
+      "internalID": "6745310002",
+      "localizations": [
+        {
+          "description": "Use every feature free for 7 days. Afterwards adding records, extraction and new projects stop until you buy the full version; nothing is charged.",
+          "displayName": "7-day Trial",
+          "locale": "en_US"
+        },
+        {
+          "description": "7 天内免费使用全部功能。之后添加病历、抽取和新建项目将停用，直到购买完整版；不会自动扣费。",
+          "displayName": "7 天免费试用",
+          "locale": "zh_Hans"
+        },
+        {
+          "description": "7 日間すべての機能を無料で使えます。その後は完全版を購入するまで記録の追加・抽出・新規プロジェクトが停止します。課金はありません。",
+          "displayName": "7日間無料トライアル",
+          "locale": "ja"
+        },
+        {
+          "description": "7 Tage alle Funktionen kostenlos. Danach sind neue Unterlagen, Extraktion und neue Projekte bis zum Kauf der Vollversion gesperrt; es wird nichts berechnet.",
+          "displayName": "7-Tage-Testversion",
+          "locale": "de"
+        },
+        {
+          "description": "7 天內免費使用全部功能。之後新增病歷、擷取和新建專案將停用，直到購買完整版；不會自動扣款。",
+          "displayName": "7 天免費試用",
+          "locale": "zh_Hant"
+        }
+      ],
+      "productID": "com.oioiacademy.cohortatlas.trial7",
+      "referenceName": "7-day Trial",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}

@@ -23,6 +23,11 @@
 	<string>$(INVITE_KEY_ID)</string>
 	<key>OIOIInviteMemberExempt</key>
 	<string>$(INVITE_MEMBER_EXEMPT)</string>
+	<!-- b31 paid model (Config/App.xcconfig; NO = no unlock screen). -->
+	<key>OIOIPaywallEnabled</key>
+	<string>$(PAYWALL_ENABLED)</string>
+	<key>OIOIPaidFromBuild</key>
+	<string>$(PAID_FROM_BUILD)</string>
 	<key>CFBundleDisplayName</key>
 	<string>队列图谱</string>
 	<key>CFBundleExecutable</key>

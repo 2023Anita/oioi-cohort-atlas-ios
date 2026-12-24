@@ -76,6 +76,8 @@ ENUMS = {
     "field.change": ["key", "labels", "type", "unit", "codes", "range", "definition", "hint", "requirement", "group", "source", "instances", "status"],
     # b30: InviteActivationError.key (CohortCore InviteGate.swift) → invite.error.<case>.
     "invite.error": ["network", "format", "invalid", "used", "expired", "revoked", "rateLimited", "server"],
+    # b31: PaywallView reasonText → paywall.reason.<LicenceAction> (the ones with a sentence).
+    "paywall.reason": ["addRecords", "extract", "newProject", "welcome"],
 }
 DYNAMIC = [f"{p}.{v}" for p, vs in ENUMS.items() for v in vs]
 DYNAMIC += [f"shape.{s}.help" for s in ENUMS["shape"]]

@@ -87,6 +87,9 @@ targets:
     deploymentTarget: "18.0"
     sources:
       - path: CohortAtlasTests
+      # b31: StoreKit test configuration (two products as in work/b31-plan.md) read by SKTestSession (B31StoreKitTests).
+      - path: StoreKit/Products.storekit
+        buildPhase: resources
     dependencies:
       - target: CohortAtlas
     settings:
@@ -128,6 +131,8 @@ schemes:
         CohortAtlas: all
     run:
       config: Debug
+      # b31: local StoreKit testing when run from Xcode (no effect on archives / TestFlight / the App Store).
+      storeKitConfiguration: StoreKit/Products.storekit
     test:
       config: Debug
       gatherCoverageData: false

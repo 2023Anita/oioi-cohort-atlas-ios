@@ -162,13 +162,15 @@ struct AppRootSwitch: View {
             } else if model.startupError != nil {
                 // b13 (P0-2): never an empty app when the database cannot be opened.
                 StartupFailureView()
-            } else if InviteGate.shared.state.blocks {
-                // b30: new install, invite server configured → 输入邀请码 first.
+            } else if InviteGate.shared.state.blocks && !LicenceConfig.paywallEnabled {
+                // b30: new install, invite server configured → 输入邀请码 first. b31: not with the paid model (the code
+                // is then a department seat entered from the unlock screen / Settings; the app opens for everyone).
                 InviteGateView()
             } else {
                 RootView()
             }
         }
+        .overlay(alignment: .bottomTrailing) { LicenceProbe() }
         // b13 (P0-2): a start while the device was locked (Data Protection) is retried as soon as it is unlocked.
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
             if model.startupError != nil { model.retryOpen() }

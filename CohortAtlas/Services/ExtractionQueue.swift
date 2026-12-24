@@ -155,8 +155,11 @@ final class ExtractionQueue {
 
     /// Queue records of one project (each must belong to a patient). Returns at once; work runs in the background.
     /// `useModel` nil: the model when it is on. b22: the quick line starts on them at once, whatever the model line does.
-    func enqueue(_ docs: [Document], model: AppModel, useModel: Bool? = nil, reextract: Bool = false) {
+    func enqueue(_ docs: [Document], model: AppModel, useModel: Bool? = nil, reextract: Bool = false, newWork: Bool = true) {
         guard let s = model.snapshot else { return }
+        // b31: new extraction on a locked install (paid model, trial over) opens the unlock screen instead. Work that was
+        // already started (recovered after a restart, the model step of records read before) finishes (newWork false).
+        if newWork { guard LicenceManager.shared.requireFull(.extract) else { return } }
         let wanted = useModel ?? (testModel != nil || Self.simulated || ModelManager.shared.enabled)
         if !isActive {
             jobs.removeAll { $0.isFinished && !$0.modelDeferred }
@@ -730,7 +733,7 @@ final class ExtractionQueue {
         let again = r.rulesAgain.compactMap { docs[$0] }.filter { $0.patientId != nil }
         if !again.isEmpty {
             pendingAfterQuick.formUnion(again.map(\.id))
-            enqueue(again, model: model, useModel: false)
+            enqueue(again, model: model, useModel: false, newWork: false)
         }
     }
 
@@ -741,7 +744,7 @@ final class ExtractionQueue {
         let docs = s.documents.filter { ids.contains($0.id) }
         guard !docs.isEmpty else { return }
         for d in docs { update(d.id) { $0.modelDeferred = false } }
-        enqueue(docs, model: model, useModel: true)
+        enqueue(docs, model: model, useModel: true, newWork: false)
     }
 
     /// The 待补全 banner: twice unresponsive in a row → run the device test first.

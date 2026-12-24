@@ -20,6 +20,8 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                // b31: 许可 (paid model only): status, unlock options, department code, Restore Purchases.
+                LicenceSettingsSection()
                 // b20 (A29): the on-device model's state first (it sat on the second / third screen).
                 modelSection
                 Section(L("settings.language")) {

@@ -188,7 +188,7 @@ jobs:
           xcrun simctl launch "$U" com.apple.Preferences || true
           sleep 45
           xcrun simctl terminate "$U" com.apple.Preferences || true
-      - name: UI tests (P1UITests + B7UITests + B9UITests + B10UITests + B11UITests + B12UITests + B13UITests + B15UITests + B16UITests + B17UITests + B19UITests + B20UITests + B26UITests + B27UITests + B28UITests + B29UITests + B30UITests)
+      - name: UI tests (P1UITests + B7UITests + B9UITests + B10UITests + B11UITests + B12UITests + B13UITests + B15UITests + B16UITests + B17UITests + B19UITests + B20UITests + B26UITests + B27UITests + B28UITests + B29UITests + B30UITests + B31UITests)
         run: |
           set -o pipefail
           mkdir -p build/logs
@@ -213,9 +213,10 @@ jobs:
                 -only-testing:CohortAtlasUITests/B28UITests \
                 -only-testing:CohortAtlasUITests/B29UITests \
                 -only-testing:CohortAtlasUITests/B30UITests \
+                -only-testing:CohortAtlasUITests/B31UITests \
                 CODE_SIGNING_ALLOWED=NO > build/logs/ui.log 2>&1 ) &
             # b15: three more tests (today / inbox / 修正卡 / deep link); the iPad suite took 3885 s in CI 49432179694.
-            pid=$!; ( sleep 10200; pkill -f "xcodebuild test" ) & watchdog=$!   # b30: 170 min (+ B30UITests, ~5 min); b29: 160 min (CI 51139335140: the suite hit 130 min in P1, the last class); job timeout 230 min; b26: + B26UITests (overlap scan); b27: + B27UITests, 120 min; b28: + B28UITests (~3 min); b29: + B29UITests (~8 min)
+            pid=$!; ( sleep 10800; pkill -f "xcodebuild test" ) & watchdog=$!   # b31: 180 min (+ B31UITests, ~8 min); b30: 170 min (+ B30UITests, ~5 min); b29: 160 min (CI 51139335140: the suite hit 130 min in P1, the last class); job timeout 230 min; b26: + B26UITests (overlap scan); b27: + B27UITests, 120 min; b28: + B28UITests (~3 min); b29: + B29UITests (~8 min)
             wait $pid || true
             kill $watchdog 2>/dev/null || true
             grep -E "Test Case|error:|\*\* TEST|XCTAssert|encountered an error" build/logs/ui.log || true

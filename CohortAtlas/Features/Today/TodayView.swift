@@ -18,6 +18,7 @@ struct TodayView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("today.subtitle")
                 ReadOnlyBanner()
+                LicenceBanner()   // b31: trial days left / locked (data stays viewable and exportable)
                 PasscodeWarningBanner()
                 pendingCard(q)
                 // b27: 一键抽取 (records not extracted yet / 全部已抽取 · 全部重新抽取…, progress + 取消 while it runs).

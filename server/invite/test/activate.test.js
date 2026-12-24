@@ -173,3 +173,28 @@ test("fixture token for the Swift verifier tests (stable: Ed25519 is determinist
   console.log("FIXTURE_TOKEN", t);
   assert.ok((await verify(t)).ok);
 });
+
+// b31: department seat codes end with the contract — the credential carries exp = expires_at; renewal re-signs it.
+test("b31: exp = expires_at in the credential; none for a never-expiring code; renewal re-signs the new end", async () => {
+  const { db, call } = await setup([
+    { code: "OIOI-SEAT-AAAA", expires_at: NOW + 86400 * 365 },
+    { code: "OIOI-REVW-AAAA", max_uses: null },
+  ]);
+  const a = await call({ code: "OIOI-SEAT-AAAA", install_id: IID_A });
+  assert.equal(a.status, 200);
+  const va = await verify(a.body.credential);
+  assert.ok(va.ok);
+  assert.equal(va.payload.exp, NOW + 86400 * 365);
+  const r = await call({ code: "OIOI-REVW-AAAA", install_id: IID_B }, { ip: "198.51.100.9" });
+  const vr = await verify(r.body.credential);
+  assert.ok(vr.ok);
+  assert.equal(vr.payload.exp, undefined, "App Review code: no end");
+  // Contract renewed: the admin moves expires_at; the same install enters the same code again → new end, no extra use.
+  db.db.prepare("UPDATE codes SET expires_at = ? WHERE code = 'OIOI-SEAT-AAAA'").run(NOW + 86400 * 730);
+  const b = await call({ code: "OIOI-SEAT-AAAA", install_id: IID_A }, { now: NOW + 86400 * 400 });
+  assert.equal(b.status, 200);
+  const vb = await verify(b.body.credential);
+  assert.equal(vb.payload.exp, NOW + 86400 * 730);
+  assert.notEqual(b.body.credential, a.body.credential);
+  assert.equal(db.db.prepare("SELECT used_count FROM codes WHERE code = 'OIOI-SEAT-AAAA'").get().used_count, 1);
+});

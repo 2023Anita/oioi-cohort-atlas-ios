@@ -43,6 +43,8 @@ public struct InviteCredential: Equatable, Sendable {
         public var iid: String
         public var ch: String
         public var iat: Int
+        /// b31: licence end (unix s) = the code's expires_at (department contract end); nil = never (App Review code).
+        public var exp: Int?
     }
     public let token: String
     public let payload: Payload
@@ -165,8 +167,10 @@ public final class InviteMockServer: @unchecked Sendable {
         public var revoked = false
         public var used = 0
         public var installs: [String: Int] = [:]
-        public init(maxUses: Int? = 1, expired: Bool = false, revoked: Bool = false) {
-            self.maxUses = maxUses; self.expired = expired; self.revoked = revoked
+        /// b31: department contract end (unix s): signed into the credential as exp; past it no new activation.
+        public var expiresAt: Int?
+        public init(maxUses: Int? = 1, expired: Bool = false, revoked: Bool = false, expiresAt: Int? = nil) {
+            self.maxUses = maxUses; self.expired = expired; self.revoked = revoked; self.expiresAt = expiresAt
         }
     }
     private let lock = NSLock()
@@ -188,6 +192,8 @@ public final class InviteMockServer: @unchecked Sendable {
             "OIOI-EXPD-2K26": Code(expired: true),
             "OIOI-RVKD-2K26": Code(revoked: true),
             "OIOI-REVW-2K26": Code(maxUses: nil),           // App Review: unlimited
+            // b31: a department seat (5-seat pack, one code each) until the contract ends in a year.
+            "OIOI-SEAT-2K27": Code(expiresAt: Int(Date().timeIntervalSince1970) + 365 * 86_400),
         ].reduce(into: [:]) { d, kv in
             var c = kv.value
             if kv.key == "OIOI-USED-2K26" { c.used = 1; c.installs["someone-else-000000000000"] = 0 }
@@ -206,17 +212,23 @@ public final class InviteMockServer: @unchecked Sendable {
         guard var c = codes[code] else { return out(404, ["ok": false, "error": "code_invalid"]) }
         if c.revoked { return out(410, ["ok": false, "error": "code_revoked"]) }
         let ch = SyncCrypto.sha256Hex(Data("oioi-invite/v1:\(code)".utf8))
-        if let iat = c.installs[iid] { return out(200, ["ok": true, "credential": credential(iid: iid, ch: ch, iat: iat), "restored": true]) }
-        if c.expired { return out(410, ["ok": false, "error": "code_expired"]) }
+        if let iat = c.installs[iid] { return out(200, ["ok": true, "credential": credential(iid: iid, ch: ch, iat: iat, exp: c.expiresAt), "restored": true]) }
+        if c.expired || (c.expiresAt.map { $0 <= now() } ?? false) { return out(410, ["ok": false, "error": "code_expired"]) }
         if let m = c.maxUses, c.used >= m { return out(409, ["ok": false, "error": "code_used"]) }
         let iat = now()
         c.used += 1; c.installs[iid] = iat; codes[code] = c
-        return out(200, ["ok": true, "credential": credential(iid: iid, ch: ch, iat: iat)])
+        return out(200, ["ok": true, "credential": credential(iid: iid, ch: ch, iat: iat, exp: c.expiresAt)])
     }
 
-    private func credential(iid: String, ch: String, iat: Int) -> String {
+    /// b31 UI tests: a credential this server "issued earlier" for an install (e.g. a department seat that has ended).
+    public func issue(installId: String, code: String = "OIOI-TEST-GD26", iat: Int, exp: Int?) -> String {
+        credential(iid: installId, ch: SyncCrypto.sha256Hex(Data("oioi-invite/v1:\(code)".utf8)), iat: iat, exp: exp)
+    }
+
+    private func credential(iid: String, ch: String, iat: Int, exp: Int? = nil) -> String {
         // Field order fixed to match the Worker's JSON.stringify output (not required for verification).
-        let payload = Data("{\"v\":1,\"kid\":\"\(kid)\",\"iid\":\"\(iid)\",\"ch\":\"\(ch)\",\"iat\":\(iat)}".utf8)
+        let tail = exp.map { ",\"exp\":\($0)" } ?? ""
+        let payload = Data("{\"v\":1,\"kid\":\"\(kid)\",\"iid\":\"\(iid)\",\"ch\":\"\(ch)\",\"iat\":\(iat)\(tail)}".utf8)
         let sig = (try? key.signature(for: payload)) ?? Data()
         return "\(payload.base64URL).\(sig.base64URL)"
     }

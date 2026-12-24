@@ -15,3 +15,10 @@ INVITE_PUBLIC_KEY =
 INVITE_KEY_ID = k1
 // YES: joining a department space by its invite QR (from an owner who passed the gate) needs no code.
 INVITE_MEMBER_EXEMPT = YES
+
+// b31 paid model. NO = no unlock screen (the app behaves as before b31; existing users are still remembered).
+// Before the first paid release: create the two in-app purchases in App Store Connect (see work/b31-plan.md), then
+//   PAYWALL_ENABLED = YES
+//   PAID_FROM_BUILD = <build number of the first paid build>   (an App Store download before it = existing user)
+PAYWALL_ENABLED = NO
+PAID_FROM_BUILD =

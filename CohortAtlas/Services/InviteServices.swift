@@ -20,7 +20,11 @@ enum InviteConfig {
     static let mockURL = URL(string: "https://invite.mock.invalid/activate")!
 
     /// UI test scenario (-CA_INVITE …); nil = not testing the gate.
-    static var uiTestScenario: String? { AppModel.isUITest ? AppModel.launchValue("-CA_INVITE") : nil }
+    /// b31: -CA_STORE (paid model) also points department codes at the mock ("paid": never blocks).
+    static var uiTestScenario: String? {
+        guard AppModel.isUITest else { return nil }
+        return AppModel.launchValue("-CA_INVITE") ?? (AppModel.launchValue("-CA_STORE") != nil ? "paid" : nil)
+    }
 
     static func plist(_ key: String) -> String {
         (Bundle.main.object(forInfoDictionaryKey: key) as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -129,6 +133,8 @@ final class InviteGate {
     /// Activated on this screen: the page shows 已激活 until 开始使用.
     var justActivated = false
     @ObservationIgnored private var config: (url: URL, keys: [String: Data])?
+    /// b31: department seat codes can be entered (an invite server is configured in this build).
+    var available: Bool { config != nil }
 
     /// Decided once at launch (and again after a restore / retry), before the root view is drawn.
     func launch(hasExistingData: Bool, hasSeenIntro: Bool) {

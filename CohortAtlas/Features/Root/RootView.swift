@@ -105,9 +105,21 @@ struct RootView: View {
             if let d { detail = d; model.pendingDetail = nil }
         }
         .onChange(of: model.selectedProjectId) { _, _ in detail = nil }
-        .sheet(isPresented: showNewProject) { NewProjectSheet().appLanguage() }
+        // b31: a locked install (paid model, trial over) sees the unlock screen in place of these two sheets; buying or
+        // starting the trial there turns the same sheet into the form.
+        .sheet(isPresented: showNewProject) {
+            Group {
+                if LicenceManager.shared.status.canCreate { NewProjectSheet().appLanguage() }
+                else { PaywallView { model.showNewProject = false }.appLanguage().onAppear { LicenceManager.shared.reason = .newProject } }
+            }
+            .overlay(alignment: .bottomTrailing) { LicenceProbe() }
+        }
         .sheet(isPresented: Binding(get: { model.showAddRecords }, set: { model.showAddRecords = $0 })) {
-            AddRecordsSheet().appLanguage()
+            Group {
+                if LicenceManager.shared.status.canCreate { AddRecordsSheet().appLanguage() }
+                else { PaywallView { model.showAddRecords = false }.appLanguage().onAppear { LicenceManager.shared.reason = .addRecords } }
+            }
+            .overlay(alignment: .bottomTrailing) { LicenceProbe() }
         }
         .sheet(isPresented: Binding(get: { model.extraction.showDetail }, set: { model.extraction.showDetail = $0 })) {
             ExtractionProgressView().appLanguage().presentationDetents([.large])

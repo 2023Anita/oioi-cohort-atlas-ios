@@ -1864,3 +1864,9 @@ from strings_b30 import B30 as _B30
 for _k, _v in _B30.items():
     T[_k] = tuple(_v[:4])
     B16_HANT[_k] = _v[4]
+
+# b31 (收费模式：解锁页、7 天免费试用、完整版买断、家人共享、科室授权码、恢复购买、设置 → 许可、今天页提示条): five-language rows.
+from strings_b31 import B31 as _B31
+for _k, _v in _B31.items():
+    T[_k] = tuple(_v[:4])
+    B16_HANT[_k] = _v[4]

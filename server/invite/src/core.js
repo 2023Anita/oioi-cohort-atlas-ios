@@ -2,7 +2,10 @@
 //
 // POST /activate {code, install_id}
 //   → 200 {ok:true, credential}  credential = base64url(payload) + "." + base64url(Ed25519 signature of payload)
-//                                payload    = {"v":1,"kid":KEY_ID,"iid":install_id,"ch":sha256("oioi-invite/v1:"+code),"iat":unix}
+//                                payload    = {"v":1,"kid":KEY_ID,"iid":install_id,"ch":sha256("oioi-invite/v1:"+code),"iat":unix[,"exp":unix]}
+//   b31: exp = the code's expires_at (department contract end), so the app ends the licence offline on that date;
+//        no exp = never (App Review code). Re-activating from the same install signs the CURRENT expires_at
+//        (a renewed contract = the admin moves expires_at, the member enters the same code again).
 //   → 400 bad_request · 404 code_invalid · 409 code_used · 410 code_expired / code_revoked · 429 rate_limited
 // The same install activating the same code again gets the same credential back (reinstall recovery).
 // Nothing personal or medical is sent or stored: the code, a random install id the app made up, counters, times.
@@ -60,8 +63,10 @@ async function sign(key, bytes) {
 }
 
 /** Deterministic: Ed25519 signs the same payload to the same signature, so a re-activation returns the same token. */
-export async function makeCredential(key, kid, installId, chash, issuedAt) {
-  const payload = ENC.encode(JSON.stringify({ v: 1, kid, iid: installId, ch: chash, iat: issuedAt }));
+export async function makeCredential(key, kid, installId, chash, issuedAt, expiresAt = null) {
+  const body = { v: 1, kid, iid: installId, ch: chash, iat: issuedAt };
+  if (expiresAt != null) body.exp = expiresAt;
+  const payload = ENC.encode(JSON.stringify(body));
   const sig = await sign(key, payload);
   return `${b64url(payload)}.${b64url(sig)}`;
 }
@@ -119,7 +124,7 @@ export async function activate(body, env, opts) {
   const prior = await env.DB.prepare("SELECT issued_at FROM activations WHERE code = ?1 AND install_id = ?2").bind(code, iid).first();
   if (prior) {
     // Same install again (reinstall, Keychain lost): the same credential, even after the code's expiry date.
-    return json(200, { ok: true, credential: await makeCredential(opts.signingKey, kid, iid, chash, prior.issued_at), restored: true });
+    return json(200, { ok: true, credential: await makeCredential(opts.signingKey, kid, iid, chash, prior.issued_at, row.expires_at), restored: true });
   }
   if (row.expires_at != null && row.expires_at <= now) return fail(410, "code_expired");
 
@@ -134,5 +139,5 @@ export async function activate(body, env, opts) {
   ]);
   const changed = res[0] && res[0].meta ? res[0].meta.changes : 0;
   if (!changed) return fail(409, "code_used");
-  return json(200, { ok: true, credential: await makeCredential(opts.signingKey, kid, iid, chash, now) });
+  return json(200, { ok: true, credential: await makeCredential(opts.signingKey, kid, iid, chash, now, row.expires_at) });
 }

@@ -8,6 +8,7 @@ struct CohortAtlasApp: App {
     @State private var model = AppModel()
     @State private var language = AppLanguage.shared
     @State private var lock = AppLock.shared
+    @State private var licence = LicenceManager.shared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -41,6 +42,22 @@ struct CohortAtlasApp: App {
                 }
                 .sheet(isPresented: $model.showRestore) {
                     RestoreSheet().environment(model).environment(language).appLanguage().tint(Theme.accent)
+                }
+                // b31: unlock screen (paid model) — after the welcome on a new install, or when a locked install adds
+                // records / extracts / starts a project (those sheets show it in place), or from the 今天 banner.
+                .sheet(isPresented: $licence.showPaywall) {
+                    PaywallView { licence.showPaywall = false }
+                        .environment(model).environment(language).appLanguage().tint(Theme.accent)
+                        .dynamicTypeSize(.xSmall ... .xxLarge)
+                }
+                .onChange(of: model.showIntro) { _, shown in
+                    guard !shown else { return }
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(1200))
+                        if !model.showIntro && !model.showNewProject && !model.showAddRecords && !model.showRestore && !model.showBackup {
+                            licence.welcomeIfNeeded()
+                        }
+                    }
                 }
                 // b13 (P0-3): app lock (Face ID / passcode) and the privacy cover while the app is inactive — drawn in
                 // their own window above everything, sheets included (PrivacyWindow).
