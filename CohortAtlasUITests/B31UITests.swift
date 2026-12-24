@@ -176,7 +176,10 @@ final class B31UITests: B31Base {
         let row = byId(app, "section.export")
         XCTAssertTrue(scrollUntil(app, row), "导出 in the sidebar")
         row.tap()
-        XCTAssertTrue(byId(app, "export.reviewedOnly").waitForExistence(timeout: 20), "导出 page opens")
+        // Empty project: the step-2 toggles sit below the fold of a lazy list, so accept the page's title or any export row.
+        let exportOpen = byId(app, "export.reviewedOnly").waitForExistence(timeout: 20) || app.navigationBars["导出"].exists
+            || byId(app, "export.noIdentity").exists || scrollUntil(app, byId(app, "export.reviewedOnly"), swipes: 4)
+        XCTAssertTrue(exportOpen, "导出 page opens")
         XCTAssertFalse(byId(app, "paywall.title").exists, "export is not locked")
         shot(app, "b31_06_locked_export_open")
         note("B31LOCK ok")
