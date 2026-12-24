@@ -86,16 +86,16 @@ final class AppStoreLicenceStore: LicenceStore {
     /// refunded product, so the latest transaction is read too to tell "refunded" from "never bought".
     func entitlements() async -> [LicenceTransaction] {
         var out: [LicenceTransaction] = []
-        for await r in Transaction.currentEntitlements {
+        for await r in StoreKit.Transaction.currentEntitlements {
             if case .verified(let t) = r, LicenceProduct.all.contains(t.productID) { out.append(Self.map(t)) }
         }
         for id in LicenceProduct.all where !out.contains(where: { $0.productId == id }) {
-            if let r = await Transaction.latest(for: id), case .verified(let t) = r { out.append(Self.map(t)) }
+            if let r = await StoreKit.Transaction.latest(for: id), case .verified(let t) = r { out.append(Self.map(t)) }
         }
         return out
     }
 
-    nonisolated static func map(_ t: Transaction) -> LicenceTransaction {
+    nonisolated static func map(_ t: StoreKit.Transaction) -> LicenceTransaction {
         LicenceTransaction(productId: t.productID, purchaseDate: t.purchaseDate,
                            ownership: t.ownershipType == .familyShared ? .familyShared : .purchased,
                            revoked: t.revocationDate != nil, signedDate: t.signedDate)
@@ -112,7 +112,7 @@ final class AppStoreLicenceStore: LicenceStore {
         guard listener == nil else { return }
         // Family Sharing added / removed, refunds, a purchase on another device, Ask to Buy approved.
         listener = Task.detached {
-            for await r in Transaction.updates {
+            for await r in StoreKit.Transaction.updates {
                 if case .verified(let t) = r { await t.finish() }
                 await onChange()
             }
