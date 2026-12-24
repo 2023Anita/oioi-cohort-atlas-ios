@@ -65,7 +65,7 @@ jobs:
             && unzip -q -o /tmp/xcodegen.zip -d /tmp/xg && sudo cp -R /tmp/xg/xcodegen/* /usr/local/ \
             && xcodegen --version || brew install xcodegen
       - name: Generate project (simulator tests without MedGemma — no x86_64 simulator slice in CLiteRTLM)
-        run: COHORT_MEDGEMMA=NO xcodegen generate
+        run: COHORT_MEDGEMMA=NO xcodegen generate && python3 tools/ci_storekit_scheme.py
       - name: Resolve Swift packages (retry; runner SwiftPM cache is flaky)
         run: |
           for i in 1 2 3; do
@@ -131,7 +131,7 @@ jobs:
             && unzip -q -o /tmp/xcodegen.zip -d /tmp/xg && sudo cp -R /tmp/xg/xcodegen/* /usr/local/ \
             && xcodegen --version || brew install xcodegen
       - name: Generate project
-        run: COHORT_MEDGEMMA=NO xcodegen generate
+        run: COHORT_MEDGEMMA=NO xcodegen generate && python3 tools/ci_storekit_scheme.py
       - name: Resolve Swift packages (retry, 4 min watchdog per attempt)
         run: |
           for i in 1 2 3; do
