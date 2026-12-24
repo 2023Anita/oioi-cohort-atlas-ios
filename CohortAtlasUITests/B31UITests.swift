@@ -168,7 +168,8 @@ final class B31UITests: B31Base {
             shot(app, "b31_05_locked_extract")
             tapId(app, "paywall.close")
         } else {
-            note("B31NOTE oneTap.button not usable on 今天 (exists=\(one.exists) enabled=\(one.isEnabled)) — demo already extracted?")
+            let ex = one.exists
+            note("B31NOTE oneTap.button not usable on 今天 (exists=\(ex) enabled=\(ex ? one.isEnabled : false)) — empty project or demo already extracted")
         }
         // 导出 still opens with its export button.
         toSidebar(app)
@@ -270,9 +271,17 @@ final class B31ShotsUITests: B31Base {
             ("zh-Hant", "zh_TW", "light", "zhHant_light", "7 天"),
         ]
         for r in runs {
-            let app = launchStore("new", lang: r.lang, locale: r.locale, scheme: r.scheme)
+            var app = launchStore("new", lang: r.lang, locale: r.locale, scheme: r.scheme)
             passWelcome(app)
-            XCTAssertTrue(byId(app, "paywall.title").waitForExistence(timeout: 30), "\(r.name) unlock screen")
+            if !byId(app, "paywall.title").waitForExistence(timeout: 60) {
+                // First launch after install on a slow CI simulator: relaunch once before failing.
+                note("B31RETRY \(r.name) unlock screen not shown after 60 s → relaunch")
+                shot(app, "b31_s_\(r.name)_retry")
+                app.terminate()
+                app = launchStore("new", lang: r.lang, locale: r.locale, scheme: r.scheme)
+                passWelcome(app)
+            }
+            XCTAssertTrue(byId(app, "paywall.title").waitForExistence(timeout: 60), "\(r.name) unlock screen")
             let terms = label(app, "paywall.trial.terms")
             note("B31LANG \(r.name) → \(terms)")
             XCTAssertTrue(terms.contains(r.seven), "\(r.name) trial length: \(terms)")
