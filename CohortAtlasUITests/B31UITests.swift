@@ -47,7 +47,7 @@ class B31Base: XCTestCase {
 
     /// The licence state (hidden probe at the app root; the unlock screen has its own).
     @MainActor func state(_ app: XCUIApplication, _ id: String = "licence.state") -> String {
-        let p = byId(app, id)
+        let p = byId(app, id).firstMatch
         return p.waitForExistence(timeout: 5) ? p.label : "(none)"
     }
 
@@ -72,16 +72,26 @@ class B31Base: XCTestCase {
         b.tap()
     }
 
+    /// One element for `id`: a toolbar button is exposed twice (Other + Button) and a Label twice (Image + StaticText),
+    /// so a plain identifier query is ambiguous for tap / label — prefer the Button, then the StaticText.
+    @MainActor func pick(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        let b = app.buttons[id]
+        if b.exists { return b.firstMatch }
+        let t = app.staticTexts[id]
+        if t.exists { return t.firstMatch }
+        return byId(app, id).firstMatch
+    }
+
     @MainActor func tapId(_ app: XCUIApplication, _ id: String, timeout: TimeInterval = 10) {
-        let e = byId(app, id)
-        XCTAssertTrue(e.waitForExistence(timeout: timeout), id)
+        XCTAssertTrue(byId(app, id).firstMatch.waitForExistence(timeout: timeout), id)
+        let e = pick(app, id)
         if !e.isHittable { _ = scrollUntil(app, e) }
         e.tap()
     }
 
     @MainActor func label(_ app: XCUIApplication, _ id: String, timeout: TimeInterval = 10) -> String {
-        let e = byId(app, id)
-        return e.waitForExistence(timeout: timeout) ? e.label : ""
+        guard byId(app, id).firstMatch.waitForExistence(timeout: timeout) else { return "" }
+        return pick(app, id).label
     }
 
     @MainActor func openSettings(_ app: XCUIApplication) {

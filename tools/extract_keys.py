@@ -5,7 +5,8 @@ import os, re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "CohortAtlas")
-PAT = re.compile(r'\bLF?\(\s*"([a-zA-Z0-9_.]+)"')
+# b31: LFA("…", [args]) too (paywall.trial.terms / licence.status.department* were missing from the catalog).
+PAT = re.compile(r'\b(?:LFA|LF|L)\(\s*"([a-zA-Z0-9_.]+)"')
 # b20: L(cond ? "a" : "b") — both keys (a key inside a ternary was dropped from the catalog twice: fix.saveNext in
 # b19, review.fromFact in b20).
 TERN = re.compile(r'\bLF?\(\s*[A-Za-z0-9_.!]+\s*\?\s*"([a-zA-Z0-9_.]+)"\s*:\s*"([a-zA-Z0-9_.]+)"')

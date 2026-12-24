@@ -37626,6 +37626,76 @@
         }
       }
     },
+    "licence.status.departmentExpired": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abteilungslizenz am %@ abgelaufen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Department licence ended on %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "診療科ライセンスは %@ に終了しました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科室授权已于 %@ 到期"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科室授權已於 %@ 到期"
+          }
+        }
+      }
+    },
+    "licence.status.departmentUntil": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abteilungslizenz · bis %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Department licence · until %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "診療科ライセンス・%@ まで"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科室授权 · 有效期至 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "科室授權 · 有效期至 %@"
+          }
+        }
+      }
+    },
     "licence.status.family": {
       "extractionState": "manual",
       "localizations": {
@@ -47807,6 +47877,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "開始 7 天免費試用"
+          }
+        }
+      }
+    },
+    "paywall.trial.terms": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Testversion läuft 7 Tage mit allen Funktionen. Danach sind das Hinzufügen von Unterlagen, die Extraktion und neue Projekte gesperrt; vorhandene Daten bleiben sichtbar, exportierbar und sicherbar. Um sie weiter zu nutzen, kaufst du die Vollversion einmalig (%@). Die Testversion ist kostenlos, und an ihrem Ende wird nichts berechnet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The trial lasts 7 days with every feature. After 7 days, adding records, extraction and new projects stop; your existing data stays viewable, exportable and backed up. To keep using them, buy the full version once (%@). The trial is free and nothing is charged when it ends."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "トライアル期間は 7 日間で、すべての機能を使えます。7 日後は記録の追加、抽出、新しいプロジェクトが使えなくなります。既存のデータは引き続き表示・書き出し・バックアップできます。続けて使うには完全版を一度購入してください（%@）。トライアルは無料で、終了時に課金されることはありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "试用期 7 天，期间可使用全部功能。7 天后，添加病历、抽取和新建项目将停用；已有数据仍可查看、导出和备份。继续使用这些功能需一次性购买完整版（%@）。试用不收费，结束后也不会自动扣费。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "試用期 7 天，期間可使用全部功能。7 天後，新增病歷、擷取和新建專案將停用；已有資料仍可查看、匯出和備份。繼續使用這些功能需一次性購買完整版（%@）。試用不收費，結束後也不會自動扣款。"
           }
         }
       }

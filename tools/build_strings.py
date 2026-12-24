@@ -14,7 +14,7 @@ APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = os.path.join(APP, "CohortAtlas", "Resources")
 HANT = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "strings_zh_hant.json"), encoding="utf-8"))
 PH = re.compile(r"%(?:\d+\$)?(?:lld|ld|d|@|f|\.\df)")
-LF_CALL = re.compile(r'\bLF\(\s*"([a-zA-Z0-9_.]+)"')
+LF_CALL = re.compile(r'\b(?:LFA|LF)\(\s*"([a-zA-Z0-9_.]+)"')
 SRC = os.path.join(APP, "CohortAtlas")
 # b11: pairs of keys that name the same thing and must read the same in all five languages.
 SAME_TERM = [("section.patients", "search.kind.patient"), ("section.documents", "search.kind.document"),
