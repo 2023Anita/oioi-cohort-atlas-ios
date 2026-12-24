@@ -201,6 +201,7 @@ final class AppModel {
             // b31 UI tests (-CA_STORE …): an existing library (legacy), or a demo project to try the locked state on.
             if let s = LicenceConfig.uiTestScenario, s != "new" && s != "pending" && s != "department" {
                 _ = try? repository?.installDemo(actor: "uitest"); reloadProjects()
+                select(projects.first?.id)
                 if s != "legacy" { section = .today }
             }
             InviteGate.shared.launch(hasExistingData: !projects.isEmpty, hasSeenIntro: hasSeenIntro); LicenceManager.shared.launch(hasExistingData: !projects.isEmpty, hasSeenIntro: hasSeenIntro)

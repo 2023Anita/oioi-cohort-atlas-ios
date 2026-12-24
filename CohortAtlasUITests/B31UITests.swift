@@ -100,9 +100,14 @@ class B31Base: XCTestCase {
         if let v = f.value as? String, !v.isEmpty, v != "OIOI-XXXX-XXXX" {
             f.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: v.count + 2))
         }
-        f.typeText(code)
-        if app.keyboards.count > 0 { app.swipeDown() }
-        tapId(app, "dept.activate")
+        // Return = 激活 (no swipe: a swipe down would close this sheet). If the return key did not submit (seen on slow
+        // CI simulators in b30), tap 激活 once.
+        f.typeText(code + "\n")
+        if !byId(app, "dept.error").waitForExistence(timeout: 12) && !byId(app, "dept.success").exists {
+            note("B31RETRY no answer after return for \(code) → tap 激活")
+            let b = byId(app, "dept.activate")
+            if b.exists && b.isHittable { b.tap() }
+        }
     }
 }
 
@@ -146,14 +151,14 @@ final class B31UITests: B31Base {
         shot(app, "b31_04_locked_today")
         // 一键抽取 → unlock screen (reason: extraction).
         let one = byId(app, "oneTap.button")
-        if scrollUntil(app, one) {
+        if scrollUntil(app, one) && one.isEnabled {
             one.tap()
             XCTAssertTrue(byId(app, "paywall.title").waitForExistence(timeout: 15), "unlock screen instead of extraction")
             XCTAssertTrue(label(app, "paywall.reason").contains("抽取需要完整版"), "reason: extraction")
             shot(app, "b31_05_locked_extract")
             tapId(app, "paywall.close")
         } else {
-            note("B31NOTE oneTap.button not on 今天 (demo already extracted?)")
+            note("B31NOTE oneTap.button not usable on 今天 (exists=\(one.exists) enabled=\(one.isEnabled)) — demo already extracted?")
         }
         // 导出 still opens with its export button.
         toSidebar(app)
